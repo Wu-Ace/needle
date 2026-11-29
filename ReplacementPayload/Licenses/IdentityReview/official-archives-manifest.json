@@ -1,0 +1,530 @@
+[
+  {
+    "id": "bdad74211b7d46ed9c72fb2910b8bdf5",
+    "archive": "OfficialSources\\bdad74211b7d46ed9c72fb2910b8bdf5\\ah-64-apache-low-poly.zip",
+    "sha256": "06927720f8676a3bb75a8e241e8d9a27965d16cac6a123dd870253377a7f8710",
+    "bytes": 7338892
+  },
+  {
+    "id": "19f76a0df81747369acf46406b36afa6",
+    "archive": "OfficialSources\\19f76a0df81747369acf46406b36afa6\\basketball.zip",
+    "sha256": "39ddd374c426087ebecd31734d2a999a719d3c9f01ce93d040c82b02e6287246",
+    "bytes": 431723
+  },
+  {
+    "id": "957fbe6ae01147a092ce778dcac9c3ae",
+    "archive": "OfficialSources\\957fbe6ae01147a092ce778dcac9c3ae\\basketball-hoop.zip",
+    "sha256": "0610b11ab66a7856341f737e3873c82a439f52c4178cb00a83a7613780967927",
+    "bytes": 6206488
+  },
+  {
+    "id": "3f92ca724f514b3ca747cbe99e3ab84a",
+    "archive": "OfficialSources\\3f92ca724f514b3ca747cbe99e3ab84a\\bazooka.zip",
+    "sha256": "23f8639e9655ddeec6b5c1dbfcc6c3f612457a36e994885194cfa04818b1275f",
+    "bytes": 2612587
+  },
+  {
+    "id": "c3ccabbae3314289b580b24c86254d19",
+    "archive": "OfficialSources\\c3ccabbae3314289b580b24c86254d19\\beautiful-and-free-basic-cardboard-box-1m-size.zip",
+    "sha256": "6277b7830a603693dfd1e28b12f277b07c5091c64868b59de0cb69f30f53f8d9",
+    "bytes": 708734
+  },
+  {
+    "id": "52fa18ba43954210b315374f42848446",
+    "archive": "OfficialSources\\52fa18ba43954210b315374f42848446\\bedside-table-wardrobe.zip",
+    "sha256": "4b849690d3b725e00e03cbd46a13a11a248a3c3d8a43b6c2c5d4e2e961c85b7a",
+    "bytes": 1044246
+  },
+  {
+    "id": "527579e0357d4eb397145e6851b5ebec",
+    "archive": "OfficialSources\\527579e0357d4eb397145e6851b5ebec\\bee-hive.zip",
+    "sha256": "24cd6e44a0b4f59cf5508a89b3df59d09577f41c0577770ff55fb3f4f2a4407e",
+    "bytes": 1529937
+  },
+  {
+    "id": "a85bfe4623a74d13a8dfac791d630bd2",
+    "archive": "OfficialSources\\a85bfe4623a74d13a8dfac791d630bd2\\blueprint.zip",
+    "sha256": "2fa1f421516d15ec0f09c04aea03404a540f617b88d9bce20e34f5cf399de105",
+    "bytes": 854170
+  },
+  {
+    "id": "3bc7eb1864314b8da5b1f277ae0d3889",
+    "archive": "OfficialSources\\3bc7eb1864314b8da5b1f277ae0d3889\\bowling-ball.zip",
+    "sha256": "2d85d20b4525ab14b0b82ccc9da853568d1c6ef9f116c14ac5ee6e78761c5d44",
+    "bytes": 521588
+  },
+  {
+    "id": "5a4583e655e34713975430b48aee3e38",
+    "archive": "OfficialSources\\5a4583e655e34713975430b48aee3e38\\bucket.zip",
+    "sha256": "6d3f4dab4438a5fe66e5f32a24290855129c2d51dda944b80661ac553b540659",
+    "bytes": 1888627
+  },
+  {
+    "id": "a77f7cc689d04b05842ffa86fff3056f",
+    "archive": "OfficialSources\\a77f7cc689d04b05842ffa86fff3056f\\campfire.zip",
+    "sha256": "92bea93e642d50ad40521946505889ff0e9a85fc05607111fff12ba5fe9cadba",
+    "bytes": 183475
+  },
+  {
+    "id": "fcb278e6a64c4a34ba84b2b1fce8c3c0",
+    "archive": "OfficialSources\\fcb278e6a64c4a34ba84b2b1fce8c3c0\\campfire (1).zip",
+    "sha256": "8b888b91a1cc7400c1d5052526fca9f90d049d9501c4d0338ddd1f7ec618109f",
+    "bytes": 8110397
+  },
+  {
+    "id": "7cfaf616f28c4e4e8399fdafa82ac23e",
+    "archive": "OfficialSources\\7cfaf616f28c4e4e8399fdafa82ac23e\\cartoon-money-bag.zip",
+    "sha256": "2e886bef85bcfc445639f756daf3de52340159fb76cd62d3cd42e0ad0576fa2c",
+    "bytes": 913998
+  },
+  {
+    "id": "1bb221027d914639907eb6ea7f1551af",
+    "archive": "OfficialSources\\1bb221027d914639907eb6ea7f1551af\\claw-machine.zip",
+    "sha256": "0205bf969c0dca5339a2c4763537272770175fd80b5db73fc470e878a75b2a0e",
+    "bytes": 8083938
+  },
+  {
+    "id": "2fb4314a4f69432f99cb634b5b203e1f",
+    "archive": "OfficialSources\\2fb4314a4f69432f99cb634b5b203e1f\\dji-spark-low-poly-medium.zip",
+    "sha256": "19af6f2bbf921a88a5e52755cd4275969bde1edf00748b94d71d0753083c9e25",
+    "bytes": 1004082
+  },
+  {
+    "id": "36b9ef8d1ea84154b6d71eeaf0d6deaf",
+    "archive": "OfficialSources\\36b9ef8d1ea84154b6d71eeaf0d6deaf\\factory-lever.zip",
+    "sha256": "d42cd5fd945f54d0b84a494c22b3b8cdfa3b5b305aea2aa94cf46d2bd42c838f",
+    "bytes": 355256
+  },
+  {
+    "id": "f0a50d4d635d4eb28088ba65c5dfb175",
+    "archive": "OfficialSources\\f0a50d4d635d4eb28088ba65c5dfb175\\fishless-aquarium.zip",
+    "sha256": "9cd8ee08420bdaf2889964536e4b10018a0fcf127458e7ed055b3eb70f7ac12c",
+    "bytes": 542592
+  },
+  {
+    "id": "55f01c2f920549bfb8b22c92b3dfd64d",
+    "archive": "OfficialSources\\55f01c2f920549bfb8b22c92b3dfd64d\\futuristic-lightplatform-thing.zip",
+    "sha256": "16cae3bb3d81e2f6dc53ee0b8c81c5982f684e8aeb20748ec6f93e3fabac111a",
+    "bytes": 1053586
+  },
+  {
+    "id": "6cc645aacd4e45c39e78cb054cb70823",
+    "archive": "OfficialSources\\6cc645aacd4e45c39e78cb054cb70823\\glue-low-poly.zip",
+    "sha256": "11ff804df9d1129aa191ddb09c331e50fa54389a204476f63700efaddbca35ed",
+    "bytes": 3264445
+  },
+  {
+    "id": "c4c7374f6ad440bdaf4923489c958489",
+    "archive": "OfficialSources\\c4c7374f6ad440bdaf4923489c958489\\gnome-3d-model-low-poly.zip",
+    "sha256": "1d2670f842f6241fdba1ec2d364c5cab594ca34fd7bbd4346687b2418e36a355",
+    "bytes": 2367897
+  },
+  {
+    "id": "4d3a767e8db5495ba26efa6441499cd7",
+    "archive": "OfficialSources\\4d3a767e8db5495ba26efa6441499cd7\\hay-bale.zip",
+    "sha256": "ed14cb3a713e45cc1c05b7dfe6e272b5b866f6f072490628ec3053c9905f6555",
+    "bytes": 7192934
+  },
+  {
+    "id": "a7e7c1772d764c3b913cccac66932236",
+    "archive": "OfficialSources\\a7e7c1772d764c3b913cccac66932236\\industrial-button.zip",
+    "sha256": "b42cc94c6d12bc1cb8acea5563a93e8b8c37367c0ff49b1b1834687b958564ea",
+    "bytes": 79686497
+  },
+  {
+    "id": "7f7c32e807e5490b89ebba02c1aed656",
+    "archive": "OfficialSources\\7f7c32e807e5490b89ebba02c1aed656\\ladder.zip",
+    "sha256": "c7be92c523ca7bdabba7988ba8e0fba81644118e937daef5aec0485f9812a7d2",
+    "bytes": 73882345
+  },
+  {
+    "id": "59bc0d18000c486db6de035665e3c607",
+    "archive": "OfficialSources\\59bc0d18000c486db6de035665e3c607\\laser-pointer.zip",
+    "sha256": "2bd7fec5f3d1f36747af32b9f0ba8e5e78305dc9f8779f2c82f7f48aac670ece",
+    "bytes": 18996426
+  },
+  {
+    "id": "663a0953c038434a918cb85725c88ffa",
+    "archive": "OfficialSources\\663a0953c038434a918cb85725c88ffa\\lct-3000-95-low-poly-model.zip",
+    "sha256": "7777898a29dff4f357ec052e5612f0075faf3b9df7f393f7512d11af316bc4ad",
+    "bytes": 5326780
+  },
+  {
+    "id": "014e75456b4e465b9cecd1b136a0312b",
+    "archive": "OfficialSources\\014e75456b4e465b9cecd1b136a0312b\\led-tv.zip",
+    "sha256": "3047926cd137896ed0c95cf39fd3dc4662aa630b7db76ed733b7870382b053a6",
+    "bytes": 979224
+  },
+  {
+    "id": "c623a183ad03445fb7703e3803ae6d43",
+    "archive": "OfficialSources\\c623a183ad03445fb7703e3803ae6d43\\little-explosives-dynamite.zip",
+    "sha256": "3bb94f4fc6d8cebcf32e7bd3631f3991cf219be3774014bd01b31aaffb542887",
+    "bytes": 16906373
+  },
+  {
+    "id": "3ebc5746b7784253bb0ebd151022757b",
+    "archive": "OfficialSources\\3ebc5746b7784253bb0ebd151022757b\\locker.zip",
+    "sha256": "3f4dd2f8d1deb25b4fd83b03cc991d7b6dafcadca719c6e2c3216ddaa9d81794",
+    "bytes": 53079849
+  },
+  {
+    "id": "e9f5df1ae84f4f74af2450fee1e2552e",
+    "archive": "OfficialSources\\e9f5df1ae84f4f74af2450fee1e2552e\\log-low-poly.zip",
+    "sha256": "8846849765081ae534b07cd8e02451cad86faac3c6eaa70099a80e9abfadfec4",
+    "bytes": 28956
+  },
+  {
+    "id": "82ada91f0ac64ab595fbc3dc994a3590",
+    "archive": "OfficialSources\\82ada91f0ac64ab595fbc3dc994a3590\\low-poly-bird-animated.zip",
+    "sha256": "720c6a003c1fcd3d6705bdfaa1bcf16f75be0b955c51f5522e76c4996d2be427",
+    "bytes": 472702
+  },
+  {
+    "id": "31df366e091a4e64b9b0cfc1afc0145d",
+    "archive": "OfficialSources\\31df366e091a4e64b9b0cfc1afc0145d\\low-poly-carrot.zip",
+    "sha256": "587c9113f9158f7023a24b6e89f2f819c8313352af03842b02f49613333b0697",
+    "bytes": 1036827
+  },
+  {
+    "id": "cdf9008ddbe842519ecf3b0e2a192282",
+    "archive": "OfficialSources\\cdf9008ddbe842519ecf3b0e2a192282\\low-poly-computer-pc.zip",
+    "sha256": "09dab5d737ed0e762dd1abf31cf67bc40809eacdc9fef16a132c76e2356d264c",
+    "bytes": 38041
+  },
+  {
+    "id": "2ecc3071a25247b48a5995ac90765184",
+    "archive": "OfficialSources\\2ecc3071a25247b48a5995ac90765184\\low-poly-couch.zip",
+    "sha256": "948d247bc7fc20a212e8720bb6c1593656342816cde904df4faf4be1ac95a19d",
+    "bytes": 351585
+  },
+  {
+    "id": "9310ad85b4f9486f98943047124d47fe",
+    "archive": "OfficialSources\\9310ad85b4f9486f98943047124d47fe\\low-poly-dining-room-chair.zip",
+    "sha256": "b085c18311f7a54dbabc687cdc4e5f003b5098da2cadcaf67914aa8b240d0f92",
+    "bytes": 16846
+  },
+  {
+    "id": "1a6da767bc97442a8dd1d9e4c40f1a86",
+    "archive": "OfficialSources\\1a6da767bc97442a8dd1d9e4c40f1a86\\low-poly-farm-asset.zip",
+    "sha256": "c474bda214ceaee7fa5f73bcdaef0b10dc95a7328262d8b1c075e7896499a6c2",
+    "bytes": 1127504
+  },
+  {
+    "id": "8add5695a3de4adf96022fc3010a6202",
+    "archive": "OfficialSources\\8add5695a3de4adf96022fc3010a6202\\low-poly-industrial-shelf-1.zip",
+    "sha256": "826e3772cf1f5520ea146279eb79db819d53337fd778a150313d70e4fe7c76c6",
+    "bytes": 3360678
+  },
+  {
+    "id": "bbe61c6b328e419ead8e1a97492c4a86",
+    "archive": "OfficialSources\\bbe61c6b328e419ead8e1a97492c4a86\\low-poly-market.zip",
+    "sha256": "346fa9bd9785fcf15ff9933d7f4ddd6016db5db6af838ed7a3492f206029f349",
+    "bytes": 6448427
+  },
+  {
+    "id": "08d3e2e9b7dd4b2db6bb98ccc8b36f32",
+    "archive": "OfficialSources\\08d3e2e9b7dd4b2db6bb98ccc8b36f32\\low-poly-robot-arm-animated.zip",
+    "sha256": "df1afa5add4a5b145d4dad9e92dc2768b564b60d5e087d13dcacea6d63ecd6f4",
+    "bytes": 294020
+  },
+  {
+    "id": "211a0a5f6dee45dcbf395377f698add8",
+    "archive": "OfficialSources\\211a0a5f6dee45dcbf395377f698add8\\low-poly-lawn-chair.zip",
+    "sha256": "69217d3851c5dd3907b86d953cb76f39dbd3d922efe0f914090d06679781959f",
+    "bytes": 1073706
+  },
+  {
+    "id": "2ab3be1422064393a70485ee26e84cbe",
+    "archive": "OfficialSources\\2ab3be1422064393a70485ee26e84cbe\\lowpoly-b2-spirit-bomber.zip",
+    "sha256": "33ee8862ad85ada871d6e882f5b56ce781152e469f4d8d712078c7fff2b9b6af",
+    "bytes": 3181072
+  },
+  {
+    "id": "6eb4212e70b941a3bd2db196a47828b9",
+    "archive": "OfficialSources\\6eb4212e70b941a3bd2db196a47828b9\\lowpoly-bed.zip",
+    "sha256": "020e6a262509a06daa28b5327b10a42eef7c43a84e09b2e101e88b52931e6722",
+    "bytes": 18527504
+  },
+  {
+    "id": "ede3a36d164649f5b053df5a8801609d",
+    "archive": "OfficialSources\\ede3a36d164649f5b053df5a8801609d\\magnet.zip",
+    "sha256": "156f087a6ef49b463caa1ed5fb9651c4c75c34645dd536e67a0d2fc65341bbf5",
+    "bytes": 25296
+  },
+  {
+    "id": "eeeb296dfc8c4bb59d83851e4bc58554",
+    "archive": "OfficialSources\\eeeb296dfc8c4bb59d83851e4bc58554\\market-stall.zip",
+    "sha256": "e5197a9a7eea05b62e52505a98bd3963db61916b707ba359fca495cc5189ff2e",
+    "bytes": 2221858
+  },
+  {
+    "id": "8b3dfcfb427844b49f8ff09fce24e9ea",
+    "archive": "OfficialSources\\8b3dfcfb427844b49f8ff09fce24e9ea\\megaphone.zip",
+    "sha256": "6ec24f30cf1e51f598f6b94264ba9da72f8aab3020b5ad40e79a730c0966b8fc",
+    "bytes": 604393
+  },
+  {
+    "id": "2527ebf908e94ee88d00aad6fa062377",
+    "archive": "OfficialSources\\2527ebf908e94ee88d00aad6fa062377\\metal-detector.zip",
+    "sha256": "d5a19cb405a05c1977ed49dfd00391003c8f54c9ef7d2faa8e2317886e8d1228",
+    "bytes": 846879
+  },
+  {
+    "id": "c8d1a4bc680a4a398d2540f42d73b244",
+    "archive": "OfficialSources\\c8d1a4bc680a4a398d2540f42d73b244\\metal-detector-fbx-1k-342kb.zip",
+    "sha256": "e88997f9bb342a749fe3a64917790c013388bec227f9380800aa290e9d943076",
+    "bytes": 350385
+  },
+  {
+    "id": "27ba8d41286940ad95daa6d50f65362b",
+    "archive": "OfficialSources\\27ba8d41286940ad95daa6d50f65362b\\mining-backpack.zip",
+    "sha256": "fb02144b767e72cf9ffef39ddbcb3de1ef95e9c24e3c83048b621abf0946cade",
+    "bytes": 181531
+  },
+  {
+    "id": "58f0c51993c1461da0a76d735d118281",
+    "archive": "OfficialSources\\58f0c51993c1461da0a76d735d118281\\nail.zip",
+    "sha256": "bc7715838e09149b2cbbc46baaf2ad32dd3ac044dc3b27d05d16327432392703",
+    "bytes": 1677322
+  },
+  {
+    "id": "feb1ef90bdaf42d5afa27b91a452657f",
+    "archive": "OfficialSources\\feb1ef90bdaf42d5afa27b91a452657f\\parachute.zip",
+    "sha256": "d96b4f0742dee9b8ec72552cec2af5ee5d5903a885045927ddd786b1bc94644d",
+    "bytes": 420022
+  },
+  {
+    "id": "6fa72286baa84d0dab3902b79c889e7e",
+    "archive": "OfficialSources\\6fa72286baa84d0dab3902b79c889e7e\\pig.zip",
+    "sha256": "1ba6adb972b08872880c2a1a898cd0f8d60f950cbd6f7080a00a79fea699ec86",
+    "bytes": 174007
+  },
+  {
+    "id": "dc2dc7db8b3a4a1d93d55e119544041a",
+    "archive": "OfficialSources\\dc2dc7db8b3a4a1d93d55e119544041a\\piggy.zip",
+    "sha256": "a05a225924ec8162d289391dd7ea2571a6eae17b733966504b7d44cd652f32a4",
+    "bytes": 11591716
+  },
+  {
+    "id": "429536ff8dd84e538168c17ce6e82e28",
+    "archive": "OfficialSources\\429536ff8dd84e538168c17ce6e82e28\\pills.zip",
+    "sha256": "bc9ad0c994a192c8645996a517c276d882c62cdf16fded69dcbcf331b53a19ed",
+    "bytes": 8627934
+  },
+  {
+    "id": "c8d37a31d890495aba98c435136b3301",
+    "archive": "OfficialSources\\c8d37a31d890495aba98c435136b3301\\pitchfork.zip",
+    "sha256": "e1f19f874d9fd92474cf94a67f638598f4cdcb0237dae757540349b6838ccd17",
+    "bytes": 27336965
+  },
+  {
+    "id": "357a9ffd1e5849df8e702f7700d7f34e",
+    "archive": "OfficialSources\\357a9ffd1e5849df8e702f7700d7f34e\\radio.zip",
+    "sha256": "49d697462dbcdd74dbeee76041d8bfb5823112128280ab144a88689a5d48e58a",
+    "bytes": 24402877
+  },
+  {
+    "id": "530ef09fac95428b91117151a236c3c6",
+    "archive": "OfficialSources\\530ef09fac95428b91117151a236c3c6\\remote-control.zip",
+    "sha256": "bb8e3eebe9d6d704fa2c3940d145800d07b728fd37957324c6220384f7dd7256",
+    "bytes": 253790
+  },
+  {
+    "id": "b6fb1c1f99684e1ab361000d1d719bfd",
+    "archive": "OfficialSources\\b6fb1c1f99684e1ab361000d1d719bfd\\repairshop-sign-30min-challange.zip",
+    "sha256": "90c87a6ad5967c7080a64e963af578afe7c4c9560a7485635c9610cf3d092da3",
+    "bytes": 212257931
+  },
+  {
+    "id": "6fbdcecb1b1e4f41947b4c03b5eed8f9",
+    "archive": "OfficialSources\\6fbdcecb1b1e4f41947b4c03b5eed8f9\\retro-cyberpunk-computer-screens.zip",
+    "sha256": "dcf563d23b8eb232355072c81d81b019d2e6ed3aa6c6a6bfddcb01d9e45615ea",
+    "bytes": 923482
+  },
+  {
+    "id": "9de16d4b58bb4867b14b2fd80c4b321b",
+    "archive": "OfficialSources\\9de16d4b58bb4867b14b2fd80c4b321b\\sewing-machine.zip",
+    "sha256": "20ea9f867489f9b4c64643c3d398ea3b1be2f1237306696792d747bed44fbbf1",
+    "bytes": 61924
+  },
+  {
+    "id": "cccb6c97500a462e8cb575c35f69ff74",
+    "archive": "OfficialSources\\cccb6c97500a462e8cb575c35f69ff74\\shovel.zip",
+    "sha256": "ac35ec8b4f8b586a10a5089cfee00ef262a52784ab64c12bb014e213b01b3206",
+    "bytes": 199112
+  },
+  {
+    "id": "4f0df513307e4d8b958345570f6cf5b0",
+    "archive": "OfficialSources\\4f0df513307e4d8b958345570f6cf5b0\\simple-bathtub.zip",
+    "sha256": "99dbea34878d64ffb0c54f8e8e2c20ab34b7969e13bfe1d5f249530b25bf2e13",
+    "bytes": 5096564
+  },
+  {
+    "id": "49ab3dbdfa6347dfb6e2b633c9c7f1c2",
+    "archive": "OfficialSources\\49ab3dbdfa6347dfb6e2b633c9c7f1c2\\simple-bomb.zip",
+    "sha256": "9ff98e1108f3674041dded5b28058179360b5c86223af7ca7e2dfdcc33a57abb",
+    "bytes": 96570276
+  },
+  {
+    "id": "f942225f2aee4635900430b95829ae4d",
+    "archive": "OfficialSources\\f942225f2aee4635900430b95829ae4d\\simple-plunger.zip",
+    "sha256": "122b383e15972d3caceea34c5c5ea910f8cdc1598c7643e392e0539a771c93a7",
+    "bytes": 87070053
+  },
+  {
+    "id": "0b168196d835416d89d89302548273c1",
+    "archive": "OfficialSources\\0b168196d835416d89d89302548273c1\\sm-radio-tower-by-google-poly.zip",
+    "sha256": "940b313f6b5ccbd00552fa56580b36087215f37f6f0e5a447af5654618d7d228",
+    "bytes": 144808
+  },
+  {
+    "id": "b9d3db38b3e6476aaf6f8716911a3f30",
+    "archive": "OfficialSources\\b9d3db38b3e6476aaf6f8716911a3f30\\smart-robot-vacuum-cleaner.zip",
+    "sha256": "b5d26a63e8c942168b02798b873745c3a31df0e639046d81c81f2a9e97f6c7d1",
+    "bytes": 839588
+  },
+  {
+    "id": "f9c8ea5d88b44854b7dfafcdcfe1b906",
+    "archive": "OfficialSources\\f9c8ea5d88b44854b7dfafcdcfe1b906\\snake-low-poly.zip",
+    "sha256": "365ffc60344719637231f972f411b8651e81e635b272c747df6a204bbf3ea176",
+    "bytes": 8145132
+  },
+  {
+    "id": "f2a820a92f2e43568e709ead469ce2ba",
+    "archive": "OfficialSources\\f2a820a92f2e43568e709ead469ce2ba\\stylized-canon.zip",
+    "sha256": "5cd8078e84fbe45a456ecf2030ceb4385ab4a388efd86c1bb0c2e51241acb93c",
+    "bytes": 2371306
+  },
+  {
+    "id": "ccb9165d0602489599b5bbbf24ce4c5d",
+    "archive": "OfficialSources\\ccb9165d0602489599b5bbbf24ce4c5d\\table-fan.zip",
+    "sha256": "c4a38dc27efb2eb1fabb14d75e9fe6d20514242f8073cda54ef8c3449731acbc",
+    "bytes": 454241
+  },
+  {
+    "id": "e3d6cd363f534ff993ba2bc2fb2215cd",
+    "archive": "OfficialSources\\e3d6cd363f534ff993ba2bc2fb2215cd\\toon-vacuum-cleaner.zip",
+    "sha256": "b4d83eb91bb6e77dfc14bb8cad2865e8d51fcab5939471dec46eff42019cff48",
+    "bytes": 1245364
+  },
+  {
+    "id": "49851dc7a51b43bda6aea06856c26a85",
+    "archive": "OfficialSources\\49851dc7a51b43bda6aea06856c26a85\\tower-crane.zip",
+    "sha256": "ba6757bd996507d3c76a5d9b7867442276efc0de9b5e408a6a24bf71bb9c6fdf",
+    "bytes": 21472873
+  },
+  {
+    "id": "fa137911ee274a5697d2573b93d588d1",
+    "archive": "OfficialSources\\fa137911ee274a5697d2573b93d588d1\\trampoline.zip",
+    "sha256": "0c10f596d0d326a8d5e942eb4fd2f2c71314187b281145e4545fe175263a0e88",
+    "bytes": 1317724
+  },
+  {
+    "id": "4bfb493631f84f8a9adc00bb69831000",
+    "archive": "OfficialSources\\4bfb493631f84f8a9adc00bb69831000\\vending-machine.zip",
+    "sha256": "f6012f837b090fd86b988d0b00295f2ec450e252ae23458efdb69480ec1a4f51",
+    "bytes": 2056688
+  },
+  {
+    "id": "e30772484f704af4827d2801bdda5fdb",
+    "archive": "OfficialSources\\e30772484f704af4827d2801bdda5fdb\\very-low-poly-table.zip",
+    "sha256": "f53981a87577a4c7fd88a763db692875809cba9b770d25d753241c2680938a51",
+    "bytes": 940286
+  },
+  {
+    "id": "e711167890984fa7b26c0ed25c8cc37a",
+    "archive": "OfficialSources\\e711167890984fa7b26c0ed25c8cc37a\\walkie-talkie.zip",
+    "sha256": "574249a6a2ce38f839a6f55302ac790ad7b6a76b22372af3fad5e8aec699fe26",
+    "bytes": 21282127
+  },
+  {
+    "id": "10e3fc7ae89c4ff0971defb5ff4e4733",
+    "archive": "OfficialSources\\10e3fc7ae89c4ff0971defb5ff4e4733\\wardrobe.zip",
+    "sha256": "7ed08ed61d6ca2801822f8cf95ed61694696998918f6d272b0e2d6f203879f6e",
+    "bytes": 161878
+  },
+  {
+    "id": "dbe1b809054641778b395e0679c5db87",
+    "archive": "OfficialSources\\dbe1b809054641778b395e0679c5db87\\wheelbarrow.zip",
+    "sha256": "392634595fd58ae8230b0bc2961abed527acd760ad3b40c340e5f024b2aa5a45",
+    "bytes": 5066575
+  },
+  {
+    "id": "3a1e2a4bcbcf4a66a465e34e8ac5fb8f",
+    "archive": "OfficialSources\\3a1e2a4bcbcf4a66a465e34e8ac5fb8f\\wooden-fence-building-farm.zip",
+    "sha256": "98e3478e3841705fb5a5d1daf126d45a8214dbbf46eaa643dc8a90eff004af75",
+    "bytes": 10531478
+  },
+  {
+    "id": "d3c14c892ce54564b7fde91c73896ca3",
+    "archive": "OfficialSources\\d3c14c892ce54564b7fde91c73896ca3\\wooden-sign-with-roof.zip",
+    "sha256": "82675eeb3e335d2bdf35d13fc479b6017093a1b46645714e626dad71676548aa",
+    "bytes": 68388758
+  },
+  {
+    "id": "40f1feff2cd046a5af8fe7718b62f557",
+    "archive": "OfficialSources\\40f1feff2cd046a5af8fe7718b62f557\\yellow-rubber-duck.zip",
+    "sha256": "613ded220252aad4f2c7dc4be245f04196d2a3f12bd29984014fdf1b94795920",
+    "bytes": 1453370
+  },
+  {
+    "id": "4ff99cf17b164e7b9790638c5d2ef4ce",
+    "archive": "OfficialSources\\4ff99cf17b164e7b9790638c5d2ef4ce\\low-poly-mobile-phone.zip",
+    "sha256": "bf96e7a5cffedf3d1e34669efbd8703a15f1c7ba2c014e053691be86649b9fea",
+    "bytes": 299875
+  },
+  {
+    "id": "0d2edaf4b2ce4194b6b1af3e6385931b",
+    "archive": "OfficialSources\\0d2edaf4b2ce4194b6b1af3e6385931b\\low-poly-wooden-bench.zip",
+    "sha256": "83492514daf2832f5aff80feadec200c6c6c9d9d166b58df907ead8af478de78",
+    "bytes": 3974018
+  },
+  {
+    "id": "2f5d927ddd7a474d906f8a370121e33b",
+    "archive": "OfficialSources\\2f5d927ddd7a474d906f8a370121e33b\\easel-standee.zip",
+    "sha256": "34887c40e690a54965ff7f60fd534b20b823285e0cf5acb40039718e85f387ec",
+    "bytes": 120713301
+  },
+  {
+    "id": "73e83f474038423eabd57426bfdd9fd2",
+    "archive": "OfficialSources\\73e83f474038423eabd57426bfdd9fd2\\horse.zip",
+    "sha256": "1cec2e0f6364758bf95b720b35dd8b726d7693d03f80937d532bf27788aac4f3",
+    "bytes": 156953
+  },
+  {
+    "id": "3b955af797e140eca0947ede57f412ba",
+    "archive": "OfficialSources\\3b955af797e140eca0947ede57f412ba\\dice.zip",
+    "sha256": "3ebdf8cdc59bac43310c9c1fd8124297a461cbf930c46442c9856927f81d1444",
+    "bytes": 1084173
+  },
+  {
+    "id": "73e9e419df5748ceb1bbbd333c5ce8d1",
+    "archive": "OfficialSources\\73e9e419df5748ceb1bbbd333c5ce8d1\\oil-pump-jack.zip",
+    "sha256": "fb6747143e5ac0a017ba305a8e62d1a38ca2652b52ec0b2fc086dc48c90fcf61",
+    "bytes": 32468884
+  },
+  {
+    "id": "d9f0169a2a254d5a8668d4cf598c743e",
+    "archive": "OfficialSources\\d9f0169a2a254d5a8668d4cf598c743e\\low-poly-metal-shelf.zip",
+    "sha256": "e87563878912a0b2e11466e59815b8aa25f3b621c1524fbe7532061c5e02dbc5",
+    "bytes": 18432240
+  },
+  {
+    "id": "97ffca8508bf43d09a10dcb17e986dbb",
+    "archive": "OfficialSources\\97ffca8508bf43d09a10dcb17e986dbb\\industrial-light.zip",
+    "sha256": "1d49e67feaf610d1aa63c97a44044014f600ff550bb3bc54bcf6b9686b4b495b",
+    "bytes": 7962271
+  },
+  {
+    "id": "15d4cf0ad6bc418fa63872a9f5f37734",
+    "archive": "OfficialSources\\15d4cf0ad6bc418fa63872a9f5f37734\\low-poly-dog.zip",
+    "sha256": "9c73f950570fc6810681ed5e724085d0030cb5796d252751a37d34b09b424722",
+    "bytes": 2860385
+  },
+  {
+    "id": "c37063dad7a046fb84649ad5a621bb55",
+    "archive": "OfficialSources\\c37063dad7a046fb84649ad5a621bb55\\energy-orb.zip",
+    "sha256": "52c1b68a43f81ee5f71a07c779daa6e6c83b501c3c5403142424ab335634ea9d",
+    "bytes": 128222
+  }
+]

@@ -1,0 +1,96 @@
+[
+  {
+    "file": "LoveYaLikeASister-OFL.txt",
+    "source": "https://raw.githubusercontent.com/google/fonts/main/ofl/loveyalikeasister/OFL.txt",
+    "checked_utc": "2026-11-18T10:39:12.928320+00:00",
+    "status": "ARCHIVED_NOT_ACCOUNT_ACCEPTANCE",
+    "sha256": "0e441ae9f18ad0c294cc5b6ae3974c2db1614cab220598578b1b58c4cc334485",
+    "bytes": 4362
+  },
+  {
+    "file": "Rubik-OFL.txt",
+    "source": "https://raw.githubusercontent.com/google/fonts/main/ofl/rubik/OFL.txt",
+    "checked_utc": "2026-11-18T10:39:12.929326+00:00",
+    "status": "ARCHIVED_NOT_ACCOUNT_ACCEPTANCE",
+    "sha256": "472cbe7c25441df63e9c7864b43eb3c0f4b3df950c66a76224e6cfe1eae843fb",
+    "bytes": 4384
+  },
+  {
+    "file": "Baloo2-OFL.txt",
+    "source": "https://raw.githubusercontent.com/google/fonts/main/ofl/baloo2/OFL.txt",
+    "checked_utc": "2026-11-18T10:39:12.930324+00:00",
+    "status": "ARCHIVED_NOT_ACCOUNT_ACCEPTANCE",
+    "sha256": "ad09b05dc8bc678c9daf7c4c5f7ef1f55e5726127f4330b2e98e40b9dffcb860",
+    "bytes": 4384
+  },
+  {
+    "file": "NotoSans-OFL.txt",
+    "source": "https://raw.githubusercontent.com/google/fonts/main/ofl/notosans/OFL.txt",
+    "checked_utc": "2026-11-18T10:39:12.930324+00:00",
+    "status": "ARCHIVED_NOT_ACCOUNT_ACCEPTANCE",
+    "sha256": "cee9892f9f0cc8fe882c9e9537ee6a89621d86ee7ceaf70b02e2b2b1c25c061a",
+    "bytes": 4396
+  },
+  {
+    "file": "NotoSansThai-OFL.txt",
+    "source": "https://raw.githubusercontent.com/google/fonts/main/ofl/notosansthai/OFL.txt",
+    "checked_utc": "2026-11-18T10:39:12.930324+00:00",
+    "status": "ARCHIVED_NOT_ACCOUNT_ACCEPTANCE",
+    "sha256": "2e98fd23a52d253db8612cd5942c8f2ff4111b21d2367050fdca91d8ccc374a0",
+    "bytes": 4380
+  },
+  {
+    "file": "NotoCJK-OFL.txt",
+    "source": "https://raw.githubusercontent.com/notofonts/noto-cjk/main/Sans/LICENSE",
+    "checked_utc": "2026-11-18T10:39:14.393415+00:00",
+    "status": "ARCHIVED_NOT_ACCOUNT_ACCEPTANCE",
+    "sha256": "6a73f9541c2de74158c0e7cf6b0a58ef774f5a780bf191f2d7ec9cc53efe2bf2",
+    "bytes": 4301
+  },
+  {
+    "file": "LiberationFonts-LICENSE.txt",
+    "source": "https://raw.githubusercontent.com/liberationfonts/liberation-fonts/main/LICENSE",
+    "checked_utc": "2026-11-18T10:39:14.483175+00:00",
+    "status": "ARCHIVED_NOT_ACCOUNT_ACCEPTANCE",
+    "sha256": "93fed46019c38bbe566b479d22148e2e8a1e85ada614accb0211c37b2c61c19b",
+    "bytes": 4414
+  },
+  {
+    "file": "Lato-OFL.txt",
+    "source": "https://raw.githubusercontent.com/latofonts/lato-source/master/LICENSE.txt",
+    "checked_utc": "2026-11-18T10:39:15.280541+00:00",
+    "status": "ARCHIVED_NOT_ACCOUNT_ACCEPTANCE",
+    "sha256": "13b67c23643c8e2026352dc9c74bc81393936c508c023a75962b7a1eb69bcde1",
+    "bytes": 4400
+  },
+  {
+    "file": "Mixkit-SFX-Free-License.html",
+    "source": "https://mixkit.co/license/modal/sfxFree/",
+    "checked_utc": "2026-11-18T10:39:15.377761+00:00",
+    "status": "ARCHIVED_NOT_ACCOUNT_ACCEPTANCE",
+    "sha256": "c156b9d3bd207b3797c6b870dbeed234e06ce945b34d4deca0f13ed282b53546",
+    "bytes": 2221
+  },
+  {
+    "file": "Unity-AssetStore-Terms.html",
+    "source": "https://unity.com/legal/as-terms",
+    "checked_utc": "2026-11-18T10:39:15.475409+00:00",
+    "status": "ARCHIVED_NOT_ACCOUNT_ACCEPTANCE",
+    "sha256": "e0f0862dfc1405369b39df7a3c6c5029ac3c3c0de7995328a7fc00c0f891962c",
+    "bytes": 525026
+  },
+  {
+    "file": "Pixabay-License-Summary.html",
+    "source": "https://pixabay.com/service/license-summary/",
+    "checked_utc": "2026-11-18T10:39:15.582535+00:00",
+    "status": "NOT_ARCHIVED",
+    "error": "HTTP Error 403: Forbidden"
+  },
+  {
+    "file": "LXGWWenKai-OFL.txt",
+    "source": "E:\\TT Gaming\\needle haystack\\OriginalFarm\\Provenance\\LXGWWenKai-OFL.txt",
+    "status": "COPIED_EXISTING_OFL",
+    "sha256": "1a25e35da1031c6c3436fde545bb9cb5aca954e9873afe510c834b8b79bd21a0",
+    "bytes": 5171
+  }
+]

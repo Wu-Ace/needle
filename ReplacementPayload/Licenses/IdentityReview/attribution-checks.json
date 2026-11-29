@@ -1,0 +1,17 @@
+{
+  "checked_utc": "2026-11-19T08:32:46.633894+00:00",
+  "official_archives": 88,
+  "archive_hashes": "PASS",
+  "recovered_meshes_decoded": 945,
+  "source_geometry_results": {
+    "GEOMETRY_LINK_SUPPORTED": 60,
+    "NO_GEOMETRIC_CORRESPONDENCE_FOUND": 16,
+    "GEOMETRY_MATCH_AMBIGUOUS": 10,
+    "PRECISION_GEOMETRY_LINK_SUPPORTED": 2
+  },
+  "credits_entries": 113,
+  "credit_links": 226,
+  "credit_structure": "PASS",
+  "runtime_entry": "compiled Asset Credits main-menu button; actual click not visually verified",
+  "scope": "Geometric evidence is partial/transform-normalized; not full binary/UV/texture/animation or commercial-rights clearance."
+}

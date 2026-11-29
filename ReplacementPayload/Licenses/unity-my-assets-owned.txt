@@ -1,0 +1,329 @@
+- link "跳至主要内容":
+  - /url: "#main"
+- button "主菜单": 
+- link "Unity logo":
+  - /url: /
+  - img "Unity logo"
+- link "我的资源":
+  - generic: 
+- link "收藏的资源":
+  - generic: 
+- button "购物车":
+  - generic: 
+- button "应用": 
+- button "用户菜单 邬君毅":
+  - generic: 邬
+- status
+- generic: 搜索资源
+- combobox "搜索资源"
+- generic: 
+- generic: 取消
+- generic: 
+- paragraph: 11000+款5星资源
+- generic: 
+- paragraph: 8.5万+用户参与评分
+- generic: 
+- paragraph: 10万+社区成员鼎力支持
+- generic: 
+- paragraph: 每款资源都经过 Unity 审核
+- main:
+  - region "breadcrumb_navigation":
+    - navigation "面包屑":
+      - list:
+        - link "首页":
+          - /url: /
+        - generic: 
+        - listitem: 我的资源
+  - tablist "My Assets":
+    - tab "资产" [selected]
+    - tab "UPM包"
+  - tabpanel "资产":
+    - generic: 我的资源
+    - generic: 排序
+    - 'combobox ": 购买日期"':
+      - generic: 购买日期
+      - generic: 
+    - generic: 查看结果
+    - 'combobox ": 25"':
+      - generic: "25"
+      - generic: 
+    - text: 
+    - generic: 4项中的1 - 4
+    - generic: 发行说明
+    - button "管理我的标记"
+    - text:  
+    - link "Gabriel Aguiar Prod":
+      - /url: /publishers/31523
+    - generic: Free Quick Effects Vol. 1
+    - generic: 19.9 MB
+    - strong: 购买时间
+    - text: ：2026年11月18日
+    - strong: 组织
+    - text: ：jeenwu1015(Personal)
+    - text: "更新时间: 2024年12月6日"
+    - strong: •
+    - text: 版本：1.0
+    - generic: First release
+    - button "more"
+    - button "添加标记":
+      - generic: 
+      - text: 添加标记
+    - button "隐藏资源":
+      - generic: 
+      - text: 隐藏资源
+    - button " 在Unity中打开":
+      - generic: 
+      - generic: 在Unity中打开
+    - link "Vefects":
+      - /url: /publishers/61092
+    - generic: Wind VFX
+    - generic: 54.1 MB
+    - strong: 购买时间
+    - text: ：2026年11月18日
+    - strong: 组织
+    - text: ：jeenwu1015(Personal)
+    - text: "更新时间: 2026年8月12日"
+    - strong: •
+    - text: 版本：1.0
+    - generic: First release
+    - button "more"
+    - button "添加标记":
+      - generic: 
+      - text: 添加标记
+    - button "隐藏资源":
+      - generic: 
+      - text: 隐藏资源
+    - button " 在Unity中打开":
+      - generic: 
+      - generic: 在Unity中打开
+    - link "Vefects":
+      - /url: /publishers/61092
+    - generic: Free Fire VFX - URP
+    - generic: 8.9 MB
+    - strong: 购买时间
+    - text: ：2026年11月18日
+    - strong: 组织
+    - text: ：jeenwu1015(Personal)
+    - text: "更新时间: 2026年9月13日"
+    - strong: •
+    - text: 版本：1.0.2026.1
+    - paragraph: 2022.3 update
+    - button "more"
+    - button "添加标记":
+      - generic: 
+      - text: 添加标记
+    - button "隐藏资源":
+      - generic: 
+      - text: 隐藏资源
+    - button " 在Unity中打开":
+      - generic: 
+      - generic: 在Unity中打开
+    - link "JustCreate":
+      - /url: /publishers/44390
+    - generic: Low-Poly Simple Nature Pack
+    - generic: 1.9 MB
+    - strong: 购买时间
+    - text: ：2026年11月18日
+    - strong: 组织
+    - text: ：jeenwu1015(Personal)
+    - text: "更新时间: 2023年5月6日"
+    - strong: •
+    - text: 版本：1.24
+    - paragraph: "- Added LODs: Tree_01-05, Stump_01, Bush_01-03, Flower_01-02, Grass_01-02, Mushroom_01-02"
+    - paragraph:
+      - strong: "---- 1.23 ----"
+    - paragraph: "- Update from 2018.4 to 2020.3"
+    - paragraph:
+      - strong: "---- 1.22 ----"
+    - paragraph: "- 6 new pregabs (Bush_03, Flowers_01, Flowers_02, Rock_05, Tree_04, Tree_05)"
+    - button "more"
+    - button "添加标记":
+      - generic: 
+      - text: 添加标记
+    - button "隐藏资源":
+      - generic: 
+      - text: 隐藏资源
+    - button " 在Unity中打开":
+      - generic: 
+      - generic: 在Unity中打开
+    - generic: 缩小范围
+    - generic: 清除筛选器
+    - generic: 搜索我的资源
+    - textbox "搜索我的资源"
+    - button "":
+      - generic: 
+    - heading "状态  " [level=2]:
+      - button "状态  " [expanded]:
+        - heading "状态" [level=2]:
+          - strong: 状态
+        - generic: 
+        - generic: 
+    - region "状态  ":
+      - checkbox "Checkbox"
+      - generic: 未标记
+      - checkbox "Checkbox"
+      - generic: 隐藏的资源
+      - checkbox "Checkbox"
+      - generic: 已弃用
+    - heading "标签 (0)  " [level=2]:
+      - button "标签 (0)  " [expanded]:
+        - text: 标签
+        - strong: (0)
+        - generic: 
+        - generic: 
+    - region "标签 (0)  ":
+      - text: 选择
+      - generic: 
+      - text: 管理我的标签或
+      - generic: 
+      - text: 添加标签来开始使用这个功能管理您的资源。
+    - heading "类型  " [level=2]:
+      - button "类型  " [expanded]:
+        - heading "类型" [level=2]:
+          - strong: 类型
+        - generic: 
+        - generic: 
+    - region "类型  ":
+      - button
+      - heading "3D (1) " [level=2]:
+        - button "3D (1) ":
+          - text: 3D
+          - generic: (1)
+          - generic: 
+      - button
+      - heading "VFX (3) " [level=2]:
+        - button "VFX (3) ":
+          - text: VFX
+          - generic: (3)
+          - generic: 
+    - heading "发行商  " [level=2]:
+      - button "发行商  " [expanded]:
+        - heading "发行商" [level=2]:
+          - strong: 发行商
+        - generic: 
+        - generic: 
+    - region "发行商  ":
+      - generic: 搜索发行商
+      - textbox "搜索发行商"
+      - button "":
+        - generic: 
+- generic: 
+- generic: 高品质资源
+- generic: 11000+款5星资源
+- generic: 
+- generic: 深受用户信赖
+- generic: 8.5万+用户参与评分
+- generic: 
+- generic: 强大的社区支持
+- generic: 10万+社区成员鼎力支持
+- img "Unity logo"
+- heading "语言" [level=2]
+- button "English"
+- button "简体中文"
+- button "한국어"
+- button "日本語"
+- heading "通过Unity出售资源" [level=2]
+- link "出售资源":
+  - /url: /publishing/publish-and-sell-assets
+- link "资源上传指南":
+  - /url: /publishing/submission-guidelines
+- link "资源商店工具":
+  - /url: /packages/category/asset-store-tools-115
+- link "发布商登录":
+  - /url: https://publisher.unity.com/?ampDeviceId=wMg8jV7pzYViZ3xyNi80m9&ampSessionId=1794998283025&ampTimestamp=1795085436680
+- link "常见问题":
+  - /url: https://support.unity.com/hc/zh-cn/sections/201163815-Asset-Store-Publishers?ampDeviceId=wMg8jV7pzYViZ3xyNi80m9&ampSessionId=1794998283025&ampTimestamp=1795085436680
+- heading "发现" [level=2]
+- link "最畅销资源":
+  - /url: /lists/hottest-packages-46926
+- link "免费资源排行":
+  - /url: /top-assets/top-free
+- link "付费资源排行":
+  - /url: /top-assets/top-paid
+- link "Asset Store资源商店博客":
+  - /url: https://unity.com/cn/blog?filter=asset-store&ampDeviceId=wMg8jV7pzYViZ3xyNi80m9&ampSessionId=1794998283025&ampTimestamp=1795085436680
+- heading "Affiliate计划" [level=2]
+- link "成员资格":
+  - /url: https://unity.com/cn/affiliates?ampDeviceId=wMg8jV7pzYViZ3xyNi80m9&ampSessionId=1794998283025&ampTimestamp=1795085436680
+- link "Link Maker":
+  - /url: /linkmaker
+- link "Affiliate Id":
+  - /url: https://phgconsole.performancehorizon.com/login/unitytechnologies/zh_cn
+- heading "获取Asset Store资源商店最新资讯" [level=2]
+- generic: 电子邮件*
+- textbox "电子邮件*":
+  - /placeholder: jane@email.com
+  - text: <redacted>
+- button "注册"
+- generic: 国家*
+- 'combobox "国家: United States"':
+  - generic: United States
+  - generic: 
+- generic: 请接受以下条款
+- group "请接受以下条款":
+  - checkbox "我已阅读并同意 Unity 服务条款。"
+  - text: 我已阅读并同意
+  - link "Unity服务条款":
+    - /url: https://unity.com/cn/legal/terms-of-service
+  - text: .
+  - checkbox "我已知悉 Unity 隐私政策（韩国居民同意 Unity 收集和使用个人信息）。"
+  - text: 我同意
+  - link "Unity隐私政策":
+    - /url: https://unity.com/cn/legal/privacy-policy
+  - text: (韩国国民同意
+  - link "Unity收集和使用个人信息":
+    - /url: https://unity.com/legal/kr-customer-information-collection
+  - text: ).
+  - checkbox "我同意接收来自 Unity 的市场营销和促销信息，包括通过电子邮件和社交媒体。"
+  - text: 我同意接收Unity通过电子邮件或社交媒体发送的
+  - link "市场营销活动信息":
+    - /url: https://create.unity3d.com/marketingactivities
+  - text: .
+- heading "帮助" [level=2]
+- link "常见问题":
+  - /url: https://support.unity.com/hc/zh-cn/categories/201253946-%E8%B5%84%E6%BA%90%E5%95%86%E5%BA%97?ampDeviceId=wMg8jV7pzYViZ3xyNi80m9&ampSessionId=1794998283025&ampTimestamp=1795085436680
+- link "客户服务":
+  - /url: https://support.unity.com/hc/zh-cn/requests/new?ticket_form_id=65905&ampDeviceId=wMg8jV7pzYViZ3xyNi80m9&ampSessionId=1794998283025&ampTimestamp=1795085436680
+- heading "反馈" [level=2]
+- button "提交反馈"
+- heading "合作伙伴计划" [level=2]
+- link "合作伙伴":
+  - /url: https://unity.com/cn/partners/verified-solutions?ampDeviceId=wMg8jV7pzYViZ3xyNi80m9&ampSessionId=1794998283025&ampTimestamp=1795085436680
+- heading "Download" [level=2]
+- link "Get Unity":
+  - /url: https://unity.com/cn/download?ampDeviceId=wMg8jV7pzYViZ3xyNi80m9&ampSessionId=1794998283025&ampTimestamp=1795085436680
+- link "Download Archive":
+  - /url: https://unity.com/cn/releases/editor/archive?ampDeviceId=wMg8jV7pzYViZ3xyNi80m9&ampSessionId=1794998283025&ampTimestamp=1795085436680
+- link "Beta Program":
+  - /url: https://unity.com/releases/editor/beta?ampDeviceId=wMg8jV7pzYViZ3xyNi80m9&ampSessionId=1794998283025&ampTimestamp=1795085436680
+- heading "关注Asset Store资源商店" [level=2]
+- link "Youtube":
+  - /url: https://www.youtube.com/user/AssetStore
+  - generic: 
+- link "Twitter":
+  - /url: https://twitter.com/AssetStore
+  - generic: 
+- link "Instagram":
+  - /url: https://www.instagram.com/explore/tags/assetstore/
+  - generic: 
+- text: 
+- generic: Copyright © 2026 Unity Technologies
+- generic: 所有价格不包含税
+- link "法律":
+  - /url: https://unity.com/legal?ampDeviceId=wMg8jV7pzYViZ3xyNi80m9&ampSessionId=1794998283025&ampTimestamp=1795085436680
+- link "隐私政策":
+  - /url: https://unity.com/legal/privacy-policy?ampDeviceId=wMg8jV7pzYViZ3xyNi80m9&ampSessionId=1794998283025&ampTimestamp=1795085436680
+- link "服务条款和协议":
+  - /url: https://unity.com/legal/as-terms?ampDeviceId=wMg8jV7pzYViZ3xyNi80m9&ampSessionId=1794998283025&ampTimestamp=1795085436680
+- link "Cookies":
+  - /url: https://unity.com/legal/cookie-policy?ampDeviceId=wMg8jV7pzYViZ3xyNi80m9&ampSessionId=1794998283025&ampTimestamp=1795085436680
+- link "Site Map":
+  - /url: /sitemap
+- link "不要出售我的个人信息":
+  - /url: https://unity.com/legal/do-not-sell-my-personal-information?ampDeviceId=wMg8jV7pzYViZ3xyNi80m9&ampSessionId=1794998283025&ampTimestamp=1795085436680
+- button "Cookie 偏好"
+- generic: 货币
+- 'combobox "货币: USD"':
+  - generic: USD
+  - generic: 
+- generic:              

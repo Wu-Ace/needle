@@ -1,0 +1,15 @@
+Free commercial low-poly gift models
+
+PigParade — Quaternius
+https://quaternius.itch.io/lowpoly-animated-animals
+License: CC0 1.0 Universal; free commercial use.
+
+HayRover — Kenney
+https://kenney.nl/assets/car-kit
+License: CC0 1.0 Universal; free commercial use.
+
+HayDrone — Innerscene
+https://www.innerscene.com/tools/library/3d-parts/low-poly-sci-fi-drone-c2568e13
+License: CC0 1.0 Universal; free commercial use.
+
+Runtime conversion uses only supplier-authored mesh geometry. Scale, axis conversion and material import applied. No self-made replacement bodies.

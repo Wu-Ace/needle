@@ -1,0 +1,54 @@
+{
+  "verified_utc": "2026-11-18T10:51:58.283833+00:00",
+  "source": "https://assetstore.unity.com/account/assets",
+  "account_scope": "current signed-in Personal organization",
+  "user_authorized_terms": true,
+  "purchase_date": "2026-11-18",
+  "total_price": 0,
+  "status": "FOUR_ASSETS_VISIBLE_IN_MY_ASSETS",
+  "supplier_packages_downloaded_this_turn": false,
+  "assets": [
+    {
+      "id": "162153",
+      "title": "Low-Poly Simple Nature Pack",
+      "version": "1.24",
+      "price": 0,
+      "license": "Standard Unity Asset Store EULA",
+      "status": "OWNED_CONFIRMED_IN_MY_ASSETS"
+    },
+    {
+      "id": "266226",
+      "title": "Free Fire VFX - URP",
+      "version": "1.0.2026.1",
+      "price": 0,
+      "license": "Standard Unity Asset Store EULA",
+      "status": "OWNED_CONFIRMED_IN_MY_ASSETS"
+    },
+    {
+      "id": "398180",
+      "title": "Wind VFX",
+      "version": "1.0",
+      "price": 0,
+      "license": "Standard Unity Asset Store EULA",
+      "status": "OWNED_CONFIRMED_IN_MY_ASSETS"
+    },
+    {
+      "id": "304424",
+      "title": "Free Quick Effects Vol. 1",
+      "version": "1.0",
+      "price": 0,
+      "license": "Standard Unity Asset Store EULA",
+      "status": "OWNED_CONFIRMED_IN_MY_ASSETS"
+    }
+  ],
+  "evidence": [
+    {
+      "file": "unity-my-assets-owned.txt",
+      "sha256": "83982447f40f1bad57a619f842ec2bd5545b238b87681b87de6d2b2eae19191a"
+    },
+    {
+      "file": "unity-four-assets-owned.jpg",
+      "sha256": "c8a8fae00828a0c76a8398c9a3393a7f1e1bb22f01484d1e42783a508c776359"
+    }
+  ]
+}
