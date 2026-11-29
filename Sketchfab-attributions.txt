@@ -1,0 +1,876 @@
+Third-party asset attributions
+Verified 2026-10-04
+Only assets used by the shipped game are listed.
+
+AH-64 Apache Low poly
+fauzan_3d
+https://sketchfab.com/3d-models/ah-64-apache-low-poly-bdad74211b7d46ed9c72fb2910b8bdf5
+https://sketchfab.com/mbooo1
+CC BY 4.0
+https://creativecommons.org/licenses/by/4.0/
+Changes: stylized materials, scale, presentation and gameplay setup.
+
+Basketball
+Mateus Schwaab
+https://sketchfab.com/3d-models/basketball-19f76a0df81747369acf46406b36afa6
+https://sketchfab.com/Mehrus
+CC BY 4.0
+https://creativecommons.org/licenses/by/4.0/
+Changes: stylized materials, scale, presentation and gameplay setup.
+
+Basketball Hoop
+Thomas Weeden
+https://sketchfab.com/3d-models/basketball-hoop-957fbe6ae01147a092ce778dcac9c3ae
+https://sketchfab.com/thomasweeden
+CC BY 4.0
+https://creativecommons.org/licenses/by/4.0/
+Changes: stylized materials, scale, presentation and gameplay setup.
+
+Bazooka
+bl_odymary
+https://sketchfab.com/3d-models/bazooka-3f92ca724f514b3ca747cbe99e3ab84a
+https://sketchfab.com/bl_odymary
+CC BY 4.0
+https://creativecommons.org/licenses/by/4.0/
+Changes: stylized materials, scale, presentation and gameplay setup.
+
+Beautiful and Free Basic Cardboard Box 1m Size
+mednios
+https://sketchfab.com/3d-models/beautiful-and-free-basic-cardboard-box-1m-size-c3ccabbae3314289b580b24c86254d19
+https://sketchfab.com/mednios
+CC BY 4.0
+https://creativecommons.org/licenses/by/4.0/
+Changes: stylized materials, scale, presentation and gameplay setup.
+
+bedside table \ wardrobe
+ｍｆｋ / mfkffzl
+https://sketchfab.com/3d-models/bedside-table-wardrobe-52fa18ba43954210b315374f42848446
+https://sketchfab.com/mfkffzl
+CC BY 4.0
+https://creativecommons.org/licenses/by/4.0/
+Changes: stylized materials, scale, presentation and gameplay setup.
+
+Bee Hive
+ScienceTle / science.tle999
+https://sketchfab.com/3d-models/bee-hive-527579e0357d4eb397145e6851b5ebec
+https://sketchfab.com/science.tle999
+CC BY 4.0
+https://creativecommons.org/licenses/by/4.0/
+Original model: Paint 3D.
+Changes: stylized materials, scale, presentation and gameplay setup.
+
+blueprint
+BeLeVa09
+https://sketchfab.com/3d-models/blueprint-a85bfe4623a74d13a8dfac791d630bd2
+https://sketchfab.com/BeLeVa09
+CC BY 4.0
+https://creativecommons.org/licenses/by/4.0/
+Changes: stylized materials, scale, presentation and gameplay setup.
+
+Bowling ball
+Vas3D
+https://sketchfab.com/3d-models/bowling-ball-3bc7eb1864314b8da5b1f277ae0d3889
+https://sketchfab.com/vas3d
+CC BY 4.0
+https://creativecommons.org/licenses/by/4.0/
+Changes: stylized materials, scale, presentation and gameplay setup.
+
+Bucket
+gloryfish
+https://sketchfab.com/3d-models/bucket-5a4583e655e34713975430b48aee3e38
+https://sketchfab.com/gloryfish
+CC BY 4.0
+https://creativecommons.org/licenses/by/4.0/
+Changes: stylized materials, scale, presentation and gameplay setup.
+
+Campfire
+Callum Behrendt / Cal Behrendt
+https://sketchfab.com/3d-models/campfire-a77f7cc689d04b05842ffa86fff3056f
+https://sketchfab.com/CBehrendt
+CC BY 4.0
+https://creativecommons.org/licenses/by/4.0/
+Changes: stylized materials, scale, presentation and gameplay setup.
+
+Campfire
+Zelad
+https://sketchfab.com/3d-models/campfire-fcb278e6a64c4a34ba84b2b1fce8c3c0
+https://sketchfab.com/zelad3d
+CC BY 4.0
+https://creativecommons.org/licenses/by/4.0/
+Changes: stylized materials, scale, presentation and gameplay setup.
+
+Cartoon Money Bag
+solsnare
+https://sketchfab.com/3d-models/cartoon-money-bag-7cfaf616f28c4e4e8399fdafa82ac23e
+https://sketchfab.com/solsnare
+CC BY 4.0
+https://creativecommons.org/licenses/by/4.0/
+Changes: stylized materials, scale, presentation and gameplay setup.
+
+Claw Machine
+Victoria Reinhold
+https://sketchfab.com/3d-models/claw-machine-1bb221027d914639907eb6ea7f1551af
+https://sketchfab.com/reinhold
+CC BY 4.0
+https://creativecommons.org/licenses/by/4.0/
+Changes: stylized materials, scale, presentation and gameplay setup.
+
+Dice
+tnRaro
+https://sketchfab.com/3d-models/dice-3b955af797e140eca0947ede57f412ba
+https://sketchfab.com/tnRaro
+CC BY 4.0
+https://creativecommons.org/licenses/by/4.0/
+Changes: stylized materials, scale, presentation and gameplay setup.
+
+Dice
+u_qpfzpydtro
+https://pixabay.com/sound-effects/film-special-effects-dice-142528/
+https://pixabay.com/users/u_qpfzpydtro-29496424/
+Pixabay Content License
+https://pixabay.com/service/license-summary/
+Via Pixabay
+Changes: none.
+
+Dog barks, whines and panting
+BigSoundBank
+https://bigsoundbank.com/
+https://bigsoundbank.com/
+CC0 1.0
+https://creativecommons.org/publicdomain/zero/1.0/
+Via bigsoundbank.com
+Changes: cut into short clips, high-passed, made mono and matched in loudness for the game mix.
+
+DJI Spark - Low Poly Medium
+anybody
+https://sketchfab.com/3d-models/dji-spark-low-poly-medium-2fb4314a4f69432f99cb634b5b203e1f
+https://sketchfab.com/anybody
+CC BY 4.0
+https://creativecommons.org/licenses/by/4.0/
+Changes: stylized materials, scale, presentation and gameplay setup.
+
+Energy Orb
+tamminen
+https://sketchfab.com/3d-models/energy-orb-c37063dad7a046fb84649ad5a621bb55
+https://sketchfab.com/tamminen
+CC BY 4.0
+https://creativecommons.org/licenses/by/4.0/
+Changes: new matte colours with a soft glow, scale, presentation and gameplay setup.
+
+Factory lever
+RubyWolf
+https://sketchfab.com/3d-models/factory-lever-36b9ef8d1ea84154b6d71eeaf0d6deaf
+https://sketchfab.com/RubyWolf22
+CC BY 4.0
+https://creativecommons.org/licenses/by/4.0/
+Changes: stylized materials, scale, presentation and gameplay setup.
+
+Fishless Aquarium
+Gabriela_Ojeda
+https://sketchfab.com/3d-models/fishless-aquarium-f0a50d4d635d4eb28088ba65c5dfb175
+https://sketchfab.com/Gabriela_Ojeda
+CC BY 4.0
+https://creativecommons.org/licenses/by/4.0/
+Changes: stylized materials, scale, presentation and gameplay setup.
+
+Futuristic light/platform thing
+falsonix
+https://sketchfab.com/3d-models/futuristic-lightplatform-thing-55f01c2f920549bfb8b22c92b3dfd64d
+https://sketchfab.com/falsonix
+CC BY 4.0
+https://creativecommons.org/licenses/by/4.0/
+Changes: stylized materials, scale, presentation and gameplay setup.
+
+Glue low-poly
+ALEKSLUMENE
+https://sketchfab.com/3d-models/glue-low-poly-6cc645aacd4e45c39e78cb054cb70823
+https://sketchfab.com/LUMENE
+CC BY 4.0
+https://creativecommons.org/licenses/by/4.0/
+Changes: stylized materials, scale, presentation and gameplay setup.
+
+Gnome 3D Model Low Poly
+Javier Contreras
+https://sketchfab.com/3d-models/gnome-3d-model-low-poly-c4c7374f6ad440bdaf4923489c958489
+https://sketchfab.com/Javier.ConRod
+CC BY 4.0
+https://creativecommons.org/licenses/by/4.0/
+Changes: stylized materials, scale, presentation and gameplay setup.
+
+hay bale
+𝔾𝔸Ï𝔸
+https://sketchfab.com/3d-models/hay-bale-4d3a767e8db5495ba26efa6441499cd7
+https://sketchfab.com/GAIA.
+CC BY 4.0
+https://creativecommons.org/licenses/by/4.0/
+Changes: stylized materials, scale, presentation and gameplay setup.
+
+Horse
+DibArts
+https://sketchfab.com/3d-models/horse-73e83f474038423eabd57426bfdd9fd2
+https://sketchfab.com/youssefe22
+CC BY 4.0
+https://creativecommons.org/licenses/by/4.0/
+Changes: stylized materials, scale, procedural animation, presentation and gameplay setup.
+
+Horse Neigh
+DRAGON-STUDIO
+https://pixabay.com/sound-effects/nature-horse-neigh-390297/
+https://pixabay.com/users/dragon-studio-38165424/
+Pixabay Content License
+https://pixabay.com/service/license-summary/
+Via Pixabay
+Changes: none (imported mono for the game mix).
+
+Horse Neigh
+DRAGON-STUDIO
+https://pixabay.com/sound-effects/nature-horse-neigh-515279/
+https://pixabay.com/users/dragon-studio-38165424/
+Pixabay Content License
+https://pixabay.com/service/license-summary/
+Via Pixabay
+Changes: none (imported mono for the game mix).
+
+horse snort
+bruno.auzet (freesound_community)
+https://pixabay.com/sound-effects/horse-snort-95874/
+https://pixabay.com/users/freesound_community-46691455/
+Pixabay Content License
+https://pixabay.com/service/license-summary/
+Via Pixabay; original recording by bruno.auzet on freesound.org
+Changes: three single snorts cut from the recording, mono.
+
+Horse Whinny Sound Effect
+DRAGON-STUDIO
+https://pixabay.com/sound-effects/nature-horse-whinny-sound-effect-339727/
+https://pixabay.com/users/dragon-studio-38165424/
+Pixabay Content License
+https://pixabay.com/service/license-summary/
+Via Pixabay
+Changes: the first whinny of the recording, mono.
+
+Industrial Button
+Mark
+https://sketchfab.com/3d-models/industrial-button-a7e7c1772d764c3b913cccac66932236
+https://sketchfab.com/mark_saba
+CC BY 4.0
+https://creativecommons.org/licenses/by/4.0/
+Changes: stylized materials, scale, presentation and gameplay setup.
+
+Irrigation sprinkler
+Abokhalil
+https://sketchfab.com/3d-models/irrigation-sprinkler-7b8df94239d5415b8f37e9d0c47c813c
+https://sketchfab.com/abokhalil
+CC BY 4.0
+https://creativecommons.org/licenses/by/4.0/
+Changes: water removed, restyled in the machine kit, pipe flange added, scale and gameplay setup.
+
+Ladder
+Francesco Coldesina
+https://sketchfab.com/3d-models/ladder-7f7c32e807e5490b89ebba02c1aed656
+https://sketchfab.com/topfrank2013
+CC BY 4.0
+https://creativecommons.org/licenses/by/4.0/
+Changes: stylized materials, scale, presentation and gameplay setup.
+
+Laser pointer
+Luke.G
+https://sketchfab.com/3d-models/laser-pointer-59bc0d18000c486db6de035665e3c607
+https://sketchfab.com/LukeCG
+CC BY 4.0
+https://creativecommons.org/licenses/by/4.0/
+Changes: stylized materials, scale, presentation and gameplay setup.
+
+LCT 3000 '95 - Low poly model
+Daniel Zhabotinsky
+https://sketchfab.com/3d-models/lct-3000-95-low-poly-model-663a0953c038434a918cb85725c88ffa
+https://sketchfab.com/DanielZhabotinsky
+CC BY 4.0
+https://creativecommons.org/licenses/by/4.0/
+Changes: stylized materials, scale, presentation and gameplay setup.
+
+Led Tv
+Daniyal Malik
+https://sketchfab.com/3d-models/led-tv-014e75456b4e465b9cecd1b136a0312b
+https://sketchfab.com/daniyalmalik
+CC BY 4.0
+https://creativecommons.org/licenses/by/4.0/
+Changes: stylized materials, scale, presentation and gameplay setup.
+
+Little Explosives - Dynamite
+AJVFX
+https://sketchfab.com/3d-models/little-explosives-dynamite-c623a183ad03445fb7703e3803ae6d43
+https://sketchfab.com/ajvisualeffects
+CC BY 4.0
+https://creativecommons.org/licenses/by/4.0/
+Changes: stylized materials, scale, presentation and gameplay setup.
+
+Locker
+Zambur
+https://sketchfab.com/3d-models/locker-3ebc5746b7784253bb0ebd151022757b
+https://sketchfab.com/Zambur
+CC BY 4.0
+https://creativecommons.org/licenses/by/4.0/
+Changes: stylized materials, scale, presentation and gameplay setup.
+
+Log - Low poly
+lightguard
+https://sketchfab.com/3d-models/log-low-poly-e9f5df1ae84f4f74af2450fee1e2552e
+https://sketchfab.com/lightguard
+CC BY 4.0
+https://creativecommons.org/licenses/by/4.0/
+Changes: stylized materials, scale, presentation and gameplay setup.
+
+Low Poly Bird (Animated)
+Charlie Tinley
+https://sketchfab.com/3d-models/low-poly-bird-animated-82ada91f0ac64ab595fbc3dc994a3590
+https://sketchfab.com/Tnkii
+CC BY 4.0
+https://creativecommons.org/licenses/by/4.0/
+Changes: stylized materials, scale, presentation and gameplay setup.
+
+Low Poly Carrot
+thepianomonster
+https://sketchfab.com/3d-models/low-poly-carrot-31df366e091a4e64b9b0cfc1afc0145d
+https://sketchfab.com/thepianomonster
+CC BY 4.0
+https://creativecommons.org/licenses/by/4.0/
+Changes: stylized materials, scale, presentation and gameplay setup.
+
+Low poly Computer / PC
+AlienDev
+https://sketchfab.com/3d-models/low-poly-computer-pc-cdf9008ddbe842519ecf3b0e2a192282
+https://sketchfab.com/AlienDev
+CC BY 4.0
+https://creativecommons.org/licenses/by/4.0/
+Changes: stylized materials, scale, presentation and gameplay setup.
+
+Low Poly Couch
+Designed By Jonathan
+https://sketchfab.com/3d-models/low-poly-couch-2ecc3071a25247b48a5995ac90765184
+https://sketchfab.com/designedbyjonathan
+CC BY 4.0
+https://creativecommons.org/licenses/by/4.0/
+Changes: stylized materials, scale, presentation and gameplay setup.
+
+Low Poly Dining Room Chair
+LortDigital
+https://sketchfab.com/3d-models/low-poly-dining-room-chair-9310ad85b4f9486f98943047124d47fe
+https://sketchfab.com/LortDigital
+CC BY 4.0
+https://creativecommons.org/licenses/by/4.0/
+Changes: stylized materials, scale, presentation and gameplay setup.
+
+Low Poly Dog
+Jéssica Magno
+https://sketchfab.com/3d-models/low-poly-dog-15d4cf0ad6bc418fa63872a9f5f37734
+https://sketchfab.com/jessica_magno
+CC BY 4.0
+https://creativecommons.org/licenses/by/4.0/
+Changes: bones renamed and ears weighted for the game's dog animation, texture restyled to flat colours, collar and tongue added, scale and gameplay setup.
+
+Low poly Farm asset
+Igor_Petrov
+https://sketchfab.com/3d-models/low-poly-farm-asset-1a6da767bc97442a8dd1d9e4c40f1a86
+https://sketchfab.com/igor68rus
+CC BY 4.0
+https://creativecommons.org/licenses/by/4.0/
+Changes: stylized materials, scale, presentation and gameplay setup.
+
+Low poly Industrial shelf 1
+Shorty_Digitan
+https://sketchfab.com/3d-models/low-poly-industrial-shelf-1-8add5695a3de4adf96022fc3010a6202
+https://sketchfab.com/Shorty_Digitan
+CC BY 4.0
+https://creativecommons.org/licenses/by/4.0/
+Free to use just no re-sell
+Changes: stylized materials, scale, presentation and gameplay setup.
+
+Low Poly Market
+Yanez Designs / Anthony Yanez
+https://sketchfab.com/3d-models/low-poly-market-bbe61c6b328e419ead8e1a97492c4a86
+https://sketchfab.com/Yanez-Designs
+CC BY 4.0
+https://creativecommons.org/licenses/by/4.0/
+Changes: stylized materials, scale, presentation and gameplay setup.
+
+Low Poly Robot Arm / Animated
+Myjato
+https://sketchfab.com/3d-models/low-poly-robot-arm-animated-08d3e2e9b7dd4b2db6bb98ccc8b36f32
+https://sketchfab.com/Myjato
+CC BY 4.0
+https://creativecommons.org/licenses/by/4.0/
+Changes: stylized materials, scale, presentation and gameplay setup.
+
+Low-Poly Lawn Chair
+TepidGames
+https://sketchfab.com/3d-models/low-poly-lawn-chair-211a0a5f6dee45dcbf395377f698add8
+https://sketchfab.com/TepidGames
+CC BY 4.0
+https://creativecommons.org/licenses/by/4.0/
+Changes: stylized materials, scale, presentation and gameplay setup.
+
+Low-Poly Metal Shelf
+Ronstu
+https://sketchfab.com/3d-models/low-poly-metal-shelf-d9f0169a2a254d5a8668d4cf598c743e
+https://sketchfab.com/Ronstu
+CC BY 4.0
+https://creativecommons.org/licenses/by/4.0/
+Changes: widened, restyled in the machine kit, name plate added, scale and gameplay setup.
+
+Lowpoly B2 Spirit bomber
+SIpriv
+https://sketchfab.com/3d-models/lowpoly-b2-spirit-bomber-2ab3be1422064393a70485ee26e84cbe
+https://sketchfab.com/S1Priv
+CC BY 4.0
+https://creativecommons.org/licenses/by/4.0/
+Changes: stylized materials, scale, presentation and gameplay setup.
+
+Lowpoly Bed
+Mohamed199
+https://sketchfab.com/3d-models/lowpoly-bed-6eb4212e70b941a3bd2db196a47828b9
+https://sketchfab.com/Mohamed199
+CC BY 4.0
+https://creativecommons.org/licenses/by/4.0/
+Changes: stylized materials, scale, presentation and gameplay setup.
+
+Magnet
+HanSoloSnipe
+https://sketchfab.com/3d-models/magnet-ede3a36d164649f5b053df5a8801609d
+https://sketchfab.com/HanSoloSnipe
+CC BY 4.0
+https://creativecommons.org/licenses/by/4.0/
+Changes: stylized materials, scale, presentation and gameplay setup.
+
+Market Stall
+Spartan_Designs
+https://sketchfab.com/3d-models/market-stall-eeeb296dfc8c4bb59d83851e4bc58554
+https://sketchfab.com/Spartan_Designs
+CC BY 4.0
+https://creativecommons.org/licenses/by/4.0/
+Changes: stylized materials, scale, presentation and gameplay setup.
+
+Mattress
+Dogslav / SPietras
+https://sketchfab.com/3d-models/mattress-2da1d0b25236404f8442ceb1e92a2a48
+https://sketchfab.com/Dogslav
+Free Standard
+https://sketchfab.com/licenses
+Changes: stylized materials, scale, presentation and gameplay setup.
+
+Megaphone
+AlexLeChat
+https://sketchfab.com/3d-models/megaphone-8b3dfcfb427844b49f8ff09fce24e9ea
+https://sketchfab.com/AlexLeChat
+CC BY 4.0
+https://creativecommons.org/licenses/by/4.0/
+Changes: stylized materials, scale, presentation and gameplay setup.
+
+Metal Detector
+Tr0n
+https://sketchfab.com/3d-models/metal-detector-2527ebf908e94ee88d00aad6fa062377
+https://sketchfab.com/tronlives
+CC BY 4.0
+https://creativecommons.org/licenses/by/4.0/
+Changes: stylized materials, scale, presentation and gameplay setup.
+
+Metal Detector (FBX) 1K 342KB
+Combinators
+https://sketchfab.com/3d-models/metal-detector-fbx-1k-342kb-c8d1a4bc680a4a398d2540f42d73b244
+https://sketchfab.com/combinators
+CC BY 4.0
+https://creativecommons.org/licenses/by/4.0/
+Changes: stylized materials, scale, presentation and gameplay setup.
+
+Mining Backpack
+relexy
+https://sketchfab.com/3d-models/mining-backpack-27ba8d41286940ad95daa6d50f65362b
+https://sketchfab.com/relexy
+CC BY 4.0
+https://creativecommons.org/licenses/by/4.0/
+Changes: stylized materials, scale, presentation and gameplay setup.
+
+Nail
+WBF Solutions & Design
+https://sketchfab.com/3d-models/nail-58f0c51993c1461da0a76d735d118281
+https://sketchfab.com/wbf-solutions
+CC BY 4.0
+https://creativecommons.org/licenses/by/4.0/
+Changes: stylized materials, scale, presentation and gameplay setup.
+
+Oil Pump Jack
+Machine Meza
+https://sketchfab.com/3d-models/oil-pump-jack-73e9e419df5748ceb1bbbd333c5ce8d1
+https://sketchfab.com/maurib98
+CC BY 4.0
+https://creativecommons.org/licenses/by/4.0/
+Changes: restyled in the machine kit, beam lengthened and linkage re-hung for animation, outlet added, scale and gameplay setup.
+
+Parachute
+marklynch6789
+https://sketchfab.com/3d-models/parachute-feb1ef90bdaf42d5afa27b91a452657f
+https://sketchfab.com/marklynch6789
+CC BY 4.0
+https://creativecommons.org/licenses/by/4.0/
+Changes: stylized materials, scale, presentation and gameplay setup.
+
+Piano - musical instrument
+assetfactory
+https://sketchfab.com/3d-models/piano-musical-instrument-08ee4f604487442e9f47a0c316f1c6b3
+https://sketchfab.com/assetfactory
+Free Standard
+https://sketchfab.com/licenses
+Changes: stylized materials, scale, presentation and gameplay setup.
+
+Pig
+DibArts
+https://sketchfab.com/3d-models/pig-6fa72286baa84d0dab3902b79c889e7e
+https://sketchfab.com/youssefe22
+CC BY 4.0
+https://creativecommons.org/licenses/by/4.0/
+Changes: stylized materials, scale, presentation and gameplay setup.
+
+Piggy
+March Gutman
+https://sketchfab.com/3d-models/piggy-dc2dc7db8b3a4a1d93d55e119544041a
+https://sketchfab.com/atrammarch
+CC BY 4.0
+https://creativecommons.org/licenses/by/4.0/
+Changes: stylized materials, scale, presentation and gameplay setup.
+
+Pills
+Dawndragon
+https://sketchfab.com/3d-models/pills-429536ff8dd84e538168c17ce6e82e28
+https://sketchfab.com/Dawndragon
+CC BY 4.0
+https://creativecommons.org/licenses/by/4.0/
+Changes: stylized materials, scale, presentation and gameplay setup.
+
+Pitchfork
+Lodgelus
+https://sketchfab.com/3d-models/pitchfork-c8d37a31d890495aba98c435136b3301
+https://sketchfab.com/lodgelus
+CC BY 4.0
+https://creativecommons.org/licenses/by/4.0/
+Changes: stylized materials, scale, presentation and gameplay setup.
+
+Radio
+Tuuttipingu
+https://sketchfab.com/3d-models/radio-357a9ffd1e5849df8e702f7700d7f34e
+https://sketchfab.com/Tuuttipingu
+CC BY 4.0
+https://creativecommons.org/licenses/by/4.0/
+Changes: stylized materials, scale, presentation and gameplay setup.
+
+Remote Control
+mackenziespurlock
+https://sketchfab.com/3d-models/remote-control-530ef09fac95428b91117151a236c3c6
+https://sketchfab.com/mackenziespurlock
+CC BY 4.0
+https://creativecommons.org/licenses/by/4.0/
+Changes: stylized materials, scale, presentation and gameplay setup.
+
+Repairshop Sign 30Min Challange
+Dudzy / Hüseyin Demirci
+https://sketchfab.com/3d-models/repairshop-sign-30min-challange-b6fb1c1f99684e1ab361000d1d719bfd
+https://sketchfab.com/Dudzy
+CC BY 4.0
+https://creativecommons.org/licenses/by/4.0/
+Changes: stylized materials, scale, presentation and gameplay setup.
+
+retro cyberpunk computer screens
+ribot02
+https://sketchfab.com/3d-models/retro-cyberpunk-computer-screens-6fbdcecb1b1e4f41947b4c03b5eed8f9
+https://sketchfab.com/ribot02
+CC BY 4.0
+https://creativecommons.org/licenses/by/4.0/
+Changes: stylized materials, scale, presentation and gameplay setup.
+
+Sewing Machine
+Anne
+https://sketchfab.com/3d-models/sewing-machine-9de16d4b58bb4867b14b2fd80c4b321b
+https://sketchfab.com/rivwynn
+CC BY 4.0
+https://creativecommons.org/licenses/by/4.0/
+Changes: stylized materials, scale, presentation and gameplay setup.
+
+Shovel
+Licorice_stick
+https://sketchfab.com/3d-models/shovel-cccb6c97500a462e8cb575c35f69ff74
+https://sketchfab.com/qwerwqerwqerewrwqer
+CC BY 4.0
+https://creativecommons.org/licenses/by/4.0/
+Changes: stylized materials, scale, presentation and gameplay setup.
+
+Simple Bathtub
+neverfollow81
+https://sketchfab.com/3d-models/simple-bathtub-4f0df513307e4d8b958345570f6cf5b0
+https://sketchfab.com/neverfollow81
+CC BY 4.0
+https://creativecommons.org/licenses/by/4.0/
+Changes: stylized materials, scale, presentation and gameplay setup.
+
+Simple Bomb
+Blender3D
+https://sketchfab.com/3d-models/simple-bomb-49ab3dbdfa6347dfb6e2b633c9c7f1c2
+https://sketchfab.com/Blender3D
+CC BY 4.0
+https://creativecommons.org/licenses/by/4.0/
+Changes: stylized materials, scale, presentation and gameplay setup.
+
+Simple Plunger
+Blender3D
+https://sketchfab.com/3d-models/simple-plunger-f942225f2aee4635900430b95829ae4d
+https://sketchfab.com/Blender3D
+CC BY 4.0
+https://creativecommons.org/licenses/by/4.0/
+Changes: stylized materials, scale, presentation and gameplay setup.
+
+SM Radio Tower by Google Poly
+Google Poly / 0x7s0lt1 / kulioner
+https://sketchfab.com/3d-models/sm-radio-tower-by-google-poly-0b168196d835416d89d89302548273c1
+https://sketchfab.com/0x7s0lt1
+CC BY 4.0
+https://creativecommons.org/licenses/by/4.0/
+Changes: stylized materials, scale, presentation and gameplay setup.
+
+Smart robot vacuum cleaner
+sam_petux
+https://sketchfab.com/3d-models/smart-robot-vacuum-cleaner-b9d3db38b3e6476aaf6f8716911a3f30
+https://sketchfab.com/sam_petux
+CC BY 4.0
+https://creativecommons.org/licenses/by/4.0/
+Changes: stylized materials, scale, presentation and gameplay setup.
+
+Snake [Low Poly]
+endbored
+https://sketchfab.com/3d-models/snake-low-poly-f9c8ea5d88b44854b7dfafcdcfe1b906
+https://sketchfab.com/endbored
+CC BY 4.0
+https://creativecommons.org/licenses/by/4.0/
+Changes: stylized materials, scale, presentation and gameplay setup.
+
+Stylized Canon
+Gabrieltim3D
+https://sketchfab.com/3d-models/stylized-canon-f2a820a92f2e43568e709ead469ce2ba
+https://sketchfab.com/qaztimlim
+CC BY 4.0
+https://creativecommons.org/licenses/by/4.0/
+Changes: stylized materials, scale, presentation and gameplay setup.
+
+Table Fan
+May / miyaharu
+https://sketchfab.com/3d-models/table-fan-ccb9165d0602489599b5bbbf24ce4c5d
+https://sketchfab.com/miyaharu
+CC BY 4.0
+https://creativecommons.org/licenses/by/4.0/
+Changes: stylized materials, scale, presentation and gameplay setup.
+
+Toon - Vacuum cleaner
+faroface
+https://sketchfab.com/3d-models/toon-vacuum-cleaner-e3d6cd363f534ff993ba2bc2fb2215cd
+https://sketchfab.com/faroface
+CC BY 4.0
+https://creativecommons.org/licenses/by/4.0/
+Changes: stylized materials, scale, presentation and gameplay setup.
+
+Tower Crane
+Chamod1999
+https://sketchfab.com/3d-models/tower-crane-49851dc7a51b43bda6aea06856c26a85
+https://sketchfab.com/Chamodp
+CC BY 4.0
+https://creativecommons.org/licenses/by/4.0/
+Changes: stylized materials, scale, presentation and gameplay setup.
+
+Trampoline
+321Blender / 321_Blender
+https://sketchfab.com/3d-models/trampoline-fa137911ee274a5697d2573b93d588d1
+https://sketchfab.com/321Blender
+CC BY 4.0
+https://creativecommons.org/licenses/by/4.0/
+Changes: stylized materials, scale, presentation and gameplay setup.
+
+Vending Machine
+Emanuel Silva
+https://sketchfab.com/3d-models/vending-machine-4bfb493631f84f8a9adc00bb69831000
+https://sketchfab.com/Emanuel.Silva
+CC BY 4.0
+https://creativecommons.org/licenses/by/4.0/
+Changes: stylized materials, scale, presentation and gameplay setup.
+
+Very Low Poly Table
+Tide-Dragon
+https://sketchfab.com/3d-models/very-low-poly-table-e30772484f704af4827d2801bdda5fdb
+https://sketchfab.com/Tide-Dragon
+CC BY 4.0
+https://creativecommons.org/licenses/by/4.0/
+Changes: stylized materials, scale, presentation and gameplay setup.
+
+Walkie talkie
+Noah
+https://sketchfab.com/3d-models/walkie-talkie-e711167890984fa7b26c0ed25c8cc37a
+https://sketchfab.com/Noahouou
+CC BY 4.0
+https://creativecommons.org/licenses/by/4.0/
+Changes: stylized materials, scale, presentation and gameplay setup.
+
+Wardrobe
+mkaan
+https://sketchfab.com/3d-models/wardrobe-10e3fc7ae89c4ff0971defb5ff4e4733
+https://sketchfab.com/mkaan
+CC BY 4.0
+https://creativecommons.org/licenses/by/4.0/
+Changes: stylized materials, scale, presentation and gameplay setup.
+
+Wheelbarrow
+miska347 / MiskaV
+https://sketchfab.com/3d-models/wheelbarrow-dbe1b809054641778b395e0679c5db87
+https://sketchfab.com/miska347
+CC BY 4.0
+https://creativecommons.org/licenses/by/4.0/
+Changes: stylized materials, scale, presentation and gameplay setup.
+
+Wooden fence Building Farm
+Mehdi Shahsavan / adventurer
+https://sketchfab.com/3d-models/wooden-fence-building-farm-3a1e2a4bcbcf4a66a465e34e8ac5fb8f
+https://sketchfab.com/ahmagh2e
+CC BY 4.0
+https://creativecommons.org/licenses/by/4.0/
+Changes: stylized materials, scale, presentation and gameplay setup.
+
+Wooden Sign With Roof
+Poligonik / KenVeel
+https://sketchfab.com/3d-models/wooden-sign-with-roof-d3c14c892ce54564b7fde91c73896ca3
+https://sketchfab.com/Poligonik
+CC BY 4.0
+https://creativecommons.org/licenses/by/4.0/
+Changes: stylized materials, scale, presentation and gameplay setup.
+
+yellow-rubber-duck
+Glitchtanium
+https://sketchfab.com/3d-models/yellow-rubber-duck-40f1feff2cd046a5af8fe7718b62f557
+https://sketchfab.com/Glitchtanium
+CC BY 4.0
+https://creativecommons.org/licenses/by/4.0/
+Changes: stylized materials, scale, presentation and gameplay setup.
+
+Jetpack
+Poly by Google
+https://poly.pizza/m/a19dX3Vgo3S
+https://poly.pizza/u/Poly%20by%20Google
+CC BY 3.0
+https://creativecommons.org/licenses/by/3.0/
+Via Poly Pizza
+Changes: stylized materials, scale, presentation and gameplay setup.
+
+Storm Eunice in Netherlands, 8 bft. recorded suburban balcony
+klankbeeld
+https://freesound.org/people/klankbeeld/
+https://freesound.org/people/klankbeeld/
+CC BY 4.0
+https://creativecommons.org/licenses/by/4.0/
+Via freesound.org
+Changes: stylized materials, scale, presentation and gameplay setup.
+
+Low-Poly Simple Nature Pack
+JustCreate
+https://assetstore.unity.com/packages/3d/environments/landscapes/low-poly-simple-nature-pack-162153
+https://justcreate3d.studio/
+Unity Asset Store EULA
+https://unity.com/legal/as-terms
+Changes: stylized materials, scale, presentation and gameplay setup.
+
+Free Fire VFX - URP
+Vefects
+https://assetstore.unity.com/packages/vfx/particles/fire-explosions/free-fire-vfx-urp-266226
+https://vefects.com/
+Unity Asset Store EULA
+https://unity.com/legal/as-terms
+Changes: stylized materials, scale, presentation and gameplay setup.
+
+Wind VFX
+Vefects
+https://assetstore.unity.com/packages/vfx/wind-vfx-398180
+https://vefects.com/
+Unity Asset Store EULA
+https://unity.com/legal/as-terms
+Changes: stylized materials, scale, presentation and gameplay setup.
+
+Free Quick Effects Vol. 1
+Gabriel Aguiar Prod.
+https://assetstore.unity.com/packages/vfx/particles/free-quick-effects-vol-1-304424
+https://assetstore.unity.com/gabriel-aguiar
+Unity Asset Store EULA
+https://unity.com/legal/as-terms
+Changes: stylized materials, scale, presentation and gameplay setup.
+
+FREE Input Prompts Pack
+Julio Cacko
+https://juliocacko.itch.io/free-input-prompts
+https://juliocacko.itch.io/
+CC0 1.0
+https://creativecommons.org/publicdomain/zero/1.0/
+
+Emoji artwork (TextMesh Pro sample sprites)
+EmojiOne
+https://www.emojione.com/
+https://www.emojione.com/
+CC BY 4.0
+https://creativecommons.org/licenses/by/4.0/
+Emoji provided free by EmojiOne
+
+Love Ya Like A Sister (font)
+Kimberly Geswein
+https://fonts.google.com/specimen/Love+Ya+Like+A+Sister
+https://kimberlygeswein.com/
+SIL Open Font License 1.1
+https://openfontlicense.org/
+
+Rubik (font)
+The Rubik Project Authors
+https://github.com/googlefonts/rubik
+https://github.com/googlefonts/rubik
+SIL Open Font License 1.1
+https://openfontlicense.org/
+
+Baloo 2 (font)
+The Baloo 2 Project Authors / Ek Type
+https://github.com/EkType/Baloo2
+https://github.com/EkType/Baloo2
+SIL Open Font License 1.1
+https://openfontlicense.org/
+
+Noto Sans, Noto Sans Thai, Noto Sans CJK and Noto Sans TC (fonts)
+Google LLC / Adobe
+https://github.com/notofonts
+https://fonts.google.com/noto
+SIL Open Font License 1.1
+https://openfontlicense.org/
+
+Liberation Sans (font)
+Red Hat, Inc. / Google
+https://github.com/liberationfonts/liberation-fonts
+https://github.com/liberationfonts
+SIL Open Font License 1.1
+https://openfontlicense.org/
+
+Steamworks.NET
+Riley Labrecque
+https://github.com/rlabrecque/Steamworks.NET
+https://github.com/rlabrecque
+MIT License
+https://opensource.org/license/mit
+
+MetaVoiceChat
+Connor Myers (Metater)
+https://github.com/Metater/MetaVoiceChat
+https://github.com/Metater
+MIT License
+https://opensource.org/license/mit
+
+Concentus (Opus codec for .NET)
+Logan Stromberg, Xiph.Org Foundation and contributors
+https://github.com/lostromb/concentus
+https://github.com/lostromb
+BSD 3-Clause License
+https://opensource.org/license/bsd-3-clause
