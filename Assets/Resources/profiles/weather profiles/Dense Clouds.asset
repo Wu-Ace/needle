@@ -1,0 +1,65 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: -573501442, guid: 8f993e388647b00c10f1158f9ac33d4b, type: 3}
+  m_Name: Dense Clouds
+  m_EditorClassIdentifier:
+  minTime: 0.125
+  maxTime: 0.33333334
+  chance:
+    baseChance: 1
+    chanceEffectors:
+    - limitType: 1
+      curve:
+        serializedVersion: 2
+        m_Curve:
+        - serializedVersion: 3
+          time: 0
+          value: 0
+          inSlope: 0
+          outSlope: 0
+          tangentMode: 0
+          weightedMode: 0
+          inWeight: 0.33333334
+          outWeight: 0.33333334
+        - serializedVersion: 3
+          time: 0.5579588
+          value: 0.28537276
+          inSlope: 1.2293255
+          outSlope: 1.2293255
+          tangentMode: 0
+          weightedMode: 0
+          inWeight: 0.33333334
+          outWeight: 0.08690662
+        - serializedVersion: 3
+          time: 1
+          value: 1
+          inSlope: 0
+          outSlope: 0
+          tangentMode: 0
+          weightedMode: 0
+          inWeight: 0.33333334
+          outWeight: 0.33333334
+        m_PreInfinity: 2
+        m_PostInfinity: 2
+        m_RotationOrder: 0
+      customChanceEffector: {fileID: 0}
+  forecastNext:
+  - {fileID: 11400000, guid: 108ffb6859b2bb44390efca7ccedbb4c, type: 2}
+  - {fileID: 11400000, guid: a8b0fab908bcc2541b88515ba5ae1c8d, type: 2}
+  - {fileID: 11400000, guid: 0a8c3f9fbd3f9ee43887776ae19095fb, type: 2}
+  - {fileID: 11400000, guid: 53feb264d1056f346af26f5f4acf0752, type: 2}
+  - {fileID: 11400000, guid: 64060fd18ca4b5647b47f500b9d4c9e7, type: 2}
+  forecastModifierMethod: 0
+  FX:
+  - {fileID: 11400000, guid: 03d9eeac8a46a314697d6675e14eb9e7, type: 2}
+  - {fileID: 11400000, guid: c748b6e7d7eeb484e85d2521513e0cd3, type: 2}
+  - {fileID: 11400000, guid: ae843a524082e834cb4bf59df58c6511, type: 2}

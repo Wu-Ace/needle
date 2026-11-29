@@ -1,0 +1,1230 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!200 &20000000
+ShaderVariantCollection:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_Name: CampaignShaderVariants
+  m_Shaders:
+  - first: {fileID: 10753, guid: 0000000000000000f000000000000000, type: 0}
+    second:
+      variants:
+      - keywords:
+        passType: 0
+  - first: {fileID: 10760, guid: 0000000000000000f000000000000000, type: 0}
+    second:
+      variants:
+      - keywords:
+        passType: 0
+  - first: {fileID: 4800000, guid: 4088a91ba84148c428e752a7e5175098, type: 3}
+    second:
+      variants:
+      - keywords:
+        passType: 0
+  - first: {fileID: 4800000, guid: 97cdedffe56ebdb4fbf7b378af927d94, type: 3}
+    second:
+      variants:
+      - keywords:
+        passType: 0
+      - keywords:
+        passType: 8
+      - keywords: _CASTING_PUNCTUAL_LIGHT_SHADOW
+        passType: 8
+      - keywords:
+        passType: 13
+      - keywords: FOG_EXP
+        passType: 13
+      - keywords: FOG_EXP _ALPHAPREMULTIPLY_ON _NORMALMAP _SURFACE_TYPE_TRANSPARENT
+        passType: 13
+      - keywords: FOG_EXP _ALPHAPREMULTIPLY_ON _SURFACE_TYPE_TRANSPARENT
+        passType: 13
+      - keywords: FOG_EXP _EMISSION _NORMALMAP
+        passType: 13
+      - keywords: FOG_EXP _EMISSION _SPECULARHIGHLIGHTS_OFF
+        passType: 13
+      - keywords: FOG_EXP _ENVIRONMENTREFLECTIONS_OFF _SPECULARHIGHLIGHTS_OFF
+        passType: 13
+      - keywords: FOG_EXP _METALLICSPECGLOSSMAP _NORMALMAP _OCCLUSIONMAP
+        passType: 13
+      - keywords: FOG_EXP _NORMALMAP
+        passType: 13
+      - keywords: FOG_EXP _SPECULARHIGHLIGHTS_OFF
+        passType: 13
+      - keywords: FOG_EXP2
+        passType: 13
+      - keywords: FOG_EXP2 _ALPHAPREMULTIPLY_ON _NORMALMAP _SURFACE_TYPE_TRANSPARENT
+        passType: 13
+      - keywords: FOG_EXP2 _ALPHAPREMULTIPLY_ON _SURFACE_TYPE_TRANSPARENT
+        passType: 13
+      - keywords: FOG_EXP2 _EMISSION _NORMALMAP
+        passType: 13
+      - keywords: FOG_EXP2 _EMISSION _SPECULARHIGHLIGHTS_OFF
+        passType: 13
+      - keywords: FOG_EXP2 _ENVIRONMENTREFLECTIONS_OFF _SPECULARHIGHLIGHTS_OFF
+        passType: 13
+      - keywords: FOG_EXP2 _METALLICSPECGLOSSMAP _NORMALMAP _OCCLUSIONMAP
+        passType: 13
+      - keywords: FOG_EXP2 _NORMALMAP
+        passType: 13
+      - keywords: FOG_EXP2 _SPECULARHIGHLIGHTS_OFF
+        passType: 13
+      - keywords: FOG_LINEAR
+        passType: 13
+      - keywords: FOG_LINEAR _ALPHAPREMULTIPLY_ON _NORMALMAP _SURFACE_TYPE_TRANSPARENT
+        passType: 13
+      - keywords: FOG_LINEAR _ALPHAPREMULTIPLY_ON _SURFACE_TYPE_TRANSPARENT
+        passType: 13
+      - keywords: FOG_LINEAR _EMISSION _NORMALMAP
+        passType: 13
+      - keywords: FOG_LINEAR _EMISSION _SPECULARHIGHLIGHTS_OFF
+        passType: 13
+      - keywords: FOG_LINEAR _ENVIRONMENTREFLECTIONS_OFF _SPECULARHIGHLIGHTS_OFF
+        passType: 13
+      - keywords: FOG_LINEAR _METALLICSPECGLOSSMAP _NORMALMAP _OCCLUSIONMAP
+        passType: 13
+      - keywords: FOG_LINEAR _NORMALMAP
+        passType: 13
+      - keywords: FOG_LINEAR _SPECULARHIGHLIGHTS_OFF
+        passType: 13
+      - keywords: _ALPHAPREMULTIPLY_ON _MAIN_LIGHT_SHADOWS _NORMALMAP _SURFACE_TYPE_TRANSPARENT
+        passType: 13
+      - keywords: _ALPHAPREMULTIPLY_ON _MAIN_LIGHT_SHADOWS _SURFACE_TYPE_TRANSPARENT
+        passType: 13
+      - keywords: _ALPHAPREMULTIPLY_ON _NORMALMAP _SURFACE_TYPE_TRANSPARENT
+        passType: 13
+      - keywords: _ALPHAPREMULTIPLY_ON _SURFACE_TYPE_TRANSPARENT
+        passType: 13
+      - keywords: _EMISSION _MAIN_LIGHT_SHADOWS _NORMALMAP
+        passType: 13
+      - keywords: _EMISSION _MAIN_LIGHT_SHADOWS _SPECULARHIGHLIGHTS_OFF
+        passType: 13
+      - keywords: _EMISSION _NORMALMAP
+        passType: 13
+      - keywords: _EMISSION _SPECULARHIGHLIGHTS_OFF
+        passType: 13
+      - keywords: _ENVIRONMENTREFLECTIONS_OFF _MAIN_LIGHT_SHADOWS _SPECULARHIGHLIGHTS_OFF
+        passType: 13
+      - keywords: _ENVIRONMENTREFLECTIONS_OFF _SPECULARHIGHLIGHTS_OFF
+        passType: 13
+      - keywords: _MAIN_LIGHT_SHADOWS
+        passType: 13
+      - keywords: _MAIN_LIGHT_SHADOWS _METALLICSPECGLOSSMAP _NORMALMAP _OCCLUSIONMAP
+        passType: 13
+      - keywords: _MAIN_LIGHT_SHADOWS _NORMALMAP
+        passType: 13
+      - keywords: _MAIN_LIGHT_SHADOWS _SPECULARHIGHLIGHTS_OFF
+        passType: 13
+      - keywords: _METALLICSPECGLOSSMAP _NORMALMAP _OCCLUSIONMAP
+        passType: 13
+      - keywords: _NORMALMAP
+        passType: 13
+      - keywords: _SPECULARHIGHLIGHTS_OFF
+        passType: 13
+  - first: {fileID: 4800000, guid: 643577291d96e2946bb7a81c6e18b636, type: 3}
+    second:
+      variants:
+      - keywords:
+        passType: 0
+      - keywords: FOG_EXP
+        passType: 0
+      - keywords: FOG_EXP _ALPHATEST_ON
+        passType: 0
+      - keywords: FOG_EXP _COLORADDSUBDIFF_ON _EMISSION _FADING_ON _NORMALMAP _SOFTPARTICLES_ON _SURFACE_TYPE_TRANSPARENT
+        passType: 0
+      - keywords: FOG_EXP _COLORADDSUBDIFF_ON _EMISSION _SURFACE_TYPE_TRANSPARENT
+        passType: 0
+      - keywords: FOG_EXP _COLORADDSUBDIFF_ON _SURFACE_TYPE_TRANSPARENT
+        passType: 0
+      - keywords: FOG_EXP _EMISSION _FADING_ON _SOFTPARTICLES_ON _SURFACE_TYPE_TRANSPARENT
+        passType: 0
+      - keywords: FOG_EXP _EMISSION _SURFACE_TYPE_TRANSPARENT
+        passType: 0
+      - keywords: FOG_EXP _FADING_ON _SOFTPARTICLES_ON _SURFACE_TYPE_TRANSPARENT
+        passType: 0
+      - keywords: FOG_EXP _SURFACE_TYPE_TRANSPARENT
+        passType: 0
+      - keywords: FOG_EXP2
+        passType: 0
+      - keywords: FOG_EXP2 _ALPHATEST_ON
+        passType: 0
+      - keywords: FOG_EXP2 _COLORADDSUBDIFF_ON _EMISSION _FADING_ON _NORMALMAP _SOFTPARTICLES_ON _SURFACE_TYPE_TRANSPARENT
+        passType: 0
+      - keywords: FOG_EXP2 _COLORADDSUBDIFF_ON _EMISSION _SURFACE_TYPE_TRANSPARENT
+        passType: 0
+      - keywords: FOG_EXP2 _COLORADDSUBDIFF_ON _SURFACE_TYPE_TRANSPARENT
+        passType: 0
+      - keywords: FOG_EXP2 _EMISSION _FADING_ON _SOFTPARTICLES_ON _SURFACE_TYPE_TRANSPARENT
+        passType: 0
+      - keywords: FOG_EXP2 _EMISSION _SURFACE_TYPE_TRANSPARENT
+        passType: 0
+      - keywords: FOG_EXP2 _FADING_ON _SOFTPARTICLES_ON _SURFACE_TYPE_TRANSPARENT
+        passType: 0
+      - keywords: FOG_EXP2 _SURFACE_TYPE_TRANSPARENT
+        passType: 0
+      - keywords: FOG_LINEAR
+        passType: 0
+      - keywords: FOG_LINEAR _ALPHATEST_ON
+        passType: 0
+      - keywords: FOG_LINEAR _COLORADDSUBDIFF_ON _EMISSION _FADING_ON _NORMALMAP _SOFTPARTICLES_ON _SURFACE_TYPE_TRANSPARENT
+        passType: 0
+      - keywords: FOG_LINEAR _COLORADDSUBDIFF_ON _EMISSION _SURFACE_TYPE_TRANSPARENT
+        passType: 0
+      - keywords: FOG_LINEAR _COLORADDSUBDIFF_ON _SURFACE_TYPE_TRANSPARENT
+        passType: 0
+      - keywords: FOG_LINEAR _EMISSION _FADING_ON _SOFTPARTICLES_ON _SURFACE_TYPE_TRANSPARENT
+        passType: 0
+      - keywords: FOG_LINEAR _EMISSION _SURFACE_TYPE_TRANSPARENT
+        passType: 0
+      - keywords: FOG_LINEAR _FADING_ON _SOFTPARTICLES_ON _SURFACE_TYPE_TRANSPARENT
+        passType: 0
+      - keywords: FOG_LINEAR _SURFACE_TYPE_TRANSPARENT
+        passType: 0
+      - keywords: _ALPHATEST_ON
+        passType: 0
+      - keywords: _ALPHATEST_ON _SCREEN_SPACE_OCCLUSION
+        passType: 0
+      - keywords: _COLORADDSUBDIFF_ON _EMISSION _FADING_ON _NORMALMAP _SCREEN_SPACE_OCCLUSION _SOFTPARTICLES_ON _SURFACE_TYPE_TRANSPARENT
+        passType: 0
+      - keywords: _COLORADDSUBDIFF_ON _EMISSION _FADING_ON _NORMALMAP _SOFTPARTICLES_ON _SURFACE_TYPE_TRANSPARENT
+        passType: 0
+      - keywords: _COLORADDSUBDIFF_ON _EMISSION _SCREEN_SPACE_OCCLUSION _SURFACE_TYPE_TRANSPARENT
+        passType: 0
+      - keywords: _COLORADDSUBDIFF_ON _EMISSION _SURFACE_TYPE_TRANSPARENT
+        passType: 0
+      - keywords: _COLORADDSUBDIFF_ON _SCREEN_SPACE_OCCLUSION _SURFACE_TYPE_TRANSPARENT
+        passType: 0
+      - keywords: _COLORADDSUBDIFF_ON _SURFACE_TYPE_TRANSPARENT
+        passType: 0
+      - keywords: _EMISSION _FADING_ON _SCREEN_SPACE_OCCLUSION _SOFTPARTICLES_ON _SURFACE_TYPE_TRANSPARENT
+        passType: 0
+      - keywords: _EMISSION _FADING_ON _SOFTPARTICLES_ON _SURFACE_TYPE_TRANSPARENT
+        passType: 0
+      - keywords: _EMISSION _SCREEN_SPACE_OCCLUSION _SURFACE_TYPE_TRANSPARENT
+        passType: 0
+      - keywords: _EMISSION _SURFACE_TYPE_TRANSPARENT
+        passType: 0
+      - keywords: _FADING_ON _SCREEN_SPACE_OCCLUSION _SOFTPARTICLES_ON _SURFACE_TYPE_TRANSPARENT
+        passType: 0
+      - keywords: _FADING_ON _SOFTPARTICLES_ON _SURFACE_TYPE_TRANSPARENT
+        passType: 0
+      - keywords: _SCREEN_SPACE_OCCLUSION
+        passType: 0
+      - keywords: _SCREEN_SPACE_OCCLUSION _SURFACE_TYPE_TRANSPARENT
+        passType: 0
+      - keywords: _SURFACE_TYPE_TRANSPARENT
+        passType: 0
+      - keywords:
+        passType: 13
+      - keywords: _ALPHATEST_ON
+        passType: 13
+  - first: {fileID: 4800000, guid: 257b08bf42bb0f6499d4f539f65e7344, type: 3}
+    second:
+      variants:
+      - keywords: FOG_EXP _TERRAIN_INSTANCED_PERPIXEL_NORMAL
+        passType: 13
+      - keywords: FOG_EXP2 _TERRAIN_INSTANCED_PERPIXEL_NORMAL
+        passType: 13
+      - keywords: FOG_LINEAR _TERRAIN_INSTANCED_PERPIXEL_NORMAL
+        passType: 13
+      - keywords: _MAIN_LIGHT_SHADOWS _TERRAIN_INSTANCED_PERPIXEL_NORMAL
+        passType: 13
+      - keywords: _TERRAIN_INSTANCED_PERPIXEL_NORMAL
+        passType: 13
+  - first: {fileID: 4800000, guid: 9cf5007ef6c56f645ba6945c341a3925, type: 3}
+    second:
+      variants:
+      - keywords:
+        passType: 13
+      - keywords: FOG_EXP
+        passType: 13
+      - keywords: FOG_EXP2
+        passType: 13
+      - keywords: FOG_LINEAR
+        passType: 13
+  - first: {fileID: 4800000, guid: 3c424d068293b9e4e8c73dd6824a459a, type: 3}
+    second:
+      variants:
+      - keywords: FOG_EXP _NOISEWORLDSPACEUVS_ON
+        passType: 13
+      - keywords: FOG_EXP _NOISEWORLDSPACEUVS_ON _NORMALWORLDSPACEUVS_ON
+        passType: 13
+      - keywords: FOG_EXP2 _NOISEWORLDSPACEUVS_ON
+        passType: 13
+      - keywords: FOG_EXP2 _NOISEWORLDSPACEUVS_ON _NORMALWORLDSPACEUVS_ON
+        passType: 13
+      - keywords: FOG_LINEAR _NOISEWORLDSPACEUVS_ON
+        passType: 13
+      - keywords: FOG_LINEAR _NOISEWORLDSPACEUVS_ON _NORMALWORLDSPACEUVS_ON
+        passType: 13
+      - keywords: _MAIN_LIGHT_SHADOWS _NOISEWORLDSPACEUVS_ON
+        passType: 13
+      - keywords: _MAIN_LIGHT_SHADOWS _NOISEWORLDSPACEUVS_ON _NORMALWORLDSPACEUVS_ON
+        passType: 13
+      - keywords: _NOISEWORLDSPACEUVS_ON
+        passType: 13
+      - keywords: _NOISEWORLDSPACEUVS_ON _NORMALWORLDSPACEUVS_ON
+        passType: 13
+  - first: {fileID: 4800000, guid: 278c68d9c020f6346bcb9944fd9b0c4c, type: 3}
+    second:
+      variants:
+      - keywords:
+        passType: 0
+      - keywords:
+        passType: 8
+      - keywords: _CASTING_PUNCTUAL_LIGHT_SHADOW
+        passType: 8
+      - keywords:
+        passType: 13
+      - keywords: FOG_EXP
+        passType: 13
+      - keywords: FOG_EXP2
+        passType: 13
+      - keywords: FOG_LINEAR
+        passType: 13
+      - keywords: _MAIN_LIGHT_SHADOWS
+        passType: 13
+  - first: {fileID: 4800000, guid: 091649188625904468c81ce8f4515943, type: 3}
+    second:
+      variants:
+      - keywords: FOG_EXP _VERTEXCOLORCHANNEL_B
+        passType: 13
+      - keywords: FOG_EXP2 _VERTEXCOLORCHANNEL_B
+        passType: 13
+      - keywords: FOG_LINEAR _VERTEXCOLORCHANNEL_B
+        passType: 13
+      - keywords: _MAIN_LIGHT_SHADOWS _VERTEXCOLORCHANNEL_B
+        passType: 13
+      - keywords: _VERTEXCOLORCHANNEL_B
+        passType: 13
+  - first: {fileID: 4800000, guid: a57de9cbc0fb2a2488ff50ec7541b8fb, type: 3}
+    second:
+      variants:
+      - keywords: FOG_EXP _EMISSION
+        passType: 13
+      - keywords: FOG_EXP _EMISSION _STYLIZED_DIFFUSE
+        passType: 13
+      - keywords: FOG_EXP _MACRODETAIL _MACRONORMAL _STYLIZED_DIFFUSE
+        passType: 13
+      - keywords: FOG_EXP _MACRODETAIL _MASKMAP _STYLIZED_DIFFUSE
+        passType: 13
+      - keywords: FOG_EXP _MACRODETAIL _STYLIZED_DIFFUSE
+        passType: 13
+      - keywords: FOG_EXP _STYLIZED_DIFFUSE
+        passType: 13
+      - keywords: FOG_EXP2 _EMISSION
+        passType: 13
+      - keywords: FOG_EXP2 _EMISSION _STYLIZED_DIFFUSE
+        passType: 13
+      - keywords: FOG_EXP2 _MACRODETAIL _MACRONORMAL _STYLIZED_DIFFUSE
+        passType: 13
+      - keywords: FOG_EXP2 _MACRODETAIL _MASKMAP _STYLIZED_DIFFUSE
+        passType: 13
+      - keywords: FOG_EXP2 _MACRODETAIL _STYLIZED_DIFFUSE
+        passType: 13
+      - keywords: FOG_EXP2 _STYLIZED_DIFFUSE
+        passType: 13
+      - keywords: FOG_LINEAR _EMISSION
+        passType: 13
+      - keywords: FOG_LINEAR _EMISSION _STYLIZED_DIFFUSE
+        passType: 13
+      - keywords: FOG_LINEAR _MACRODETAIL _MACRONORMAL _STYLIZED_DIFFUSE
+        passType: 13
+      - keywords: FOG_LINEAR _MACRODETAIL _MASKMAP _STYLIZED_DIFFUSE
+        passType: 13
+      - keywords: FOG_LINEAR _MACRODETAIL _STYLIZED_DIFFUSE
+        passType: 13
+      - keywords: FOG_LINEAR _STYLIZED_DIFFUSE
+        passType: 13
+      - keywords: _EMISSION
+        passType: 13
+      - keywords: _EMISSION _MAIN_LIGHT_SHADOWS
+        passType: 13
+      - keywords: _EMISSION _MAIN_LIGHT_SHADOWS _STYLIZED_DIFFUSE
+        passType: 13
+      - keywords: _EMISSION _STYLIZED_DIFFUSE
+        passType: 13
+      - keywords: _MACRODETAIL _MACRONORMAL _MAIN_LIGHT_SHADOWS _STYLIZED_DIFFUSE
+        passType: 13
+      - keywords: _MACRODETAIL _MACRONORMAL _STYLIZED_DIFFUSE
+        passType: 13
+      - keywords: _MACRODETAIL _MAIN_LIGHT_SHADOWS _MASKMAP _STYLIZED_DIFFUSE
+        passType: 13
+      - keywords: _MACRODETAIL _MAIN_LIGHT_SHADOWS _STYLIZED_DIFFUSE
+        passType: 13
+      - keywords: _MACRODETAIL _MASKMAP _STYLIZED_DIFFUSE
+        passType: 13
+      - keywords: _MACRODETAIL _STYLIZED_DIFFUSE
+        passType: 13
+      - keywords: _MAIN_LIGHT_SHADOWS _STYLIZED_DIFFUSE
+        passType: 13
+      - keywords: _STYLIZED_DIFFUSE
+        passType: 13
+  - first: {fileID: 4800000, guid: 006da94827ef03646995a357c34853c0, type: 3}
+    second:
+      variants:
+      - keywords:
+        passType: 0
+      - keywords:
+        passType: 8
+      - keywords: _CASTING_PUNCTUAL_LIGHT_SHADOW
+        passType: 8
+      - keywords:
+        passType: 13
+      - keywords: _SCREEN_SPACE_OCCLUSION
+        passType: 13
+  - first: {fileID: 4800000, guid: 0c97faabcebc75f47879f8a68198a4c4, type: 3}
+    second:
+      variants:
+      - keywords:
+        passType: 0
+      - keywords: FOG_EXP
+        passType: 0
+      - keywords: FOG_EXP _SURFACE_TYPE_TRANSPARENT
+        passType: 0
+      - keywords: FOG_EXP2
+        passType: 0
+      - keywords: FOG_EXP2 _SURFACE_TYPE_TRANSPARENT
+        passType: 0
+      - keywords: FOG_LINEAR
+        passType: 0
+      - keywords: FOG_LINEAR _SURFACE_TYPE_TRANSPARENT
+        passType: 0
+      - keywords: _SCREEN_SPACE_OCCLUSION
+        passType: 0
+      - keywords: _SCREEN_SPACE_OCCLUSION _SURFACE_TYPE_TRANSPARENT
+        passType: 0
+      - keywords: _SURFACE_TYPE_TRANSPARENT
+        passType: 0
+      - keywords:
+        passType: 13
+      - keywords: _SCREEN_SPACE_OCCLUSION
+        passType: 13
+  - first: {fileID: 4800000, guid: 447908e99a844a14199b3a2429de749c, type: 3}
+    second:
+      variants:
+      - keywords: _CASTING_PUNCTUAL_LIGHT_SHADOW _HIDESIDES_ON
+        passType: 8
+      - keywords: _HIDESIDES_ON
+        passType: 8
+      - keywords: FOG_EXP _HIDESIDES_ON
+        passType: 13
+      - keywords: FOG_EXP _HIDESIDES_ON _INVERTGRADIENT_ON
+        passType: 13
+      - keywords: FOG_EXP2 _HIDESIDES_ON
+        passType: 13
+      - keywords: FOG_EXP2 _HIDESIDES_ON _INVERTGRADIENT_ON
+        passType: 13
+      - keywords: FOG_LINEAR _HIDESIDES_ON
+        passType: 13
+      - keywords: FOG_LINEAR _HIDESIDES_ON _INVERTGRADIENT_ON
+        passType: 13
+      - keywords: _HIDESIDES_ON
+        passType: 13
+      - keywords: _HIDESIDES_ON _INVERTGRADIENT_ON
+        passType: 13
+      - keywords: _HIDESIDES_ON _INVERTGRADIENT_ON _MAIN_LIGHT_SHADOWS
+        passType: 13
+      - keywords: _HIDESIDES_ON _MAIN_LIGHT_SHADOWS
+        passType: 13
+  - first: {fileID: 4800000, guid: 16cb72e14b489224fa79ab4e2e1e3e19, type: 3}
+    second:
+      variants:
+      - keywords:
+        passType: 13
+      - keywords: FOG_EXP
+        passType: 13
+      - keywords: FOG_EXP INSTANCING_ON
+        passType: 13
+      - keywords: FOG_EXP2
+        passType: 13
+      - keywords: FOG_EXP2 INSTANCING_ON
+        passType: 13
+      - keywords: FOG_LINEAR
+        passType: 13
+      - keywords: FOG_LINEAR INSTANCING_ON
+        passType: 13
+      - keywords: INSTANCING_ON
+        passType: 13
+  - first: {fileID: 4800000, guid: 4c19a43eec7e23841bd65d71fa86061a, type: 3}
+    second:
+      variants:
+      - keywords:
+        passType: 0
+      - keywords:
+        passType: 8
+      - keywords: _CASTING_PUNCTUAL_LIGHT_SHADOW
+        passType: 8
+      - keywords: _CASTING_PUNCTUAL_LIGHT_SHADOW _HIDESIDES_ON
+        passType: 8
+      - keywords: _HIDESIDES_ON
+        passType: 8
+      - keywords:
+        passType: 13
+      - keywords: FOG_EXP
+        passType: 13
+      - keywords: FOG_EXP _HIDESIDES_ON
+        passType: 13
+      - keywords: FOG_EXP _INVERTGRADIENT_ON
+        passType: 13
+      - keywords: FOG_EXP2
+        passType: 13
+      - keywords: FOG_EXP2 _HIDESIDES_ON
+        passType: 13
+      - keywords: FOG_EXP2 _INVERTGRADIENT_ON
+        passType: 13
+      - keywords: FOG_LINEAR
+        passType: 13
+      - keywords: FOG_LINEAR _HIDESIDES_ON
+        passType: 13
+      - keywords: FOG_LINEAR _INVERTGRADIENT_ON
+        passType: 13
+      - keywords: _HIDESIDES_ON
+        passType: 13
+      - keywords: _HIDESIDES_ON _MAIN_LIGHT_SHADOWS
+        passType: 13
+      - keywords: _INVERTGRADIENT_ON
+        passType: 13
+      - keywords: _INVERTGRADIENT_ON _MAIN_LIGHT_SHADOWS
+        passType: 13
+      - keywords: _MAIN_LIGHT_SHADOWS
+        passType: 13
+  - first: {fileID: 4800000, guid: 390bf0914f410aa43b8d13b8350f2dfe, type: 3}
+    second:
+      variants:
+      - keywords: _ALPHATEST_ON
+        passType: 8
+      - keywords: _ALPHATEST_ON _CASTING_PUNCTUAL_LIGHT_SHADOW
+        passType: 8
+      - keywords: _ALPHATEST_ON
+        passType: 13
+      - keywords: _ALPHATEST_ON _SCREEN_SPACE_OCCLUSION
+        passType: 13
+  - first: {fileID: 4800000, guid: cb994e11757aec94b9b7b2cec1e5a10b, type: 3}
+    second:
+      variants:
+      - keywords:
+        passType: 0
+      - keywords: OUTLINE_ON
+        passType: 0
+      - keywords: OUTLINE_ON UNITY_UI_ALPHACLIP
+        passType: 0
+      - keywords: OUTLINE_ON UNITY_UI_ALPHACLIP UNITY_UI_CLIP_RECT
+        passType: 0
+      - keywords: OUTLINE_ON UNITY_UI_CLIP_RECT
+        passType: 0
+      - keywords: UNDERLAY_ON
+        passType: 0
+      - keywords: UNDERLAY_ON UNITY_UI_ALPHACLIP
+        passType: 0
+      - keywords: UNDERLAY_ON UNITY_UI_ALPHACLIP UNITY_UI_CLIP_RECT
+        passType: 0
+      - keywords: UNDERLAY_ON UNITY_UI_CLIP_RECT
+        passType: 0
+      - keywords: UNITY_UI_ALPHACLIP
+        passType: 0
+      - keywords: UNITY_UI_ALPHACLIP UNITY_UI_CLIP_RECT
+        passType: 0
+      - keywords: UNITY_UI_CLIP_RECT
+        passType: 0
+  - first: {fileID: 4800000, guid: 42da174400c432f43ac715e742fe472c, type: 3}
+    second:
+      variants:
+      - keywords:
+        passType: 0
+      - keywords:
+        passType: 8
+      - keywords: _CASTING_PUNCTUAL_LIGHT_SHADOW
+        passType: 8
+      - keywords:
+        passType: 13
+      - keywords: _SCREEN_SPACE_OCCLUSION
+        passType: 13
+  - first: {fileID: 4800000, guid: cf81218d1fa69b946b36dc54a1ab489c, type: 3}
+    second:
+      variants:
+      - keywords:
+        passType: 0
+      - keywords:
+        passType: 8
+      - keywords: _CASTING_PUNCTUAL_LIGHT_SHADOW
+        passType: 8
+      - keywords:
+        passType: 13
+  - first: {fileID: 4800000, guid: e82927392f861124d95b99a69b56d74b, type: 3}
+    second:
+      variants:
+      - keywords:
+        passType: 0
+      - keywords:
+        passType: 13
+      - keywords: _SCREEN_SPACE_OCCLUSION
+        passType: 13
+  - first: {fileID: 4800000, guid: 6ea45e16db00a65438cceffc16917b7b, type: 3}
+    second:
+      variants:
+      - keywords:
+        passType: 8
+      - keywords: _CASTING_PUNCTUAL_LIGHT_SHADOW
+        passType: 8
+      - keywords:
+        passType: 13
+      - keywords: _SCREEN_SPACE_OCCLUSION
+        passType: 13
+  - first: {fileID: 4800000, guid: 441f7f9b64f3bd34eb09ab805a23fce2, type: 3}
+    second:
+      variants:
+      - keywords:
+        passType: 8
+      - keywords: _CASTING_PUNCTUAL_LIGHT_SHADOW
+        passType: 8
+      - keywords:
+        passType: 13
+      - keywords: FOG_EXP
+        passType: 13
+      - keywords: FOG_EXP2
+        passType: 13
+      - keywords: FOG_LINEAR
+        passType: 13
+      - keywords: _MAIN_LIGHT_SHADOWS
+        passType: 13
+  - first: {fileID: 4800000, guid: cbb084551550ea344a790ac2fa3ca86b, type: 3}
+    second:
+      variants:
+      - keywords: FOG_EXP _FADING_ON _SOFTPARTICLES_ON _SURFACE_TYPE_TRANSPARENT
+        passType: 0
+      - keywords: FOG_EXP2 _FADING_ON _SOFTPARTICLES_ON _SURFACE_TYPE_TRANSPARENT
+        passType: 0
+      - keywords: FOG_LINEAR _FADING_ON _SOFTPARTICLES_ON _SURFACE_TYPE_TRANSPARENT
+        passType: 0
+      - keywords: _FADING_ON _SOFTPARTICLES_ON _SURFACE_TYPE_TRANSPARENT
+        passType: 0
+      - keywords: FOG_EXP _FADING_ON _SOFTPARTICLES_ON _SURFACE_TYPE_TRANSPARENT
+        passType: 13
+      - keywords: FOG_EXP2 _FADING_ON _SOFTPARTICLES_ON _SURFACE_TYPE_TRANSPARENT
+        passType: 13
+      - keywords: FOG_LINEAR _FADING_ON _SOFTPARTICLES_ON _SURFACE_TYPE_TRANSPARENT
+        passType: 13
+      - keywords: _FADING_ON _MAIN_LIGHT_SHADOWS _SOFTPARTICLES_ON _SURFACE_TYPE_TRANSPARENT
+        passType: 13
+      - keywords: _FADING_ON _SOFTPARTICLES_ON _SURFACE_TYPE_TRANSPARENT
+        passType: 13
+  - first: {fileID: 4800000, guid: cf1138bc8b071bb40bf718bfb55bef8a, type: 3}
+    second:
+      variants:
+      - keywords:
+        passType: 0
+      - keywords:
+        passType: 8
+      - keywords: _ALPHATEST_ON
+        passType: 8
+      - keywords: _ALPHATEST_ON _EMISSIVE
+        passType: 8
+      - keywords: _CASTING_PUNCTUAL_LIGHT_SHADOW
+        passType: 8
+      - keywords: _CASTING_PUNCTUAL_LIGHT_SHADOW _EMISSIVE
+        passType: 8
+      - keywords: _CASTING_PUNCTUAL_LIGHT_SHADOW _OCCLUSION
+        passType: 8
+      - keywords: _EMISSIVE
+        passType: 8
+      - keywords: _OCCLUSION
+        passType: 8
+      - keywords:
+        passType: 13
+      - keywords: FOG_EXP
+        passType: 13
+      - keywords: FOG_EXP _ALPHATEST_ON
+        passType: 13
+      - keywords: FOG_EXP _ALPHATEST_ON _EMISSIVE
+        passType: 13
+      - keywords: FOG_EXP _EMISSIVE
+        passType: 13
+      - keywords: FOG_EXP _OCCLUSION
+        passType: 13
+      - keywords: FOG_EXP _SURFACE_TYPE_TRANSPARENT
+        passType: 13
+      - keywords: FOG_EXP _SURFACE_TYPE_TRANSPARENT _TRANSMISSION
+        passType: 13
+      - keywords: FOG_EXP2
+        passType: 13
+      - keywords: FOG_EXP2 _ALPHATEST_ON
+        passType: 13
+      - keywords: FOG_EXP2 _ALPHATEST_ON _EMISSIVE
+        passType: 13
+      - keywords: FOG_EXP2 _EMISSIVE
+        passType: 13
+      - keywords: FOG_EXP2 _OCCLUSION
+        passType: 13
+      - keywords: FOG_EXP2 _SURFACE_TYPE_TRANSPARENT
+        passType: 13
+      - keywords: FOG_EXP2 _SURFACE_TYPE_TRANSPARENT _TRANSMISSION
+        passType: 13
+      - keywords: FOG_LINEAR
+        passType: 13
+      - keywords: FOG_LINEAR _ALPHATEST_ON
+        passType: 13
+      - keywords: FOG_LINEAR _ALPHATEST_ON _EMISSIVE
+        passType: 13
+      - keywords: FOG_LINEAR _EMISSIVE
+        passType: 13
+      - keywords: FOG_LINEAR _OCCLUSION
+        passType: 13
+      - keywords: FOG_LINEAR _SURFACE_TYPE_TRANSPARENT
+        passType: 13
+      - keywords: FOG_LINEAR _SURFACE_TYPE_TRANSPARENT _TRANSMISSION
+        passType: 13
+      - keywords: _ALPHATEST_ON
+        passType: 13
+      - keywords: _ALPHATEST_ON _EMISSIVE
+        passType: 13
+      - keywords: _ALPHATEST_ON _EMISSIVE _MAIN_LIGHT_SHADOWS
+        passType: 13
+      - keywords: _ALPHATEST_ON _MAIN_LIGHT_SHADOWS
+        passType: 13
+      - keywords: _EMISSIVE
+        passType: 13
+      - keywords: _EMISSIVE _MAIN_LIGHT_SHADOWS
+        passType: 13
+      - keywords: _MAIN_LIGHT_SHADOWS
+        passType: 13
+      - keywords: _MAIN_LIGHT_SHADOWS _OCCLUSION
+        passType: 13
+      - keywords: _MAIN_LIGHT_SHADOWS _SURFACE_TYPE_TRANSPARENT
+        passType: 13
+      - keywords: _MAIN_LIGHT_SHADOWS _SURFACE_TYPE_TRANSPARENT _TRANSMISSION
+        passType: 13
+      - keywords: _OCCLUSION
+        passType: 13
+      - keywords: _SURFACE_TYPE_TRANSPARENT
+        passType: 13
+      - keywords: _SURFACE_TYPE_TRANSPARENT _TRANSMISSION
+        passType: 13
+  - first: {fileID: 4800000, guid: 74caf0f82f9fd134b98ab774b0578d20, type: 3}
+    second:
+      variants:
+      - keywords:
+        passType: 0
+  - first: {fileID: 4800000, guid: 3cfc4e21a188c8c4b8242d2122d7c0cb, type: 3}
+    second:
+      variants:
+      - keywords:
+        passType: 13
+      - keywords: FOG_EXP
+        passType: 13
+      - keywords: FOG_EXP _HAY_CACHED_STRANDS
+        passType: 13
+      - keywords: FOG_EXP _HAY_CACHED_STRANDS _HAY_DEPTH_ONLY
+        passType: 13
+      - keywords: FOG_EXP _HAY_CACHED_STRANDS _HAY_DEPTH_ONLY _HAY_LOW_DETAIL
+        passType: 13
+      - keywords: FOG_EXP _HAY_CACHED_STRANDS _HAY_FILTERED_STRANDS
+        passType: 13
+      - keywords: FOG_EXP _HAY_CACHED_STRANDS _HAY_FILTERED_STRANDS _HAY_LOW_DETAIL
+        passType: 13
+      - keywords: FOG_EXP _HAY_CACHED_STRANDS _HAY_LOW_DETAIL
+        passType: 13
+      - keywords: FOG_EXP _HAY_LOW_DETAIL
+        passType: 13
+      - keywords: FOG_EXP2
+        passType: 13
+      - keywords: FOG_EXP2 _HAY_CACHED_STRANDS
+        passType: 13
+      - keywords: FOG_EXP2 _HAY_CACHED_STRANDS _HAY_DEPTH_ONLY
+        passType: 13
+      - keywords: FOG_EXP2 _HAY_CACHED_STRANDS _HAY_DEPTH_ONLY _HAY_LOW_DETAIL
+        passType: 13
+      - keywords: FOG_EXP2 _HAY_CACHED_STRANDS _HAY_FILTERED_STRANDS
+        passType: 13
+      - keywords: FOG_EXP2 _HAY_CACHED_STRANDS _HAY_FILTERED_STRANDS _HAY_LOW_DETAIL
+        passType: 13
+      - keywords: FOG_EXP2 _HAY_CACHED_STRANDS _HAY_LOW_DETAIL
+        passType: 13
+      - keywords: FOG_EXP2 _HAY_LOW_DETAIL
+        passType: 13
+      - keywords: FOG_LINEAR
+        passType: 13
+      - keywords: FOG_LINEAR _HAY_CACHED_STRANDS
+        passType: 13
+      - keywords: FOG_LINEAR _HAY_CACHED_STRANDS _HAY_DEPTH_ONLY
+        passType: 13
+      - keywords: FOG_LINEAR _HAY_CACHED_STRANDS _HAY_DEPTH_ONLY _HAY_LOW_DETAIL
+        passType: 13
+      - keywords: FOG_LINEAR _HAY_CACHED_STRANDS _HAY_FILTERED_STRANDS
+        passType: 13
+      - keywords: FOG_LINEAR _HAY_CACHED_STRANDS _HAY_FILTERED_STRANDS _HAY_LOW_DETAIL
+        passType: 13
+      - keywords: FOG_LINEAR _HAY_CACHED_STRANDS _HAY_LOW_DETAIL
+        passType: 13
+      - keywords: FOG_LINEAR _HAY_LOW_DETAIL
+        passType: 13
+      - keywords: _HAY_CACHED_STRANDS
+        passType: 13
+      - keywords: _HAY_CACHED_STRANDS _HAY_DEPTH_ONLY
+        passType: 13
+      - keywords: _HAY_CACHED_STRANDS _HAY_DEPTH_ONLY _HAY_LOW_DETAIL
+        passType: 13
+      - keywords: _HAY_CACHED_STRANDS _HAY_FILTERED_STRANDS
+        passType: 13
+      - keywords: _HAY_CACHED_STRANDS _HAY_FILTERED_STRANDS _HAY_LOW_DETAIL
+        passType: 13
+      - keywords: _HAY_CACHED_STRANDS _HAY_LOW_DETAIL
+        passType: 13
+      - keywords: _HAY_LOW_DETAIL
+        passType: 13
+  - first: {fileID: 4800000, guid: 129d055cd04c4cf488d600a980d41cf6, type: 3}
+    second:
+      variants:
+      - keywords:
+        passType: 0
+      - keywords: FOG_EXP
+        passType: 0
+      - keywords: FOG_EXP2
+        passType: 0
+      - keywords: FOG_LINEAR
+        passType: 0
+      - keywords: _SCREEN_SPACE_OCCLUSION
+        passType: 0
+      - keywords:
+        passType: 8
+      - keywords: _CASTING_PUNCTUAL_LIGHT_SHADOW
+        passType: 8
+      - keywords:
+        passType: 13
+      - keywords: _SCREEN_SPACE_OCCLUSION
+        passType: 13
+  - first: {fileID: 4800000, guid: aad578292cb585c4db6a7a144670eb70, type: 3}
+    second:
+      variants:
+      - keywords:
+        passType: 0
+      - keywords:
+        passType: 8
+      - keywords: _CASTING_PUNCTUAL_LIGHT_SHADOW
+        passType: 8
+      - keywords: _CASTING_PUNCTUAL_LIGHT_SHADOW _EMISSIVE
+        passType: 8
+      - keywords: _CASTING_PUNCTUAL_LIGHT_SHADOW _OCCLUSION
+        passType: 8
+      - keywords: _EMISSIVE
+        passType: 8
+      - keywords: _OCCLUSION
+        passType: 8
+      - keywords:
+        passType: 13
+      - keywords: FOG_EXP
+        passType: 13
+      - keywords: FOG_EXP _EMISSIVE
+        passType: 13
+      - keywords: FOG_EXP _OCCLUSION
+        passType: 13
+      - keywords: FOG_EXP _OCCLUSION _SPECULAR_SETUP
+        passType: 13
+      - keywords: FOG_EXP2
+        passType: 13
+      - keywords: FOG_EXP2 _EMISSIVE
+        passType: 13
+      - keywords: FOG_EXP2 _OCCLUSION
+        passType: 13
+      - keywords: FOG_EXP2 _OCCLUSION _SPECULAR_SETUP
+        passType: 13
+      - keywords: FOG_LINEAR
+        passType: 13
+      - keywords: FOG_LINEAR _EMISSIVE
+        passType: 13
+      - keywords: FOG_LINEAR _OCCLUSION
+        passType: 13
+      - keywords: FOG_LINEAR _OCCLUSION _SPECULAR_SETUP
+        passType: 13
+      - keywords: _EMISSIVE
+        passType: 13
+      - keywords: _EMISSIVE _MAIN_LIGHT_SHADOWS
+        passType: 13
+      - keywords: _MAIN_LIGHT_SHADOWS
+        passType: 13
+      - keywords: _MAIN_LIGHT_SHADOWS _OCCLUSION
+        passType: 13
+      - keywords: _MAIN_LIGHT_SHADOWS _OCCLUSION _SPECULAR_SETUP
+        passType: 13
+      - keywords: _OCCLUSION
+        passType: 13
+      - keywords: _OCCLUSION _SPECULAR_SETUP
+        passType: 13
+  - first: {fileID: 4800000, guid: fe0c8798424607e40838173ed6e80d6e, type: 3}
+    second:
+      variants:
+      - keywords:
+        passType: 0
+      - keywords: OUTLINE_ON
+        passType: 0
+      - keywords: OUTLINE_ON UNITY_UI_ALPHACLIP
+        passType: 0
+      - keywords: OUTLINE_ON UNITY_UI_ALPHACLIP UNITY_UI_CLIP_RECT
+        passType: 0
+      - keywords: OUTLINE_ON UNITY_UI_CLIP_RECT
+        passType: 0
+      - keywords: UNDERLAY_ON
+        passType: 0
+      - keywords: UNDERLAY_ON UNITY_UI_ALPHACLIP
+        passType: 0
+      - keywords: UNDERLAY_ON UNITY_UI_ALPHACLIP UNITY_UI_CLIP_RECT
+        passType: 0
+      - keywords: UNDERLAY_ON UNITY_UI_CLIP_RECT
+        passType: 0
+      - keywords: UNITY_UI_ALPHACLIP
+        passType: 0
+      - keywords: UNITY_UI_ALPHACLIP UNITY_UI_CLIP_RECT
+        passType: 0
+      - keywords: UNITY_UI_CLIP_RECT
+        passType: 0
+  - first: {fileID: 4800000, guid: b82f8852b209a654085a30a2f0b8a280, type: 3}
+    second:
+      variants:
+      - keywords:
+        passType: 0
+      - keywords:
+        passType: 8
+      - keywords: _CASTING_PUNCTUAL_LIGHT_SHADOW
+        passType: 8
+      - keywords: _CASTING_PUNCTUAL_LIGHT_SHADOW _CLEARCOAT
+        passType: 8
+      - keywords: _CLEARCOAT
+        passType: 8
+      - keywords:
+        passType: 13
+      - keywords: FOG_EXP
+        passType: 13
+      - keywords: FOG_EXP _CLEARCOAT
+        passType: 13
+      - keywords: FOG_EXP2
+        passType: 13
+      - keywords: FOG_EXP2 _CLEARCOAT
+        passType: 13
+      - keywords: FOG_LINEAR
+        passType: 13
+      - keywords: FOG_LINEAR _CLEARCOAT
+        passType: 13
+      - keywords: _CLEARCOAT
+        passType: 13
+      - keywords: _CLEARCOAT _MAIN_LIGHT_SHADOWS
+        passType: 13
+      - keywords: _MAIN_LIGHT_SHADOWS
+        passType: 13
+  - first: {fileID: 4800000, guid: af7f7635380f564409e3b41c76fabb69, type: 3}
+    second:
+      variants:
+      - keywords:
+        passType: 0
+      - keywords:
+        passType: 8
+      - keywords: _CASTING_PUNCTUAL_LIGHT_SHADOW
+        passType: 8
+      - keywords:
+        passType: 13
+      - keywords: FOG_EXP
+        passType: 13
+      - keywords: FOG_EXP2
+        passType: 13
+      - keywords: FOG_LINEAR
+        passType: 13
+      - keywords: _MAIN_LIGHT_SHADOWS
+        passType: 13
+  - first: {fileID: 4800000, guid: 53e7ac10f8737424cab0d29bf69c6a93, type: 3}
+    second:
+      variants:
+      - keywords:
+        passType: 0
+  - first: {fileID: 4800000, guid: 19b2f11e5a10f0e4cbb7642c94e9200b, type: 3}
+    second:
+      variants:
+      - keywords:
+        passType: 8
+      - keywords: INSTANCING_ON
+        passType: 8
+      - keywords: _CASTING_PUNCTUAL_LIGHT_SHADOW
+        passType: 8
+      - keywords:
+        passType: 13
+      - keywords: FOG_EXP
+        passType: 13
+      - keywords: FOG_EXP _DUCK_PILE_INSTANCED
+        passType: 13
+      - keywords: FOG_EXP2
+        passType: 13
+      - keywords: FOG_EXP2 _DUCK_PILE_INSTANCED
+        passType: 13
+      - keywords: FOG_LINEAR
+        passType: 13
+      - keywords: FOG_LINEAR _DUCK_PILE_INSTANCED
+        passType: 13
+      - keywords: _DUCK_PILE_INSTANCED
+        passType: 13
+  - first: {fileID: 4800000, guid: e6314efac6c413041ae57951072ff5eb, type: 3}
+    second:
+      variants:
+      - keywords:
+        passType: 13
+  - first: {fileID: 4800000, guid: 9f5680d8696157048a8cbb9e4cb60226, type: 3}
+    second:
+      variants:
+      - keywords:
+        passType: 14
+      - keywords: FOG_EXP
+        passType: 14
+      - keywords: FOG_EXP2
+        passType: 14
+      - keywords: FOG_LINEAR
+        passType: 14
+  - first: {fileID: 4800000, guid: 3246b83d7c99b704f910dad1cd018b0f, type: 3}
+    second:
+      variants:
+      - keywords:
+        passType: 0
+  - first: {fileID: 4800000, guid: e6e56dda9747b684693f30e71aea565a, type: 3}
+    second:
+      variants:
+      - keywords:
+        passType: 0
+      - keywords:
+        passType: 8
+      - keywords: _CASTING_PUNCTUAL_LIGHT_SHADOW
+        passType: 8
+      - keywords:
+        passType: 13
+      - keywords: FOG_EXP
+        passType: 13
+      - keywords: FOG_EXP _ALPHAPREMULTIPLY_ON _NORMALMAP _SURFACE_TYPE_TRANSPARENT
+        passType: 13
+      - keywords: FOG_EXP _ALPHAPREMULTIPLY_ON _SURFACE_TYPE_TRANSPARENT
+        passType: 13
+      - keywords: FOG_EXP _EMISSION _NORMALMAP
+        passType: 13
+      - keywords: FOG_EXP _EMISSION _SPECULARHIGHLIGHTS_OFF
+        passType: 13
+      - keywords: FOG_EXP _ENVIRONMENTREFLECTIONS_OFF _SPECULARHIGHLIGHTS_OFF
+        passType: 13
+      - keywords: FOG_EXP _METALLICSPECGLOSSMAP _NORMALMAP _OCCLUSIONMAP
+        passType: 13
+      - keywords: FOG_EXP _NORMALMAP
+        passType: 13
+      - keywords: FOG_EXP _SPECULARHIGHLIGHTS_OFF
+        passType: 13
+      - keywords: FOG_EXP2
+        passType: 13
+      - keywords: FOG_EXP2 _ALPHAPREMULTIPLY_ON _NORMALMAP _SURFACE_TYPE_TRANSPARENT
+        passType: 13
+      - keywords: FOG_EXP2 _ALPHAPREMULTIPLY_ON _SURFACE_TYPE_TRANSPARENT
+        passType: 13
+      - keywords: FOG_EXP2 _EMISSION _NORMALMAP
+        passType: 13
+      - keywords: FOG_EXP2 _EMISSION _SPECULARHIGHLIGHTS_OFF
+        passType: 13
+      - keywords: FOG_EXP2 _ENVIRONMENTREFLECTIONS_OFF _SPECULARHIGHLIGHTS_OFF
+        passType: 13
+      - keywords: FOG_EXP2 _METALLICSPECGLOSSMAP _NORMALMAP _OCCLUSIONMAP
+        passType: 13
+      - keywords: FOG_EXP2 _NORMALMAP
+        passType: 13
+      - keywords: FOG_EXP2 _SPECULARHIGHLIGHTS_OFF
+        passType: 13
+      - keywords: FOG_LINEAR
+        passType: 13
+      - keywords: FOG_LINEAR _ALPHAPREMULTIPLY_ON _NORMALMAP _SURFACE_TYPE_TRANSPARENT
+        passType: 13
+      - keywords: FOG_LINEAR _ALPHAPREMULTIPLY_ON _SURFACE_TYPE_TRANSPARENT
+        passType: 13
+      - keywords: FOG_LINEAR _EMISSION _NORMALMAP
+        passType: 13
+      - keywords: FOG_LINEAR _EMISSION _SPECULARHIGHLIGHTS_OFF
+        passType: 13
+      - keywords: FOG_LINEAR _ENVIRONMENTREFLECTIONS_OFF _SPECULARHIGHLIGHTS_OFF
+        passType: 13
+      - keywords: FOG_LINEAR _METALLICSPECGLOSSMAP _NORMALMAP _OCCLUSIONMAP
+        passType: 13
+      - keywords: FOG_LINEAR _NORMALMAP
+        passType: 13
+      - keywords: FOG_LINEAR _SPECULARHIGHLIGHTS_OFF
+        passType: 13
+      - keywords: _ALPHAPREMULTIPLY_ON _MAIN_LIGHT_SHADOWS _NORMALMAP _SURFACE_TYPE_TRANSPARENT
+        passType: 13
+      - keywords: _ALPHAPREMULTIPLY_ON _MAIN_LIGHT_SHADOWS _SURFACE_TYPE_TRANSPARENT
+        passType: 13
+      - keywords: _ALPHAPREMULTIPLY_ON _NORMALMAP _SURFACE_TYPE_TRANSPARENT
+        passType: 13
+      - keywords: _ALPHAPREMULTIPLY_ON _SURFACE_TYPE_TRANSPARENT
+        passType: 13
+      - keywords: _EMISSION _MAIN_LIGHT_SHADOWS _NORMALMAP
+        passType: 13
+      - keywords: _EMISSION _MAIN_LIGHT_SHADOWS _SPECULARHIGHLIGHTS_OFF
+        passType: 13
+      - keywords: _EMISSION _NORMALMAP
+        passType: 13
+      - keywords: _EMISSION _SPECULARHIGHLIGHTS_OFF
+        passType: 13
+      - keywords: _ENVIRONMENTREFLECTIONS_OFF _MAIN_LIGHT_SHADOWS _SPECULARHIGHLIGHTS_OFF
+        passType: 13
+      - keywords: _ENVIRONMENTREFLECTIONS_OFF _SPECULARHIGHLIGHTS_OFF
+        passType: 13
+      - keywords: _MAIN_LIGHT_SHADOWS
+        passType: 13
+      - keywords: _MAIN_LIGHT_SHADOWS _METALLICSPECGLOSSMAP _NORMALMAP _OCCLUSIONMAP
+        passType: 13
+      - keywords: _MAIN_LIGHT_SHADOWS _NORMALMAP
+        passType: 13
+      - keywords: _MAIN_LIGHT_SHADOWS _SPECULARHIGHLIGHTS_OFF
+        passType: 13
+      - keywords: _METALLICSPECGLOSSMAP _NORMALMAP _OCCLUSIONMAP
+        passType: 13
+      - keywords: _NORMALMAP
+        passType: 13
+      - keywords: _SPECULARHIGHLIGHTS_OFF
+        passType: 13
+  - first: {fileID: 4800000, guid: cc97976578ed4b34791873a83a0d28f1, type: 3}
+    second:
+      variants:
+      - keywords:
+        passType: 0
+      - keywords:
+        passType: 8
+      - keywords: _ALPHATEST_ON
+        passType: 8
+      - keywords: _ALPHATEST_ON _EMISSIVE
+        passType: 8
+      - keywords: _CASTING_PUNCTUAL_LIGHT_SHADOW
+        passType: 8
+      - keywords: _CASTING_PUNCTUAL_LIGHT_SHADOW _EMISSIVE
+        passType: 8
+      - keywords: _CASTING_PUNCTUAL_LIGHT_SHADOW _OCCLUSION
+        passType: 8
+      - keywords: _EMISSIVE
+        passType: 8
+      - keywords: _OCCLUSION
+        passType: 8
+      - keywords:
+        passType: 13
+      - keywords: FOG_EXP
+        passType: 13
+      - keywords: FOG_EXP _ALPHATEST_ON
+        passType: 13
+      - keywords: FOG_EXP _ALPHATEST_ON _EMISSIVE
+        passType: 13
+      - keywords: FOG_EXP _EMISSIVE
+        passType: 13
+      - keywords: FOG_EXP _OCCLUSION
+        passType: 13
+      - keywords: FOG_EXP _SURFACE_TYPE_TRANSPARENT
+        passType: 13
+      - keywords: FOG_EXP _SURFACE_TYPE_TRANSPARENT _TRANSMISSION
+        passType: 13
+      - keywords: FOG_EXP2
+        passType: 13
+      - keywords: FOG_EXP2 _ALPHATEST_ON
+        passType: 13
+      - keywords: FOG_EXP2 _ALPHATEST_ON _EMISSIVE
+        passType: 13
+      - keywords: FOG_EXP2 _EMISSIVE
+        passType: 13
+      - keywords: FOG_EXP2 _OCCLUSION
+        passType: 13
+      - keywords: FOG_EXP2 _SURFACE_TYPE_TRANSPARENT
+        passType: 13
+      - keywords: FOG_EXP2 _SURFACE_TYPE_TRANSPARENT _TRANSMISSION
+        passType: 13
+      - keywords: FOG_LINEAR
+        passType: 13
+      - keywords: FOG_LINEAR _ALPHATEST_ON
+        passType: 13
+      - keywords: FOG_LINEAR _ALPHATEST_ON _EMISSIVE
+        passType: 13
+      - keywords: FOG_LINEAR _EMISSIVE
+        passType: 13
+      - keywords: FOG_LINEAR _OCCLUSION
+        passType: 13
+      - keywords: FOG_LINEAR _SURFACE_TYPE_TRANSPARENT
+        passType: 13
+      - keywords: FOG_LINEAR _SURFACE_TYPE_TRANSPARENT _TRANSMISSION
+        passType: 13
+      - keywords: _ALPHATEST_ON
+        passType: 13
+      - keywords: _ALPHATEST_ON _EMISSIVE
+        passType: 13
+      - keywords: _ALPHATEST_ON _EMISSIVE _MAIN_LIGHT_SHADOWS
+        passType: 13
+      - keywords: _ALPHATEST_ON _MAIN_LIGHT_SHADOWS
+        passType: 13
+      - keywords: _EMISSIVE
+        passType: 13
+      - keywords: _EMISSIVE _MAIN_LIGHT_SHADOWS
+        passType: 13
+      - keywords: _MAIN_LIGHT_SHADOWS
+        passType: 13
+      - keywords: _MAIN_LIGHT_SHADOWS _OCCLUSION
+        passType: 13
+      - keywords: _MAIN_LIGHT_SHADOWS _SURFACE_TYPE_TRANSPARENT
+        passType: 13
+      - keywords: _MAIN_LIGHT_SHADOWS _SURFACE_TYPE_TRANSPARENT _TRANSMISSION
+        passType: 13
+      - keywords: _OCCLUSION
+        passType: 13
+      - keywords: _SURFACE_TYPE_TRANSPARENT
+        passType: 13
+      - keywords: _SURFACE_TYPE_TRANSPARENT _TRANSMISSION
+        passType: 13
+  - first: {fileID: 4800000, guid: b7481e5537d9bd846bfcac836107e334, type: 3}
+    second:
+      variants:
+      - keywords:
+        passType: 0
+      - keywords:
+        passType: 8
+      - keywords: _CASTING_PUNCTUAL_LIGHT_SHADOW
+        passType: 8
+      - keywords: _CASTING_PUNCTUAL_LIGHT_SHADOW _EMISSIVE
+        passType: 8
+      - keywords: _CASTING_PUNCTUAL_LIGHT_SHADOW _OCCLUSION
+        passType: 8
+      - keywords: _EMISSIVE
+        passType: 8
+      - keywords: _OCCLUSION
+        passType: 8
+      - keywords:
+        passType: 13
+      - keywords: FOG_EXP
+        passType: 13
+      - keywords: FOG_EXP _EMISSIVE
+        passType: 13
+      - keywords: FOG_EXP _OCCLUSION
+        passType: 13
+      - keywords: FOG_EXP _OCCLUSION _SPECULAR_SETUP
+        passType: 13
+      - keywords: FOG_EXP2
+        passType: 13
+      - keywords: FOG_EXP2 _EMISSIVE
+        passType: 13
+      - keywords: FOG_EXP2 _OCCLUSION
+        passType: 13
+      - keywords: FOG_EXP2 _OCCLUSION _SPECULAR_SETUP
+        passType: 13
+      - keywords: FOG_LINEAR
+        passType: 13
+      - keywords: FOG_LINEAR _EMISSIVE
+        passType: 13
+      - keywords: FOG_LINEAR _OCCLUSION
+        passType: 13
+      - keywords: FOG_LINEAR _OCCLUSION _SPECULAR_SETUP
+        passType: 13
+      - keywords: _EMISSIVE
+        passType: 13
+      - keywords: _EMISSIVE _MAIN_LIGHT_SHADOWS
+        passType: 13
+      - keywords: _MAIN_LIGHT_SHADOWS
+        passType: 13
+      - keywords: _MAIN_LIGHT_SHADOWS _OCCLUSION
+        passType: 13
+      - keywords: _MAIN_LIGHT_SHADOWS _OCCLUSION _SPECULAR_SETUP
+        passType: 13
+      - keywords: _OCCLUSION
+        passType: 13
+      - keywords: _OCCLUSION _SPECULAR_SETUP
+        passType: 13

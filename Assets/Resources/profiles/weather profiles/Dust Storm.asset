@@ -1,0 +1,93 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: -573501442, guid: 8f993e388647b00c10f1158f9ac33d4b, type: 3}
+  m_Name: Dust Storm
+  m_EditorClassIdentifier:
+  minTime: 0.125
+  maxTime: 0.33333334
+  chance:
+    baseChance: 0.7
+    chanceEffectors:
+    - limitType: 1
+      curve:
+        serializedVersion: 2
+        m_Curve:
+        - serializedVersion: 3
+          time: 0
+          value: 1
+          inSlope: -3
+          outSlope: -3
+          tangentMode: 0
+          weightedMode: 0
+          inWeight: 0
+          outWeight: 0
+        - serializedVersion: 3
+          time: 1
+          value: 0
+          inSlope: 0
+          outSlope: 0
+          tangentMode: 0
+          weightedMode: 0
+          inWeight: 0
+          outWeight: 0
+        m_PreInfinity: 2
+        m_PostInfinity: 2
+        m_RotationOrder: 4
+      customChanceEffector: {fileID: 0}
+    - limitType: 0
+      curve:
+        serializedVersion: 2
+        m_Curve:
+        - serializedVersion: 3
+          time: 0
+          value: 0
+          inSlope: 0
+          outSlope: 0
+          tangentMode: 0
+          weightedMode: 0
+          inWeight: 0
+          outWeight: 0
+        - serializedVersion: 3
+          time: 0.8
+          value: 0
+          inSlope: 0
+          outSlope: 0
+          tangentMode: 0
+          weightedMode: 0
+          inWeight: 0
+          outWeight: 0
+        - serializedVersion: 3
+          time: 1
+          value: 1
+          inSlope: 0
+          outSlope: 0
+          tangentMode: 0
+          weightedMode: 0
+          inWeight: 0
+          outWeight: 0
+        m_PreInfinity: 2
+        m_PostInfinity: 2
+        m_RotationOrder: 4
+      customChanceEffector: {fileID: 0}
+  forecastNext:
+  - {fileID: 11400000, guid: 108ffb6859b2bb44390efca7ccedbb4c, type: 2}
+  forecastModifierMethod: 0
+  FX:
+  - {fileID: 11400000, guid: 03d9eeac8a46a314697d6675e14eb9e7, type: 2}
+  - {fileID: 11400000, guid: 738d4e7c52738c6408f05487c0efa6eb, type: 2}
+  - {fileID: 11400000, guid: cc3b13cc7a47a734cb6e75dc6710e4c3, type: 2}
+  - {fileID: 11400000, guid: a3bf4aec71ade8b45a7c0ce614852f3e, type: 2}
+  - {fileID: 11400000, guid: 564b352c5b9d32f488ee6d9842db4407, type: 2}
+  - {fileID: 11400000, guid: ef6227953b568ec4d89c3e67eb958008, type: 2}
+  - {fileID: 11400000, guid: 5eda68358ab226647a92c7803185f448, type: 2}
+  - {fileID: 11400000, guid: c3e44d467d0171d4e81fca73b123e051, type: 2}
+  - {fileID: 11400000, guid: 62b9de52a9c42a441bae7a2afd4f4238, type: 2}

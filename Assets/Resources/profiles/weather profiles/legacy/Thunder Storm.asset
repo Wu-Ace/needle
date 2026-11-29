@@ -1,0 +1,33 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: -573501442, guid: 8f993e388647b00c10f1158f9ac33d4b, type: 3}
+  m_Name: Thunder Storm
+  m_EditorClassIdentifier:
+  minTime: 0.125
+  maxTime: 0.33333334
+  chance:
+    baseChance: 1
+    chanceEffectors: []
+  forecastNext:
+  - {fileID: 11400000, guid: 955fc15ad10136844a65122dd7ff0872, type: 2}
+  - {fileID: 11400000, guid: beda6188764b30a4180ccfbc54952df0, type: 2}
+  forecastModifierMethod: 0
+  FX:
+  - {fileID: 11400000, guid: 03d9eeac8a46a314697d6675e14eb9e7, type: 2}
+  - {fileID: 11400000, guid: 8db5d52f2868fb444be503eb679da314, type: 2}
+  - {fileID: 11400000, guid: 398fb3d120d64dd45876c0f8fa1ef8c4, type: 2}
+  - {fileID: 11400000, guid: b5a55d6529000bf42bda52abd94f16fc, type: 2}
+  - {fileID: 11400000, guid: ae843a524082e834cb4bf59df58c6511, type: 2}
+  - {fileID: 11400000, guid: 59b8b24a1b4a47845bf676be1ce58970, type: 2}
+  - {fileID: 11400000, guid: c81257e3ff21bff47a093c8d940a6e63, type: 2}
+  - {fileID: 11400000, guid: d7f9ad439ca79a34f87501646025a3df, type: 2}
+  - {fileID: 11400000, guid: 2400b1a16fdc47c4e826226c369ca209, type: 2}

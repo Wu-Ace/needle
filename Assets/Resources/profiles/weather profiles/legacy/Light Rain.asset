@@ -1,0 +1,31 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: -573501442, guid: 8f993e388647b00c10f1158f9ac33d4b, type: 3}
+  m_Name: Light Rain
+  m_EditorClassIdentifier:
+  minTime: 0.125
+  maxTime: 0.33333334
+  chance:
+    baseChance: 1
+    chanceEffectors: []
+  forecastNext:
+  - {fileID: 11400000, guid: 108ffb6859b2bb44390efca7ccedbb4c, type: 2}
+  forecastModifierMethod: 0
+  FX:
+  - {fileID: 11400000, guid: 03d9eeac8a46a314697d6675e14eb9e7, type: 2}
+  - {fileID: 11400000, guid: 4f47589a64818ff49b9fa04010fadb18, type: 2}
+  - {fileID: 11400000, guid: b5a55d6529000bf42bda52abd94f16fc, type: 2}
+  - {fileID: 11400000, guid: ae843a524082e834cb4bf59df58c6511, type: 2}
+  - {fileID: 11400000, guid: c748b6e7d7eeb484e85d2521513e0cd3, type: 2}
+  - {fileID: 11400000, guid: b88d299d6d9167242a1133657ba76394, type: 2}
+  - {fileID: 11400000, guid: 5b1c322db4a4d5d4e8bee8d9d5e24f29, type: 2}
+  - {fileID: 11400000, guid: 5a002b3fb1ada8d409c9527ad67aad20, type: 2}

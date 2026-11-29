@@ -1,0 +1,79 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: d3052d9d1381898fe4d81ba6a8bd372e, type: 3}
+  m_Name: HelicopterRescueSettings
+  m_EditorClassIdentifier:
+  HelicopterPrefab: {fileID: 1709254077376921, guid: e0597aa7efbedae4da4d60f598df3bbb, type: 2}
+  DownwashPrefab: {fileID: 1709254077376921, guid: 47c123541f5a8594d86cd2d95aace213, type: 2}
+  Call: {fileID: 8300000, guid: 4a8605163f474ef45b8ebd60140d466d, type: 3}
+  Reply: {fileID: 8300000, guid: 7c3b6f4169401514289784c7ef504c53, type: 3}
+  Confirmation: {fileID: 0}
+  DepartureLine: {fileID: 8300000, guid: 8173c974dafd139478b1019ce39ec95d, type: 3}
+  RotorLoop: {fileID: 8300000, guid: 159fb68ec6568c747a1245d5e66f71d3, type: 3}
+  TensionMusic: {fileID: 8300000, guid: ed5a8e0285ca8ed4790fb85356cc7aa6, type: 3}
+  ReplyIncludesConfirmation: 1
+  RadioHighPass: 420
+  RadioLowPass: 3100
+  RadioDistortion: 0.18
+  RadioStaticVolume: 0.055
+  RadioCueVolume: 0.24
+  HoverDrift: 0.65
+  HoverTilt: 3.5
+  HoverRopeSway: 0.6
+  DepartureEntrySeconds: 3.5
+  DepartureEntryOffset: {x: -10, y: 2, z: -4}
+  DepartureEntryTilt: {x: -19.4, y: -8, z: 14}
+  DepartureMotionSpeed: 1.15
+  DepartureDrift: {x: 1.25, y: 0.55, z: 0.8}
+  DepartureTilt: {x: 4, y: 3, z: 6}
+  DepartureRopeSway: 3
+  DepartureWind: 3.5
+  DepartureCrewSway: 10
+  CrewFacing: 0
+  CrewFacingOffsets:
+  - -16
+  - 12
+  - -5
+  - 24
+  - -24
+  - 5
+  CrewLimbMotion: 1
+  ForestTerrain: {fileID: 15600000, guid: 9e049d7525e2f294c8c14887ede5ea12, type: 2}
+  ForestMaterial: {fileID: 2100000, guid: edff149d270d4994682d0910b82930d0, type: 2}
+  ForestSpeed: 16
+  ForestHeight: -44
+  ForestDirection: 0
+  ForestCameraLift: 0
+  DepartureFieldOfView: 35
+  DepartureCameraOrbit: {x: 0, y: 10}
+  DepartureCameraDistance: 1
+  DepartureCameraHeight: -1.5
+  DepartureCameraTargetOffset: {x: 0, y: -2.18, z: 0}
+  DepartureCameraPositionOffset: {x: 0, y: 0, z: 0}
+  DepartureCameraDrift: 0.3
+  DepartureFogMultiplier: 0.15
+  FinaleExplosion: 1
+  FinaleHaystackPosition: {x: 130, y: -560}
+  FinaleHaystackRadius: 120
+  FinaleHaystackHeight: 92
+  FinaleBlastAt: 7
+  FinaleBlastSeconds: 5.2
+  FinaleWhiteHoldSeconds: 3
+  FinaleMusicDropTime: 22.88
+  FinaleMusicTailSeconds: 3
+  PickupDelay: 3
+  ReplyGap: 2
+  ApproachSeconds: 24
+  RopeLowerSeconds: 3
+  DepartureSeconds: 14
+  HoverHeight: 19
+  RopeAnchorHeight: 1.7
