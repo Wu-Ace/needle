@@ -1,0 +1,661 @@
+using System.Collections.Generic;
+using UnityEngine;
+using UnityEngine.Rendering;
+
+namespace NeedleInAHaystack.Gameplay
+{
+	[DisallowMultipleComponent]
+	public sealed class PhysicsHayRenderer : MonoBehaviour, IHayHeights
+	{
+		private const string ShaderName = "Needle in a Haystack/Physics Hay";
+
+		private const int ChunkCellCount = 1024;
+
+		internal const int NearStrawsPerCell = 28;
+
+		internal const int MidStrawsPerCell = 10;
+
+		internal const int FarStrawsPerCell = 4;
+
+		private const float FallSeconds = 0.08f;
+
+		private const float RiseSeconds = 0.22f;
+
+		private const float MinimumSpeed = 0.25f;
+
+		private const float FlowFadeSeconds = 0.4f;
+
+		private const float FlowHeight = 0.06f;
+
+		private const int VerticesPerStraw = 6;
+
+		private static readonly int HeightsId = Shader.PropertyToID("_PhysHayHeights");
+
+		private static readonly int GroundId = Shader.PropertyToID("_PhysHayGround");
+
+		private static readonly int ChunksId = Shader.PropertyToID("_PhysHayChunks");
+
+		private static readonly int OriginId = Shader.PropertyToID("_PhysHayOrigin");
+
+		private static readonly int GridId = Shader.PropertyToID("_PhysHayGrid");
+
+		private static readonly int StrawId = Shader.PropertyToID("_PhysHayStraw");
+
+		private static readonly int LodId = Shader.PropertyToID("_PhysHayLod");
+
+		private static readonly int BaseColorId = Shader.PropertyToID("_HayBaseColor");
+
+		private static readonly int TipColorId = Shader.PropertyToID("_HayTipColor");
+
+		private static readonly int DarkColorId = Shader.PropertyToID("_HayDarkColor");
+
+		private static readonly int NeedlesId = Shader.PropertyToID("_PhysHayNeedles");
+
+		private HayHeightfield field;
+
+		private GraphicsBuffer heights;
+
+		private GraphicsBuffer groundHeights;
+        private GraphicsBuffer broadcastHeights;
+        private readonly List<int> clippedChunks = new List<int>();
+        private readonly Vector2[] clippedCells = new Vector2[1024];
+        private GraphicsBuffer cameraHeights;
+
+        private GraphicsBuffer SelectCameraHeights(Camera camera)
+        {
+            Vector4 window = Shader.GetGlobalVector("_BroadcastHayWindow");
+            if (window.w <= 0f || camera.cameraType != CameraType.Game) return heights;
+            Vector3 subject = window;
+            Vector3 eye = camera.transform.position;
+            Vector2 start = new Vector2(eye.x, eye.z);
+            Vector2 arm = new Vector2(subject.x, subject.z) - start;
+            float lengthSquared = arm.sqrMagnitude;
+            if (lengthSquared < .04f || lengthSquared > 900f) return heights;
+            float radius = Mathf.Min(window.w, 3f);
+            Vector3 margin = new Vector3(radius,0,radius);
+            field.TryCellAt(Vector3.Min(eye,subject)-margin,out int left,out int bottom);
+            field.TryCellAt(Vector3.Max(eye,subject)+margin,out int right,out int top);
+            if (broadcastHeights == null) {
+                broadcastHeights = new GraphicsBuffer(GraphicsBuffer.Target.Structured,shown.Length,8);
+                broadcastHeights.SetData(shown);
+            }
+            foreach(int chunk in clippedChunks) broadcastHeights.SetData(shown,chunk*1024,chunk*1024,1024);
+            clippedChunks.Clear();
+            for(int cz=Mathf.Max(0,bottom)/32;cz<=Mathf.Min(field.Width-1,top)/32;cz++)
+            for(int cx=Mathf.Max(0,left)/32;cx<=Mathf.Min(field.Width-1,right)/32;cx++) {
+                int chunk = cz*field.ChunksPerSide+cx;
+                bool changed=false;
+                System.Array.Copy(shown,chunk*1024,clippedCells,0,1024);
+                for(int cell=0;cell<1024;cell++) {
+                    Vector3 point=field.CellCenter(cx*32+cell%32,cz*32+cell/32);
+                    Vector2 delta=new Vector2(point.x,point.z)-start;
+                    float t=Vector2.Dot(delta,arm)/lengthSquared;
+                    if(t < -.25f || t > 1.04f) continue;
+                    float lateral=(delta-arm*t).magnitude;
+                    if(lateral>=radius) continue;
+                    float ground=point.y;
+                    float visible=Mathf.Max(0,Mathf.Lerp(eye.y,subject.y,t)-ground-1.25f);
+                    float original=clippedCells[cell].x;
+                    if(original<=visible) continue;
+                    float blend=Mathf.SmoothStep(0,1,Mathf.InverseLerp(radius,radius*.65f,lateral));
+                    clippedCells[cell].x=Mathf.Lerp(original,visible,blend);
+                    changed=true;
+                }
+                if(changed){broadcastHeights.SetData(clippedCells,0,chunk*1024,1024);clippedChunks.Add(chunk);}
+            }
+            return broadcastHeights;
+        }
+
+		private GraphicsBuffer surfaceChunks;
+
+		private GraphicsBuffer nearChunks;
+
+		private GraphicsBuffer midChunks;
+
+		private GraphicsBuffer farChunks;
+
+		private float[] chunkGroundLow;
+
+		private float[] chunkGroundHigh;
+
+		private int uploadedGroundVersion = -1;
+
+		private float[] target;
+
+		private Vector2[] shown;
+
+		private bool[] chunkHasHay;
+
+		private bool[] chunkMoving;
+
+		private float[] chunkTop;
+
+		private readonly List<int> movingChunks = new List<int>();
+
+		private readonly List<uint> surfaceList = new List<uint>();
+
+		private readonly List<uint> nearList = new List<uint>();
+
+		private readonly List<uint> midList = new List<uint>();
+
+		private readonly List<uint> farList = new List<uint>();
+
+		private readonly Plane[] frustum = new Plane[6];
+
+		private Material surfaceMaterial;
+
+		private Material nearStrawMaterial;
+
+		private Material midStrawMaterial;
+
+		private Material farStrawMaterial;
+
+		private MaterialPropertyBlock properties;
+
+		private Color baseColor = new Color(0.72f, 0.43f, 0.09f);
+
+		private Color tipColor = new Color(1f, 0.76f, 0.25f);
+
+		private Color darkColor = new Color(0.25f, 0.12f, 0.025f);
+
+		private float colourHeight = 10f;
+
+		private float strandScale = 1f;
+
+		private int seed;
+
+		private bool allDirty;
+
+		internal const float SnapDistance = 40f;
+
+		private Vector3 animationEye;
+
+		private bool animationEyeKnown;
+
+		public bool Bound
+		{
+			get
+			{
+				if (field != null)
+				{
+					return heights != null;
+				}
+				return false;
+			}
+		}
+
+		public PhysicsHayStraws.Look Look => new PhysicsHayStraws.Look(PhysicsHayStraws.StrawParameters(strandScale, seed), baseColor, tipColor, darkColor, colourHeight);
+
+		public void Bind(HayHeightfield heap, Color hayBase, Color hayTip, Color hayDark, float pileHeight, float strawScale, int layoutSeed)
+		{
+			Release();
+			field = heap;
+			if (field != null)
+			{
+				baseColor = RecoveryWinterPalette.Enabled ? Color.Lerp(hayBase, new Color(.88f, .43f, .065f), .65f) : hayBase;
+				tipColor = RecoveryWinterPalette.Enabled ? Color.Lerp(hayTip, new Color(1f, .85f, .29f), .72f) : hayTip;
+				darkColor = RecoveryWinterPalette.Enabled ? Color.Lerp(hayDark, new Color(.32f, .125f, .045f), .55f) : hayDark;
+				if (RecoveryWinterPalette.RicherMaterials || gameObject.scene.name == "NeedleInAHaystack")
+                {
+                    baseColor = new Color(2.03f, .94f, .055f);
+                    tipColor = new Color(2.17f, 1.29f, .16f);
+                    darkColor = new Color(1.38f, .62f, .035f);
+                }
+                colourHeight = Mathf.Max(0.5f, pileHeight);
+				strandScale = Mathf.Max(0.25f, strawScale);
+				seed = layoutSeed;
+				int cellCount = field.CellCount;
+				int num = field.ChunksPerSide * field.ChunksPerSide;
+				target = new float[cellCount];
+				shown = new Vector2[cellCount];
+				chunkHasHay = new bool[num];
+				chunkMoving = new bool[num];
+				chunkTop = new float[num];
+				movingChunks.Clear();
+				chunkGroundLow = new float[num];
+				chunkGroundHigh = new float[num];
+				uploadedGroundVersion = -1;
+				if (SystemInfo.supportsComputeShaders)
+				{
+					heights = new GraphicsBuffer(GraphicsBuffer.Target.Structured, cellCount, 8);
+					groundHeights = new GraphicsBuffer(GraphicsBuffer.Target.Structured, cellCount, 4);
+					surfaceChunks = new GraphicsBuffer(GraphicsBuffer.Target.Structured, num, 4);
+					nearChunks = new GraphicsBuffer(GraphicsBuffer.Target.Structured, num, 4);
+					midChunks = new GraphicsBuffer(GraphicsBuffer.Target.Structured, num, 4);
+					farChunks = new GraphicsBuffer(GraphicsBuffer.Target.Structured, num, 4);
+					allDirty = true;
+				}
+			}
+		}
+
+		public float HeightOrZero(int x, int z)
+		{
+			if (field == null || x < 0 || z < 0 || x >= field.Width || z >= field.Width)
+			{
+				return 0f;
+			}
+			int num = 32;
+			return shown[(z / num * field.ChunksPerSide + x / num) * 1024 + z % num * num + x % num].x;
+		}
+
+		public void UploadChunks(List<int> dirtyChunks)
+		{
+			if (field == null || heights == null)
+			{
+				return;
+			}
+			if (uploadedGroundVersion != field.GroundVersion)
+			{
+				UploadGround();
+			}
+			if (allDirty)
+			{
+				for (int i = 0; i < chunkHasHay.Length; i++)
+				{
+					ReadChunk(i);
+					int num = i * 1024;
+					for (int j = 0; j < 1024; j++)
+					{
+						shown[num + j] = new Vector2(target[num + j], 0f);
+					}
+				}
+				heights.SetData(shown); broadcastHeights?.SetData(shown);
+				allDirty = false;
+			}
+			else
+			{
+				if (dirtyChunks == null)
+				{
+					return;
+				}
+				foreach (int dirtyChunk in dirtyChunks)
+				{
+					if ((uint)dirtyChunk < (uint)chunkHasHay.Length)
+					{
+						ReadChunk(dirtyChunk);
+						if (!chunkMoving[dirtyChunk])
+						{
+							chunkMoving[dirtyChunk] = true;
+							movingChunks.Add(dirtyChunk);
+						}
+					}
+				}
+			}
+		}
+
+		private void UploadGround()
+		{
+			uploadedGroundVersion = field.GroundVersion;
+			int num = 32;
+			int chunksPerSide = field.ChunksPerSide;
+			float[] array = new float[field.CellCount];
+			for (int i = 0; i < chunkGroundLow.Length; i++)
+			{
+				int num2 = i % chunksPerSide * num;
+				int num3 = i / chunksPerSide * num;
+				int num4 = i * 1024;
+				float num5 = float.MaxValue;
+				float num6 = float.MinValue;
+				for (int j = 0; j < num; j++)
+				{
+					for (int k = 0; k < num; k++)
+					{
+						float b = (array[num4 + j * num + k] = field.GroundAt(field.CellIndex(num2 + k, num3 + j)));
+						num5 = Mathf.Min(num5, b);
+						num6 = Mathf.Max(num6, b);
+					}
+				}
+				chunkGroundLow[i] = num5;
+				chunkGroundHigh[i] = num6;
+			}
+			groundHeights.SetData(array);
+		}
+
+		private void ReadChunk(int chunk)
+		{
+			field.CopyChunkHeights(chunk, target, chunk * 1024);
+			RefreshChunkBounds(chunk);
+		}
+
+		private void RefreshChunkBounds(int chunk)
+		{
+			int num = chunk * 1024;
+			int num2 = num + 1024;
+			float[] array = target;
+			Vector2[] array2 = shown;
+			float num3 = 0f;
+			for (int i = num; i < num2; i++)
+			{
+				float num4 = array[i];
+				float x = array2[i].x;
+				if (x > num4)
+				{
+					num4 = x;
+				}
+				if (num4 > num3)
+				{
+					num3 = num4;
+				}
+			}
+			chunkHasHay[chunk] = num3 > 0f;
+			chunkTop[chunk] = num3;
+		}
+
+		private void OnEnable()
+		{
+			RenderPipelineManager.beginCameraRendering += DrawForCamera;
+		}
+
+		private void OnDisable()
+		{
+			RenderPipelineManager.beginCameraRendering -= DrawForCamera;
+		}
+
+		private float ChunkDistanceSqr(int chunk, Vector3 eye)
+		{
+			int chunksPerSide = field.ChunksPerSide;
+			float num = 6.4f;
+			float num2 = field.Origin.x + (float)(chunk % chunksPerSide) * num;
+			float num3 = field.Origin.z + (float)(chunk / chunksPerSide) * num;
+			float num4 = Mathf.Max(0f, Mathf.Max(num2 - eye.x, eye.x - (num2 + num)));
+			float num5 = Mathf.Max(0f, Mathf.Max(num3 - eye.z, eye.z - (num3 + num)));
+			return num4 * num4 + num5 * num5;
+		}
+
+		private void LateUpdate()
+		{
+			if (field == null || heights == null)
+			{
+				return;
+			}
+			if (allDirty)
+			{
+				UploadChunks(null);
+				return;
+			}
+			if (uploadedGroundVersion != field.GroundVersion)
+			{
+				UploadGround();
+			}
+			Animate(Time.deltaTime);
+		}
+
+		private void Animate(float deltaTime)
+		{
+			if (movingChunks.Count == 0 || deltaTime <= 0f)
+			{
+				return;
+			}
+			float num = 1f - Mathf.Exp((0f - deltaTime) / 0.08f);
+			float num2 = 1f - Mathf.Exp((0f - deltaTime) / 0.22f);
+			float b = 0.25f * deltaTime;
+			float num3 = Mathf.Exp((0f - deltaTime) / 0.4f);
+			for (int num4 = movingChunks.Count - 1; num4 >= 0; num4--)
+			{
+				int num5 = movingChunks[num4];
+				int num6 = num5 * 1024;
+				if (animationEyeKnown && ChunkDistanceSqr(num5, animationEye) > 1600f)
+				{
+					for (int i = num6; i < num6 + 1024; i++)
+					{
+						shown[i] = new Vector2(target[i], 0f);
+					}
+					heights.SetData(shown, num6, num6, 1024); broadcastHeights?.SetData(shown,num6,num6,1024);
+					RefreshChunkBounds(num5);
+					chunkMoving[num5] = false;
+					movingChunks.RemoveAt(num4);
+				}
+				else
+				{
+					bool flag = false;
+					float num7 = 0f;
+					for (int j = num6; j < num6 + 1024; j++)
+					{
+						Vector2 vector = shown[j];
+						float num8 = target[j] - vector.x;
+						if (num8 != 0f)
+						{
+							float f = num8 * ((num8 < 0f) ? num : num2);
+							f = Mathf.Sign(num8) * Mathf.Min(Mathf.Abs(num8), Mathf.Max(Mathf.Abs(f), b));
+							vector.x += f;
+							if (Mathf.Abs(target[j] - vector.x) < 0.0005f)
+							{
+								vector.x = target[j];
+							}
+						}
+						vector.y = Mathf.Max(vector.y * num3, Mathf.Clamp01(Mathf.Abs(target[j] - vector.x) / 0.06f));
+						if (vector.y < 0.02f)
+						{
+							vector.y = 0f;
+						}
+						flag |= vector.x != target[j] || vector.y > 0f;
+						shown[j] = vector;
+						float num9 = ((target[j] > vector.x) ? target[j] : vector.x);
+						if (num9 > num7)
+						{
+							num7 = num9;
+						}
+					}
+					heights.SetData(shown, num6, num6, 1024); broadcastHeights?.SetData(shown,num6,num6,1024);
+					chunkHasHay[num5] = num7 > 0f;
+					chunkTop[num5] = num7;
+					if (!flag)
+					{
+						chunkMoving[num5] = false;
+						movingChunks.RemoveAt(num4);
+					}
+				}
+			}
+		}
+
+		private void DrawForCamera(ScriptableRenderContext context, Camera camera)
+		{
+			if (field == null || heights == null || camera == null || (camera.cullingMask & (1 << gameObject.layer)) == 0 || (camera.cameraType != CameraType.Game && camera.cameraType != CameraType.SceneView))
+			{
+				return;
+			}
+			if (allDirty)
+			{
+				UploadChunks(null);
+			}
+			if (!EnsureMaterials())
+			{
+				return;
+			}
+			if(FarmBroadcastView.LocalView)FarmBroadcastView.LocalView.PrepareHayCamera(context,camera);
+            cameraHeights=SelectCameraHeights(camera);
+            int preset = Mathf.Clamp(LocalPauseSettingsService.Instance?.Settings?.qualityPreset ?? 1, 0, 2);
+            // Keep all physical straw slots within reaching distance. The heightfield covers the mound at every distance.
+            Vector4 fade = preset == 0 ? new Vector4(2.5f, 4.5f, 8f, 13f) :
+                preset == 1 ? new Vector4(3.5f, 6f, 13f, 20f) : new Vector4(5f, 8f, 17f, 25f);
+            float lastDistance = preset == 0 ? 21f : preset == 1 ? 32f : 42f;
+            int midSlots = preset == 0 ? 4 : preset == 1 ? 6 : MidStrawsPerCell;
+            int farSlots = preset == 0 ? 1 : preset == 1 ? 2 : 3;
+            Vector3 position = camera.transform.position;
+            if (camera.cameraType == CameraType.Game)
+			{
+				animationEye = position;
+				animationEyeKnown = true;
+			}
+			GeometryUtility.CalculateFrustumPlanes(camera, frustum);
+			surfaceList.Clear();
+			nearList.Clear();
+			midList.Clear();
+			farList.Clear();
+			int chunksPerSide = field.ChunksPerSide;
+			float num = 6.4f;
+			for (int i = 0; i < chunkHasHay.Length; i++)
+			{
+				if (!chunkHasHay[i] && !NeighbourHasHay(i, chunksPerSide))
+				{
+					continue;
+				}
+				surfaceList.Add((uint)i);
+				if (chunkHasHay[i])
+				{
+					Vector3 vector = field.Origin + new Vector3((float)(i % chunksPerSide) * num, chunkGroundLow[i], (float)(i / chunksPerSide) * num);
+					float num2 = chunkTop[i] + chunkGroundHigh[i] - chunkGroundLow[i];
+					Bounds bounds = new Bounds(vector + new Vector3(num * 0.5f, num2 * 0.5f, num * 0.5f), new Vector3(num + 0.7f, num2 + 0.7f, num + 0.7f));
+					if (GeometryUtility.TestPlanesAABB(frustum, bounds))
+					{
+						float distanceSquared = bounds.SqrDistance(position);
+                        if (distanceSquared < fade.y * fade.y) nearList.Add((uint)i);
+                        else if (distanceSquared < fade.w * fade.w) midList.Add((uint)i);
+                        else if (distanceSquared < lastDistance * lastDistance) farList.Add((uint)i);
+					}
+				}
+			}
+			if (surfaceList.Count != 0)
+			{
+                Bounds bounds2 = new Bounds(field.Center + Vector3.up * colourHeight * 0.6f, new Vector3((float)field.Width * 0.2f, colourHeight * 1.6f + 4f, (float)field.Width * 0.2f));
+                Draw(camera, surfaceMaterial, surfaceChunks, surfaceList, 0, ShadowCastingMode.On, bounds2, fade);
+                Draw(camera, nearStrawMaterial, nearChunks, nearList, preset == 0 ? 10 : preset == 1 ? 14 : NearStrawsPerCell, ShadowCastingMode.Off, bounds2, fade);
+                Draw(camera, midStrawMaterial, midChunks, midList, midSlots, ShadowCastingMode.Off, bounds2, fade);
+                Draw(camera, farStrawMaterial, farChunks, farList, farSlots, ShadowCastingMode.Off, bounds2, fade);
+			}
+		}
+
+		private bool NeighbourHasHay(int chunk, int chunks)
+		{
+			int num = chunk % chunks;
+			int num2 = chunk / chunks;
+			for (int i = 0; i <= 1; i++)
+			{
+				for (int j = 0; j <= 1; j++)
+				{
+					int num3 = num + j;
+					int num4 = num2 + i;
+					if ((j != 0 || i != 0) && num3 < chunks && num4 < chunks && chunkHasHay[num4 * chunks + num3])
+					{
+						return true;
+					}
+				}
+			}
+			return false;
+		}
+
+		private void Draw(Camera camera, Material material, GraphicsBuffer chunkList, List<uint> chunks, int strawsPerCell, ShadowCastingMode shadows, Bounds bounds, Vector4 fade)
+        {
+            if (chunks.Count == 0) return;
+            chunkList.SetData(chunks);
+            int vertices = ChunkCellCount * VerticesPerStraw * Mathf.Max(1, strawsPerCell);
+			if (properties == null)
+			{
+				properties = new MaterialPropertyBlock();
+			}
+			properties.Clear();
+			properties.SetBuffer(HeightsId, cameraHeights);
+			properties.SetBuffer(GroundId, groundHeights);
+			properties.SetBuffer(ChunksId, chunkList);
+			properties.SetVector(OriginId, new Vector4(field.Origin.x, field.Origin.y, field.Origin.z, 0.2f));
+			properties.SetVector(GridId, new Vector4(field.Width, field.ChunksPerSide, strawsPerCell, colourHeight));
+			properties.SetVector(StrawId, PhysicsHayStraws.StrawParameters(strandScale, seed));
+			properties.SetVector(LodId, fade);
+			float firelight=0f;
+            foreach(var fire in RecoveryHarvestGift.Burning)
+                if(fire && fire.Pile && fire.Pile.PhysicsHay==field)
+                    firelight=Mathf.Max(firelight,.065f*fire.Firelight);
+            properties.SetColor(BaseColorId, baseColor + new Color(1.85f,.77f,.13f,0)*firelight);
+			properties.SetColor(TipColorId, tipColor + new Color(2.25f,1.28f,.30f,0)*firelight);
+			properties.SetColor(DarkColorId, darkColor + new Color(.98f,.36f,.055f,0)*firelight);
+			properties.SetFloat(NeedlesId, NeedleStackLook.Active ? 1f : 0f);
+			RenderParams renderParams = new RenderParams(material);
+			renderParams.worldBounds = bounds;
+			renderParams.camera = camera;
+			renderParams.matProps = properties;
+			renderParams.shadowCastingMode = shadows;
+			renderParams.receiveShadows = false;
+			renderParams.layer = base.gameObject.layer;
+			RenderParams rparams = renderParams;
+			Graphics.RenderPrimitives(in rparams, MeshTopology.Triangles, vertices, chunks.Count);
+
+			var letters = GetComponent<RecoveryHayLetterDraw>();
+			if (!letters && RecoveryEngravingMark.Active.Count > 0) letters = gameObject.AddComponent<RecoveryHayLetterDraw>();
+			if (letters) letters.Draw(field, camera, material, properties, chunkList, strawsPerCell,
+				chunks, bounds);
+		}
+
+		private bool EnsureMaterials()
+		{
+			if (surfaceMaterial != null)
+			{
+				return true;
+			}
+			Shader shader = Shader.Find("Needle in a Haystack/Physics Hay");
+			if (shader == null || !shader.isSupported || !SystemInfo.supportsComputeShaders)
+			{
+				return false;
+			}
+			surfaceMaterial = new Material(shader)
+			{
+				name = "Physics Hay Surface",
+				hideFlags = HideFlags.HideAndDontSave
+			};
+			nearStrawMaterial = new Material(shader)
+			{
+				name = "Physics Hay Straws",
+				hideFlags = HideFlags.HideAndDontSave
+			};
+			nearStrawMaterial.EnableKeyword("_PHYS_HAY_STRAWS");
+			midStrawMaterial = new Material(nearStrawMaterial)
+			{
+				name = "Physics Hay Mid Straws",
+				hideFlags = HideFlags.HideAndDontSave
+			};
+			farStrawMaterial = new Material(nearStrawMaterial)
+			{
+				name = "Physics Hay Far Straws",
+				hideFlags = HideFlags.HideAndDontSave
+			};
+			Material[] array = new Material[3] { nearStrawMaterial, midStrawMaterial, farStrawMaterial };
+			foreach (Material obj in array)
+			{
+				obj.SetShaderPassEnabled("DepthNormals", enabled: false);
+				obj.SetShaderPassEnabled("DepthOnly", enabled: false);
+			}
+			return true;
+		}
+
+		private void Release()
+		{
+			broadcastHeights?.Dispose(); broadcastHeights=null; clippedChunks.Clear();
+            heights?.Dispose();
+			heights = null;
+			groundHeights?.Dispose();
+			groundHeights = null;
+			surfaceChunks?.Dispose();
+			surfaceChunks = null;
+			nearChunks?.Dispose();
+			nearChunks = null;
+			midChunks?.Dispose();
+			midChunks = null;
+			farChunks?.Dispose();
+			farChunks = null;
+			movingChunks.Clear();
+			field = null;
+		}
+
+		private void OnDestroy()
+		{
+			Release();
+			if (surfaceMaterial != null)
+			{
+				Object.Destroy(surfaceMaterial);
+			}
+			if (nearStrawMaterial != null)
+			{
+				Object.Destroy(nearStrawMaterial);
+			}
+			if (midStrawMaterial != null)
+			{
+				Object.Destroy(midStrawMaterial);
+			}
+			if (farStrawMaterial != null)
+			{
+				Object.Destroy(farStrawMaterial);
+			}
+		}
+	}
+}
+
+

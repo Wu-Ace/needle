@@ -1,0 +1,131 @@
+using UnityEngine;
+
+namespace NeedleInAHaystack
+{
+    [DisallowMultipleComponent]
+    internal sealed class IndependentFarmSky : MonoBehaviour
+    {
+        private const int Width = 256;
+        private const int Height = 128;
+        private static IndependentFarmSky current;
+        private static AssetBundle shaderBundle;
+        private Material sky;
+        private Material previousSky;
+        private bool stormActive;
+        private Texture2D panorama;
+
+        internal static void Configure(GameObject owner, ProceduralBiomeProfile biome)
+        {
+            if (biome == null)
+                return;
+
+            if (shaderBundle == null)
+                shaderBundle = AssetBundle.LoadFromFile(System.IO.Path.Combine(
+                    RecoveryArt.RuntimeFolder, "independent-farm-sky"));
+            Shader shader = shaderBundle != null
+                ? shaderBundle.LoadAsset<Shader>("Assets/IndependentFarmSky.shader")
+                : null;
+            if (shader == null)
+            {
+                Debug.LogError("[IndependentFarmSky] Independent sky shader bundle is unavailable.");
+                return;
+            }
+
+            IndependentFarmSky presentation = owner.GetComponent<IndependentFarmSky>();
+            if (presentation == null)
+                presentation = owner.AddComponent<IndependentFarmSky>();
+            presentation.ApplyPalette(shader, biome);
+
+            foreach (GameObject root in owner.scene.GetRootGameObjects())
+            {
+                Transform[] transforms = root.GetComponentsInChildren<Transform>(true);
+                foreach (Transform candidate in transforms)
+                {
+                    if (candidate.name.StartsWith("COZY Outdoor Atmosphere", System.StringComparison.Ordinal)
+                        && !owner.transform.IsChildOf(candidate))
+                        candidate.gameObject.SetActive(false);
+                }
+            }
+        }
+
+        private void ApplyPalette(Shader shader, ProceduralBiomeProfile biome)
+        {
+            if (sky == null)
+            {
+                previousSky = RenderSettings.skybox;
+                sky = new Material(shader) { name = "Independent Farm Sky" };
+                panorama = new Texture2D(Width, Height, TextureFormat.RGBA32, false)
+                {
+                    wrapModeU = TextureWrapMode.Repeat,
+                    wrapModeV = TextureWrapMode.Clamp,
+                    filterMode = FilterMode.Bilinear
+                };
+                sky.SetTexture("_MainTex", panorama);
+                sky.SetColor("_Tint", Color.gray);
+            }
+
+            bool richerSky = RecoveryWinterPalette.Enabled;
+            Color zenith = richerSky ? Color.Lerp(biome.SkyColor, new Color(.28f, .59f, .83f), .55f) : biome.SkyColor;
+            Color horizon = richerSky ? Color.Lerp(biome.HorizonColor, new Color(.98f, .83f, .73f), .46f) : biome.HorizonColor;
+            var pixels = new Color[Width * Height];
+            for (int y = 0; y < Height; y++)
+            {
+                float latitude = ((y + 0.5f) / Height - 0.5f) * Mathf.PI;
+                float altitude = Mathf.Sin(latitude);
+                float radius = Mathf.Cos(latitude);
+                Color background = altitude >= 0f
+                    ? Color.Lerp(horizon, zenith, Mathf.Pow(altitude, 0.55f))
+                    : Color.Lerp(horizon, biome.GroundColor, -altitude);
+                for (int x = 0; x < Width; x++)
+                {
+                    float longitude = (x + 0.5f) / Width * 2f * Mathf.PI;
+                    float nx = Mathf.Cos(longitude) * radius;
+                    float nz = Mathf.Sin(longitude) * radius;
+                    float broad = Mathf.PerlinNoise(9f + nx * 3f + altitude * 7f, 13f + nz * 3f);
+                    float detail = Mathf.PerlinNoise(21f + nx * 8f, 31f + nz * 8f + altitude * 4f);
+                    float cloud = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.49f, 0.72f, broad * 0.75f + detail * 0.25f));
+                    cloud *= Mathf.SmoothStep(0f, 1f, (altitude - 0.23f) * 5f);
+                    Color cloudColor = richerSky
+                        ? Color.Lerp(new Color(.77f, .83f, .94f), new Color(1f, .96f, .88f), detail)
+                        : new Color(.82f, .87f, .92f);
+                    pixels[y * Width + x] = Color.Lerp(background, cloudColor, cloud);
+                }
+            }
+            panorama.SetPixels(pixels);
+            panorama.Apply();
+            RenderSettings.skybox = sky;
+            current = this;
+            Debug.Log("[IndependentFarmSky] Applied biome sky and procedural cloud layer.");
+        }
+
+        internal static bool ApplyActive(bool winterSkyAvailable)
+        {
+            if (current == null || current.sky == null || (winterSkyAvailable && !current.stormActive) || RecoveryStrawAscension.SkyDaylight < 1f)
+                return false;
+            RenderSettings.skybox = current.sky;
+            return true;
+        }
+        internal static void SetStorm(float amount)
+        {
+            if (current == null || current.sky == null)
+                return;
+            current.stormActive = amount > 0f;
+            current.sky.SetFloat("_Exposure", Mathf.Lerp(1f, 0.52f, amount));
+            current.sky.SetColor("_Tint", Color.Lerp(Color.gray, new Color(0.34f, 0.40f, 0.49f), amount));
+        }
+
+        private void OnDestroy()
+        {
+            if (current == this)
+                current = null;
+            if (sky != null && RenderSettings.skybox == sky)
+                RenderSettings.skybox = previousSky;
+            Destroy(sky);
+            Destroy(panorama);
+        }
+    }
+}
+
+
+
+

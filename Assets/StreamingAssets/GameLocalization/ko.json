@@ -1,0 +1,8 @@
+{
+  "Start a new game? Your current progress will be replaced.": "새 게임을 시작할까요? 현재 진행 상황을 덮어쓰게 됩니다.",
+  "Could not start a new campaign. Existing progress has been kept.": "새 캠페인을 시작하지 못했습니다. 기존 진행 상황은 그대로 유지됩니다.",
+  "{0:0}s": "{0:0}초",
+  "{0:0}m {1:00}s": "{0:0}분 {1:00}초",
+  "{0:0}h {1:0}m {2:00}s": "{0:0}시간 {1:0}분 {2:00}초",
+  "{0:0}d {1:0}h {2:0}m {3:00}s": "{0:0}일 {1:0}시간 {2:0}분 {3:00}초"
+}

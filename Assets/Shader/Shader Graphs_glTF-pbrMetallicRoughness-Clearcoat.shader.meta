@@ -1,0 +1,12 @@
+fileFormatVersion: 2
+guid: b82f8852b209a654085a30a2f0b8a280
+timeCreated: 1794979088
+licenseType: Free
+ShaderImporter:
+  externalObjects: {}
+  defaultTextures: []
+  nonModifiableTextures:
+  - _PBRmetallicroughnessadvanced_2d82b8f2c2ed4d4ca637330d4d181e38_ClearcoatNormalTexture_452824629_Texture2D: {fileID: 0}
+  userData:
+  assetBundleName:
+  assetBundleVariant:
