@@ -1,57 +1,56 @@
-Shader "NeedleInAHaystack/Tornado Fog-Free Transparent" {
-	Properties {
-		_MainTex ("Texture", 2D) = "white" {}
-		_BaseColor ("Base Color", Vector) = (1,1,1,1)
-	}
-	//DummyShaderTextExporter
-	SubShader{
-		Tags { "RenderType"="Opaque" }
-		LOD 200
+Shader "NeedleInAHaystack/Tornado Fog-Free Transparent"
+{
+    Properties
+    {
+        _MainTex ("Texture", 2D) = "white" {}
+        _BaseColor ("Base Color", Color) = (1,1,1,1)
+    }
+    SubShader
+    {
+        Tags { "Queue"="Transparent" "RenderType"="Transparent" }
+        Pass
+        {
+            Blend SrcAlpha OneMinusSrcAlpha
+            ZWrite Off
+            Cull Back
 
-		Pass
-		{
-			HLSLPROGRAM
-			#pragma vertex vert
-			#pragma fragment frag
+            CGPROGRAM
+            #pragma vertex vert
+            #pragma fragment frag
+            #include "UnityCG.cginc"
 
-			float4x4 unity_ObjectToWorld;
-			float4x4 unity_MatrixVP;
-			float4 _MainTex_ST;
+            sampler2D _MainTex;
+            float4 _MainTex_ST;
+            fixed4 _BaseColor;
 
-			struct Vertex_Stage_Input
-			{
-				float4 pos : POSITION;
-				float2 uv : TEXCOORD0;
-			};
+            struct Attributes
+            {
+                float4 position : POSITION;
+                float2 uv : TEXCOORD0;
+                fixed4 color : COLOR;
+            };
 
-			struct Vertex_Stage_Output
-			{
-				float2 uv : TEXCOORD0;
-				float4 pos : SV_POSITION;
-			};
+            struct Varyings
+            {
+                float4 position : SV_POSITION;
+                float2 uv : TEXCOORD0;
+                fixed4 color : COLOR;
+            };
 
-			Vertex_Stage_Output vert(Vertex_Stage_Input input)
-			{
-				Vertex_Stage_Output output;
-				output.uv = (input.uv.xy * _MainTex_ST.xy) + _MainTex_ST.zw;
-				output.pos = mul(unity_MatrixVP, mul(unity_ObjectToWorld, input.pos));
-				return output;
-			}
+            Varyings vert(Attributes v)
+            {
+                Varyings o;
+                o.position = UnityObjectToClipPos(v.position);
+                o.uv = TRANSFORM_TEX(v.uv, _MainTex);
+                o.color = v.color * _BaseColor;
+                return o;
+            }
 
-			Texture2D<float4> _MainTex;
-			SamplerState sampler_MainTex;
-
-			struct Fragment_Stage_Input
-			{
-				float2 uv : TEXCOORD0;
-			};
-
-			float4 frag(Fragment_Stage_Input input) : SV_TARGET
-			{
-				return _MainTex.Sample(sampler_MainTex, input.uv.xy);
-			}
-
-			ENDHLSL
-		}
-	}
+            fixed4 frag(Varyings i) : SV_Target
+            {
+                return tex2D(_MainTex, i.uv) * i.color;
+            }
+            ENDCG
+        }
+    }
 }

@@ -325,10 +325,6 @@ public sealed class RecoveryGiftPanel : MonoBehaviour
                     success=(bool?)response["success"]==true;
                     resultMessage=(string)response["message"];
                 }catch{}
-                if (success && running.Name == "Tornado")
-                {
-                    StartCoroutine(BindGiftTornado(running.Sender, HaystackDirector.ActiveLocalDirector));
-                }
                 if(success && running.Name=="RemoveWorker")viewers.ShowWorkerDeparture(resultMessage);
                 if(!success && !running.Request.Started) RetryUnstarted(running.Request);
             }
@@ -573,23 +569,6 @@ public sealed class RecoveryGiftPanel : MonoBehaviour
     }
     public static string OriginalGift {get;private set;}
     public static RecoveryViewerGifts.Sender OriginalSender {get;private set;}
-    IEnumerator BindGiftTornado(RecoveryViewerGifts.Sender sender, HaystackDirector farm)
-    {
-        float deadline = Time.unscaledTime + 15f;
-        while (farm && farm == HaystackDirector.ActiveLocalDirector && Time.unscaledTime < deadline)
-        {
-            var storm = TornadoAgent.ActiveServerTornado;
-            if (storm)
-            {
-                storm.TrackGiftPlayer();
-                if (!storm.GetComponent<StormFlash>()) storm.gameObject.AddComponent<StormFlash>();
-                sender.Model = storm.transform;
-                viewers.Present("Tornado", sender, RecoveryViewerGifts.AttributionSeconds("Tornado"), sender.Model);
-                yield break;
-            }
-            yield return null;
-        }
-    }
     string RunOriginal(string name,string payload,Func<string,string> handler)
     {
         Newtonsoft.Json.Linq.JObject json;
@@ -610,13 +589,8 @@ public sealed class RecoveryGiftPanel : MonoBehaviour
                 sender.Model = activeRain ? activeRain.transform : null;
             }
             if (name == "ReleaseJail" && RecoveryLicensedCage.Remaining > 0 && RecoveryLicensedCage.AdAvailable)
-                return "The door opens when the ad finishes.";
-            if (name == "Jail" && RecoveryLicensedCage.AdAvailable)
-            {
-                json["seconds"] = 300;
-                payload = json.ToString();
-            }
-            string result=handler(payload);
+                return "The door opens when the jail timer finishes.";
+            string result = name == "Yeet" ? RecoveryYeetCannon.Queue() : handler(payload);
             if(currentGift!=null && currentGift.Name==name) currentGift.Started=true;
             if(tracksHay)
             {
@@ -627,9 +601,6 @@ public sealed class RecoveryGiftPanel : MonoBehaviour
             }
             RecoveryWorkerGrounding.Refresh(mod);
             RecoveryLicensedCage.Refresh(mod);
-            if(name=="Tornado" && !sender.Model)sender.Model=TornadoAgent.ActiveServerTornado?.transform;
-            if(name=="Tornado" && sender.Model)sender.Model.GetComponent<TornadoAgent>()?.TrackGiftPlayer();
-            if(name=="Tornado" && sender.Model && !sender.Model.GetComponent<StormFlash>())sender.Model.gameObject.AddComponent<StormFlash>();
             viewers.Present(name,sender,RecoveryViewerGifts.AttributionSeconds(name),sender.Model);
             return result;
         }
@@ -879,6 +850,25 @@ public sealed class RecoveryGiftPanel : MonoBehaviour
 
     void DispatchGift(GiftRequest request, PhysicsPlayerController player)
     {
+        if (request.Name == "Tornado")
+        {
+            var director = FindObjectsByType<TornadoDirector>(FindObjectsInactive.Include, FindObjectsSortMode.None)
+                .FirstOrDefault(d => d.gameObject.scene == request.Pile.gameObject.scene);
+            if (!director || !director.LaunchStreamerTornadoServer())
+            {
+                RetryUnstarted(request);
+                return;
+            }
+            var storm = TornadoAgent.ActiveServerTornado;
+            var json = Newtonsoft.Json.Linq.JObject.Parse(request.Payload);
+            int duration = int.TryParse((string)json["seconds"], out int requested) ? Mathf.Clamp(requested, 1, 120) : 45;
+            storm.TrackGiftPlayer(duration);
+            storm.gameObject.AddComponent<StormFlash>();
+            request.Started = true;
+            request.Sender.Model = storm.transform;
+            viewers.Present(request.Name, request.Sender, duration, storm.transform);
+            return;
+        }
         if (request.Name == "HayEngraving")
         {
             RecoveryHayEngraving.Enqueue(request.Sender.Name,viewers,request.Sender,()=>RetryUnstarted(request));

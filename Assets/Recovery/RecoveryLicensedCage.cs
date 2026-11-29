@@ -54,7 +54,6 @@ public static class RecoveryLicensedCage
     }
     internal static string AdPath => Path.Combine(RecoveryArt.PayloadPath,"LicensedCage/jail-ad.mp4");
     internal static bool AdAvailable => File.Exists(AdPath);
-    internal static void OpenAfterAd() => module.GetType().GetMethod("HandleReleaseJail",Flags).Invoke(module,new object[]{"{}"});
     static MethodInfo remainingMethod;
     static int remainingFrame = -1;
     static float remainingSeconds;
@@ -103,15 +102,8 @@ public sealed class RecoveryCageVisual:MonoBehaviour
     {
         if (!ad || player != ad) return;
         ad = null;
-        if(giftModel)giftModel.Release();
-        if(display){
-            display.Leave(visibleParts,ShotBounds);
-            display=null;
-        }
-
         player.Stop();
         Destroy(player);
-        if (Current == this && RecoveryLicensedCage.Remaining > 0) RecoveryLicensedCage.OpenAfterAd();
     }
     bool confined;
     void Update()
@@ -126,6 +118,14 @@ public sealed class RecoveryCageVisual:MonoBehaviour
         if(giftModel)giftModel.Playback(ad?(float)ad.time:0, ad && ad.length>0?(float)ad.length:10, locked && ad && ad.isPlaying);
         if (locked == confined) return;
         if (locked) BeginAd();
+        else {
+            if (ad) FinishAd(ad);
+            if (giftModel) giftModel.Release();
+            if (display) {
+                display.Leave(visibleParts, ShotBounds);
+                display = null;
+            }
+        }
         confined = locked;
         RecoveryGiftSound.Play(locked ? "jail-close" : "jail-open", transform.position);
     }

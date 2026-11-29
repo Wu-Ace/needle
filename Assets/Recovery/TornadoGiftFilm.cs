@@ -114,7 +114,7 @@ public sealed class TornadoGiftFilm : MonoBehaviour
         DrawCurrents(Time.time-lifted);
         var cam=actor.ViewCamera;
         var focus=rig.HipsBody.position+Vector3.up*.35f;
-        var pos=Vector3.Lerp(focus, new Vector3(transform.position.x,focus.y,transform.position.z),.55f)+cameraSide*5.5f+Vector3.up*.75f;
+        var pos=Vector3.Lerp(focus, new Vector3(transform.position.x,focus.y,transform.position.z),.55f)+cameraSide*9.5f+Vector3.up*1.5f;
         cam.transform.SetPositionAndRotation(pos,Quaternion.LookRotation(focus-pos));
     }
     void OnDestroy(){

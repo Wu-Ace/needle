@@ -261,8 +261,9 @@ namespace NeedleInAHaystack
 		private bool followsGiftPlayer;
 		private TornadoGiftFilm giftFilm;
         private bool playedGiftFilm;
-        internal void TrackGiftPlayer()
+        internal void TrackGiftPlayer(int duration)
         {
+            pathDuration = duration;
             followsGiftPlayer = true;
             if (playedGiftFilm || !IsServer || IsFinalStorm) return;
             playedGiftFilm = true;
