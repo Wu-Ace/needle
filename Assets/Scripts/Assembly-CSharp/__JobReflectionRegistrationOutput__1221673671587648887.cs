@@ -1,3 +1,5 @@
+// Unity Collections generates this registration when compiling the project.
+#if !UNITY_5_3_OR_NEWER
 using System;
 using NeedleInAHaystack.Gameplay;
 using Unity.Jobs;
@@ -25,3 +27,5 @@ internal class __JobReflectionRegistrationOutput__1221673671587648887
 		CreateJobReflectionData();
 	}
 }
+
+#endif
