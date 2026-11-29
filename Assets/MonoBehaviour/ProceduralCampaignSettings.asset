@@ -1,0 +1,277 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 9e62004f291b7f97d10a5eb43ff62c2c, type: 3}
+  m_Name: ProceduralCampaignSettings
+  m_EditorClassIdentifier:
+  towerPositionRadius: 20
+  vanDistanceMin: 22
+  vanDistanceMax: 40
+  towerTerrainFlattenRadius: 14
+  towerTerrainFeather: 6
+  towerNatureClearingRadius: 14
+  towerGrassClearingRadius: 3
+  vanTerrainFlattenRadius: 37
+  vanTerrainFeather: 7
+  vanNatureClearingRadius: 14
+  vanGrassClearingRadius: 5
+  broadNoiseFrequency: 0.013
+  broadNoiseAmplitude: 5.2
+  detailNoiseFrequency: 0.041
+  detailNoiseAmplitude: 1.25
+  boundaryHeight: 14
+  boundaryWidth: 28
+  natureDrawDistance: 175
+  grassDrawDistance: 125
+  grassDetailResolution: 512
+  grassGlobalDensity: 1
+  sunlightColor: {r: 1, g: 0.79, b: 0.61, a: 1}
+  sunlightIntensity: 1.86
+  sunlightShadowStrength: 0.58
+  ambientIntensity: 0.84
+  reflectionIntensity: 0.38
+  fogStartDistance: 78
+  fogEndDistance: 270
+  natureClusterFrequency: 0.018
+  natureClusterThreshold: 0.38
+  boundaryDensityBoost: 0.72
+  terrainTextureScaleMultiplier: 1.35
+  biomeProfiles:
+  - biome: 0
+    displayName: Sunny Woodland Clearing
+    greenBiome: 1
+    natureInstanceCount: 820
+    terrainLayers:
+    - {fileID: 1953259897, guid: dd544f61d8ea3ee49aeb4b1fdafa7859, type: 2}
+    - {fileID: 1953259897, guid: 81bef3366c2d9404e99873f8daf274a2, type: 2}
+    naturePrefabs:
+    - {fileID: 1709254077376921, guid: ebc06c1d732e18649859e629d7df24a4, type: 2}
+    - {fileID: 1709254077376921, guid: 00d3b505d94af674e807166a42d48464, type: 2}
+    - {fileID: 1709254077376921, guid: ce74b93315c4fc241a54a0fd96766c2e, type: 2}
+    - {fileID: 1709254077376921, guid: 80f67816a69872346a8665eaad49aa71, type: 2}
+    - {fileID: 1709254077376921, guid: 87972af1f34e41248a6df170999e6608, type: 2}
+    - {fileID: 1709254077376921, guid: 8639fc29644881743bf1bb411b897efe, type: 2}
+    - {fileID: 1709254077376921, guid: 2a8d28a3f49aa5f48a32bd4c48b232cb, type: 2}
+    - {fileID: 1709254077376921, guid: d27c18c582d35bc4a9ecbbbcbf71c468, type: 2}
+    - {fileID: 1709254077376921, guid: fd81e92331161b0488387a68200021ab, type: 2}
+    grassPrefabs:
+    - {fileID: 1709254077376921, guid: dbd6bc73f68b9184783a4475b7ed04b2, type: 2}
+    - {fileID: 1709254077376921, guid: 8e883d0c24746c74ba88e86394b22981, type: 2}
+    - {fileID: 1709254077376921, guid: 4b05d0c1c35c0b343bc6ed621e08ee7d, type: 2}
+    - {fileID: 1709254077376921, guid: 321aaa16036e3e04a83c0fc7e28ea2f4, type: 2}
+    grassCoverage: 0.97
+    grassDensity: 0.92
+    ambientClip: {fileID: 8300000, guid: 72389d96c1c12f0449edb4097d45b77e, type: 3}
+    skyColor: {r: 0.25, g: 0.61, b: 1, a: 1}
+    horizonColor: {r: 0.6, g: 0.82, b: 1, a: 1}
+    groundColor: {r: 0.13, g: 0.26, b: 0.31, a: 1}
+    fogColor: {r: 0.58, g: 0.79, b: 0.98, a: 1}
+  - biome: 1
+    displayName: Windy Mountain Highlands
+    greenBiome: 1
+    natureInstanceCount: 760
+    terrainLayers:
+    - {fileID: 1953259897, guid: dd544f61d8ea3ee49aeb4b1fdafa7859, type: 2}
+    - {fileID: 1953259897, guid: 4863ecc683d424946b9c1580dfa01cfb, type: 2}
+    naturePrefabs:
+    - {fileID: 1709254077376921, guid: 6aff3b36bb34aa64292aed6f361db4ab, type: 2}
+    - {fileID: 1709254077376921, guid: 265c87d9aa916144b8b96506465e11f4, type: 2}
+    - {fileID: 1709254077376921, guid: 68c819d7e2651b5489d2dff17ba145bb, type: 2}
+    - {fileID: 1709254077376921, guid: cef77cf0f3b9a544c8aa8a695cf8a136, type: 2}
+    - {fileID: 1709254077376921, guid: 53b17ff0aa1a3eb4cadf346fdf8005e0, type: 2}
+    - {fileID: 1709254077376921, guid: a2210e5a89e80c64eae21acac627e5c5, type: 2}
+    - {fileID: 1709254077376921, guid: fed194936723d7a46962e2b137bf33b2, type: 2}
+    - {fileID: 1709254077376921, guid: d82b8db580437a247ab4b7265126a5a4, type: 2}
+    - {fileID: 1709254077376921, guid: 63170b632e5e30f458407444601ebd81, type: 2}
+    grassPrefabs:
+    - {fileID: 1709254077376921, guid: dbd6bc73f68b9184783a4475b7ed04b2, type: 2}
+    - {fileID: 1709254077376921, guid: 8e883d0c24746c74ba88e86394b22981, type: 2}
+    - {fileID: 1709254077376921, guid: 4b05d0c1c35c0b343bc6ed621e08ee7d, type: 2}
+    - {fileID: 1709254077376921, guid: 321aaa16036e3e04a83c0fc7e28ea2f4, type: 2}
+    grassCoverage: 0.97
+    grassDensity: 0.92
+    ambientClip: {fileID: 8300000, guid: 96cba3d0efc36ac498bad0753b2fe3be, type: 3}
+    skyColor: {r: 0.23, g: 0.58, b: 0.98, a: 1}
+    horizonColor: {r: 0.57, g: 0.8, b: 0.98, a: 1}
+    groundColor: {r: 0.14, g: 0.25, b: 0.3, a: 1}
+    fogColor: {r: 0.55, g: 0.75, b: 0.94, a: 1}
+  - biome: 2
+    displayName: Sunbaked Desert Canyon
+    greenBiome: 0
+    natureInstanceCount: 360
+    terrainLayers:
+    - {fileID: 1953259897, guid: 97f9839cbaf8df74494ec5ebeff8f3ee, type: 2}
+    - {fileID: 1953259897, guid: 97f9839cbaf8df74494ec5ebeff8f3ee, type: 2}
+    naturePrefabs:
+    - {fileID: 1709254077376921, guid: e1da940d8567c3a4786614256fa0057b, type: 2}
+    - {fileID: 1709254077376921, guid: b4bb86193886af44983abfd8e2b5ca9e, type: 2}
+    - {fileID: 1709254077376921, guid: 741f4a2f8823c2146aafb90b72e17081, type: 2}
+    - {fileID: 1709254077376921, guid: fcb18e24b79008a4d96e1a31b2c8e364, type: 2}
+    - {fileID: 1709254077376921, guid: b5a175aca060df940bdf5c8ffc3b6b8b, type: 2}
+    - {fileID: 1709254077376921, guid: 0269e6235f4dab544b7225766e2c33a5, type: 2}
+    grassPrefabs:
+    - {fileID: 1709254077376921, guid: dbd6bc73f68b9184783a4475b7ed04b2, type: 2}
+    - {fileID: 1709254077376921, guid: 8e883d0c24746c74ba88e86394b22981, type: 2}
+    - {fileID: 1709254077376921, guid: 4b05d0c1c35c0b343bc6ed621e08ee7d, type: 2}
+    - {fileID: 1709254077376921, guid: 321aaa16036e3e04a83c0fc7e28ea2f4, type: 2}
+    grassCoverage: 0.9
+    grassDensity: 0.8
+    ambientClip: {fileID: 0}
+    skyColor: {r: 0.22, g: 0.57, b: 0.98, a: 1}
+    horizonColor: {r: 0.69, g: 0.82, b: 0.96, a: 1}
+    groundColor: {r: 0.24, g: 0.23, b: 0.22, a: 1}
+    fogColor: {r: 0.64, g: 0.77, b: 0.91, a: 1}
+  - biome: 3
+    displayName: Dense Pine Forest
+    greenBiome: 1
+    natureInstanceCount: 1080
+    terrainLayers:
+    - {fileID: 1953259897, guid: dd544f61d8ea3ee49aeb4b1fdafa7859, type: 2}
+    - {fileID: 1953259897, guid: 81bef3366c2d9404e99873f8daf274a2, type: 2}
+    naturePrefabs:
+    - {fileID: 1709254077376921, guid: b32dedf6c977b834199e9fc3eded0c33, type: 2}
+    - {fileID: 1709254077376921, guid: a936148d95638ef478eca808a827464b, type: 2}
+    - {fileID: 1709254077376921, guid: 94256479b8ba23f4eb5460eec5bfa3e6, type: 2}
+    - {fileID: 1709254077376921, guid: bd77cfb8aa7872748bbf41937bf6ee95, type: 2}
+    - {fileID: 1709254077376921, guid: c0d6988abed0ea441a04cd416c0ecb18, type: 2}
+    - {fileID: 1709254077376921, guid: 80f67816a69872346a8665eaad49aa71, type: 2}
+    - {fileID: 1709254077376921, guid: cef77cf0f3b9a544c8aa8a695cf8a136, type: 2}
+    - {fileID: 1709254077376921, guid: 741f4a2f8823c2146aafb90b72e17081, type: 2}
+    - {fileID: 1709254077376921, guid: a953c1081f9e4e040960063bfe7fbe78, type: 2}
+    - {fileID: 1709254077376921, guid: b794a1e528f0b7c4691871df4ec1ffa5, type: 2}
+    - {fileID: 1709254077376921, guid: e22c9a5ab13253547bc0c044437023df, type: 2}
+    grassPrefabs:
+    - {fileID: 1709254077376921, guid: dbd6bc73f68b9184783a4475b7ed04b2, type: 2}
+    - {fileID: 1709254077376921, guid: 8e883d0c24746c74ba88e86394b22981, type: 2}
+    - {fileID: 1709254077376921, guid: 4b05d0c1c35c0b343bc6ed621e08ee7d, type: 2}
+    - {fileID: 1709254077376921, guid: 321aaa16036e3e04a83c0fc7e28ea2f4, type: 2}
+    grassCoverage: 0.97
+    grassDensity: 0.92
+    ambientClip: {fileID: 8300000, guid: 96cba3d0efc36ac498bad0753b2fe3be, type: 3}
+    skyColor: {r: 0.2, g: 0.55, b: 0.98, a: 1}
+    horizonColor: {r: 0.5, g: 0.76, b: 0.98, a: 1}
+    groundColor: {r: 0.09, g: 0.2, b: 0.24, a: 1}
+    fogColor: {r: 0.48, g: 0.7, b: 0.89, a: 1}
+  - biome: 4
+    displayName: Lakeside Forest
+    greenBiome: 1
+    natureInstanceCount: 850
+    terrainLayers:
+    - {fileID: 1953259897, guid: dd544f61d8ea3ee49aeb4b1fdafa7859, type: 2}
+    - {fileID: 1953259897, guid: 81bef3366c2d9404e99873f8daf274a2, type: 2}
+    naturePrefabs:
+    - {fileID: 1709254077376921, guid: 00d3b505d94af674e807166a42d48464, type: 2}
+    - {fileID: 1709254077376921, guid: fe94e24295b8ce44a94c187c1f6d0392, type: 2}
+    - {fileID: 1709254077376921, guid: 68c819d7e2651b5489d2dff17ba145bb, type: 2}
+    - {fileID: 1709254077376921, guid: b1d44efb6939a1144b3b354fb1f3bd62, type: 2}
+    - {fileID: 1709254077376921, guid: 87972af1f34e41248a6df170999e6608, type: 2}
+    - {fileID: 1709254077376921, guid: c5e03b788c7937c4a9851371513750c2, type: 2}
+    - {fileID: 1709254077376921, guid: eadc45b8974f63c44a1235f57e502d06, type: 2}
+    - {fileID: 1709254077376921, guid: 46ff63cf5cfd36c44977d104dbde3d8a, type: 2}
+    - {fileID: 1709254077376921, guid: a953c1081f9e4e040960063bfe7fbe78, type: 2}
+    - {fileID: 1709254077376921, guid: d27c18c582d35bc4a9ecbbbcbf71c468, type: 2}
+    grassPrefabs:
+    - {fileID: 1709254077376921, guid: dbd6bc73f68b9184783a4475b7ed04b2, type: 2}
+    - {fileID: 1709254077376921, guid: 8e883d0c24746c74ba88e86394b22981, type: 2}
+    - {fileID: 1709254077376921, guid: 4b05d0c1c35c0b343bc6ed621e08ee7d, type: 2}
+    - {fileID: 1709254077376921, guid: 321aaa16036e3e04a83c0fc7e28ea2f4, type: 2}
+    grassCoverage: 0.97
+    grassDensity: 0.92
+    ambientClip: {fileID: 8300000, guid: 72389d96c1c12f0449edb4097d45b77e, type: 3}
+    skyColor: {r: 0.19, g: 0.59, b: 1, a: 1}
+    horizonColor: {r: 0.52, g: 0.81, b: 1, a: 1}
+    groundColor: {r: 0.1, g: 0.23, b: 0.29, a: 1}
+    fogColor: {r: 0.5, g: 0.76, b: 0.96, a: 1}
+  - biome: 5
+    displayName: Snowbound Research Valley
+    greenBiome: 0
+    natureInstanceCount: 440
+    terrainLayers:
+    - {fileID: 1953259897, guid: 4863ecc683d424946b9c1580dfa01cfb, type: 2}
+    - {fileID: 1953259897, guid: 81bef3366c2d9404e99873f8daf274a2, type: 2}
+    naturePrefabs:
+    - {fileID: 1709254077376921, guid: ebc06c1d732e18649859e629d7df24a4, type: 2}
+    - {fileID: 1709254077376921, guid: e1da940d8567c3a4786614256fa0057b, type: 2}
+    - {fileID: 1709254077376921, guid: 8639fc29644881743bf1bb411b897efe, type: 2}
+    - {fileID: 1709254077376921, guid: 80f67816a69872346a8665eaad49aa71, type: 2}
+    - {fileID: 1709254077376921, guid: 741f4a2f8823c2146aafb90b72e17081, type: 2}
+    - {fileID: 1709254077376921, guid: 79dc841182bc6ea46881f53b788da10f, type: 2}
+    grassPrefabs:
+    - {fileID: 1709254077376921, guid: dbd6bc73f68b9184783a4475b7ed04b2, type: 2}
+    - {fileID: 1709254077376921, guid: 8e883d0c24746c74ba88e86394b22981, type: 2}
+    grassCoverage: 0.9
+    grassDensity: 0.8
+    ambientClip: {fileID: 8300000, guid: 60c353149af26eb4dbfbc5fbfb4ea0ce, type: 3}
+    skyColor: {r: 0.3, g: 0.61, b: 0.98, a: 1}
+    horizonColor: {r: 0.7, g: 0.84, b: 1, a: 1}
+    groundColor: {r: 0.2, g: 0.27, b: 0.34, a: 1}
+    fogColor: {r: 0.69, g: 0.82, b: 0.96, a: 1}
+  - biome: 6
+    displayName: Stormy Moorland
+    greenBiome: 0
+    natureInstanceCount: 560
+    terrainLayers:
+    - {fileID: 1953259897, guid: 9189686cc0ca2ca498f4551a522a08cc, type: 2}
+    - {fileID: 1953259897, guid: dd544f61d8ea3ee49aeb4b1fdafa7859, type: 2}
+    naturePrefabs:
+    - {fileID: 1709254077376921, guid: 79dc841182bc6ea46881f53b788da10f, type: 2}
+    - {fileID: 1709254077376921, guid: cc6dcc06858ec204d9541f46df068e08, type: 2}
+    - {fileID: 1709254077376921, guid: 741f4a2f8823c2146aafb90b72e17081, type: 2}
+    - {fileID: 1709254077376921, guid: 00b0920a1c97a594897e15bbe2ecf2c7, type: 2}
+    - {fileID: 1709254077376921, guid: ddf7b25898baece4db44aa66cf0b8944, type: 2}
+    - {fileID: 1709254077376921, guid: dcadf91776e97dd4a824aa6356642867, type: 2}
+    grassPrefabs:
+    - {fileID: 1709254077376921, guid: dbd6bc73f68b9184783a4475b7ed04b2, type: 2}
+    - {fileID: 1709254077376921, guid: 8e883d0c24746c74ba88e86394b22981, type: 2}
+    - {fileID: 1709254077376921, guid: 4b05d0c1c35c0b343bc6ed621e08ee7d, type: 2}
+    - {fileID: 1709254077376921, guid: 321aaa16036e3e04a83c0fc7e28ea2f4, type: 2}
+    grassCoverage: 0.9
+    grassDensity: 0.8
+    ambientClip: {fileID: 8300000, guid: 60c353149af26eb4dbfbc5fbfb4ea0ce, type: 3}
+    skyColor: {r: 0.18, g: 0.43, b: 0.76, a: 1}
+    horizonColor: {r: 0.44, g: 0.64, b: 0.83, a: 1}
+    groundColor: {r: 0.1, g: 0.17, b: 0.22, a: 1}
+    fogColor: {r: 0.43, g: 0.6, b: 0.76, a: 1}
+  - biome: 7
+    displayName: Alpine Broadcast Summit
+    greenBiome: 0
+    natureInstanceCount: 500
+    terrainLayers:
+    - {fileID: 1953259897, guid: 4863ecc683d424946b9c1580dfa01cfb, type: 2}
+    - {fileID: 1953259897, guid: 81bef3366c2d9404e99873f8daf274a2, type: 2}
+    naturePrefabs:
+    - {fileID: 1709254077376921, guid: 5b91189303ae2544f9d03b895c011aeb, type: 2}
+    - {fileID: 1709254077376921, guid: cc6dcc06858ec204d9541f46df068e08, type: 2}
+    - {fileID: 1709254077376921, guid: ebc06c1d732e18649859e629d7df24a4, type: 2}
+    - {fileID: 1709254077376921, guid: 8639fc29644881743bf1bb411b897efe, type: 2}
+    - {fileID: 1709254077376921, guid: 741f4a2f8823c2146aafb90b72e17081, type: 2}
+    - {fileID: 1709254077376921, guid: 79dc841182bc6ea46881f53b788da10f, type: 2}
+    grassPrefabs:
+    - {fileID: 1709254077376921, guid: dbd6bc73f68b9184783a4475b7ed04b2, type: 2}
+    - {fileID: 1709254077376921, guid: 8e883d0c24746c74ba88e86394b22981, type: 2}
+    grassCoverage: 0.9
+    grassDensity: 0.8
+    ambientClip: {fileID: 8300000, guid: 60c353149af26eb4dbfbc5fbfb4ea0ce, type: 3}
+    skyColor: {r: 0.24, g: 0.55, b: 0.94, a: 1}
+    horizonColor: {r: 0.62, g: 0.78, b: 0.95, a: 1}
+    groundColor: {r: 0.17, g: 0.23, b: 0.29, a: 1}
+    fogColor: {r: 0.59, g: 0.73, b: 0.88, a: 1}
+  levelBiomeWeights:
+  - biomeWeights: 3000000019000000000000001600000005000000000000000000000000000000
+  - biomeWeights: 200000001900000005000000190000000a000000000000000300000000000000
+  - biomeWeights: 160000001200000014000000140000000c000000000000000500000003000000
+  - biomeWeights: 120000000f0000000f000000170000000c000000050000000700000005000000
+  - biomeWeights: 0e0000000c000000100000001200000012000000070000000800000007000000
+  - biomeWeights: 0a0000000a0000000e0000000e0000000e000000120000000a0000000a000000
+  - biomeWeights: 08000000080000000c0000000c0000000c0000000e000000140000000e000000
+  - biomeWeights: 07000000070000000a0000000a0000000a000000100000001600000012000000
+  rainAmbience: {fileID: 8300000, guid: 82fbc4f9262969f4fa457bdcdc231293, type: 3}
+  hurricaneAmbience: {fileID: 8300000, guid: 142e3a20969dd7a4781a67494d5e01c2, type: 3}

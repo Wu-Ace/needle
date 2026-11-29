@@ -1,0 +1,368 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: e0c19240866f146b9e3363d59e37a1ff, type: 3}
+  m_Name: GameplaySfxLibrary
+  m_EditorClassIdentifier:
+  footNatural:
+  - {fileID: 8300000, guid: 29abb477c82562041984d215cee63a31, type: 3}
+  - {fileID: 8300000, guid: 282a865ced4fda8459e42c341a7f52e4, type: 3}
+  - {fileID: 8300000, guid: 0db117923edef5648821263333e2f363, type: 3}
+  - {fileID: 8300000, guid: 23db451b13deefd418437fb4115d127c, type: 3}
+  - {fileID: 8300000, guid: 4a7db1fbd21ba8544a043dd9c1b9be55, type: 3}
+  - {fileID: 8300000, guid: 07d471345593c11408be0e8b6fd8854a, type: 3}
+  - {fileID: 8300000, guid: 92d842277cbf4f04e9852b5b79755c19, type: 3}
+  footHard:
+  - {fileID: 8300000, guid: 582af1e3590b71749befe692d1403fc2, type: 3}
+  - {fileID: 8300000, guid: 83d631d50efb87d499a2e98d94df464d, type: 3}
+  - {fileID: 8300000, guid: f53c630baf4c4de42bd3fa09c3f55ec1, type: 3}
+  - {fileID: 8300000, guid: d8d7034021a541845beba9a700285ba1, type: 3}
+  - {fileID: 8300000, guid: 8b8f28867dd143b46b796d51396f96f6, type: 3}
+  - {fileID: 8300000, guid: 36214f946243aae498333f928bcfa43e, type: 3}
+  - {fileID: 8300000, guid: e3655ec6f88e7324a93e8e99ba2d9ccd, type: 3}
+  - {fileID: 8300000, guid: 0616a1c867c7e0849b5e9bfaa5989500, type: 3}
+  - {fileID: 8300000, guid: ff7891c7766737b458f5fc4390d8c30e, type: 3}
+  - {fileID: 8300000, guid: 5bc1ddca8297684438968576a07f2d39, type: 3}
+  footWalkSoft:
+  - {fileID: 8300000, guid: 7d71ceab141239d47bfbcfe8b836a1da, type: 3}
+  - {fileID: 8300000, guid: ac6a76c71f65f914d92180885174a711, type: 3}
+  - {fileID: 8300000, guid: 88bb89f061145b04fb564eb9cc4872d6, type: 3}
+  - {fileID: 8300000, guid: 024afee7ff6a8e24aad0dbd513d08157, type: 3}
+  footCrouchHard:
+  - {fileID: 8300000, guid: d9d57f7c4c5f06b408bc95136684efb2, type: 3}
+  - {fileID: 8300000, guid: fe565e474a16b1b4386adafc74996188, type: 3}
+  - {fileID: 8300000, guid: c832999cb0b29644b86b96ae625a2d9d, type: 3}
+  - {fileID: 8300000, guid: ea06be071b0a55c4d9111b6a8c4c2e0c, type: 3}
+  footGrass:
+  - {fileID: 8300000, guid: 701185dc80890d64ea8443c781b8d4bb, type: 3}
+  - {fileID: 8300000, guid: 42cf9c0baedca7045b87241524240e28, type: 3}
+  - {fileID: 8300000, guid: 4e288a42fa8025c42a4d1f72c0fd5772, type: 3}
+  resStepFar:
+  - {fileID: 8300000, guid: bf6d0824823a64b4bb02ed71f11be4ab, type: 3}
+  - {fileID: 8300000, guid: e03c519cbb1374d478e53e72fc2fa2f9, type: 3}
+  - {fileID: 8300000, guid: 5421a31d3638a8d4381899fe4c7ec62e, type: 3}
+  - {fileID: 8300000, guid: d9f0d64afb8bf1741b080f84c85d3d1d, type: 3}
+  - {fileID: 8300000, guid: a5bd72c4b2b163b42897d472f2c49343, type: 3}
+  - {fileID: 8300000, guid: ef8701fbfa80707459037c245577c5e2, type: 3}
+  - {fileID: 8300000, guid: 076b147a358f57742b6d985a9b0a2b01, type: 3}
+  - {fileID: 8300000, guid: 6d297954ff7af7447a6a47d329747534, type: 3}
+  handGrab:
+  - {fileID: 8300000, guid: 6aefbad7feb0d9542912c7ea3cbfb7e9, type: 3}
+  - {fileID: 8300000, guid: d15cba2a1e53f7d49ae99d0cb982e7d8, type: 3}
+  - {fileID: 8300000, guid: 614d4745b227a7c4c8753c94a46d0b12, type: 3}
+  handRelease:
+  - {fileID: 8300000, guid: 0b1ad43195c068a47a76b75cb38a589f, type: 3}
+  - {fileID: 8300000, guid: 60de8690e3477da4bbc8b3a03d776a6b, type: 3}
+  impactDropFragileIntensity01:
+  - {fileID: 8300000, guid: 44b74c7411baa304d8305088dcf4e2eb, type: 3}
+  - {fileID: 8300000, guid: db13adeb646aeb64888f2cb031a6c56e, type: 3}
+  - {fileID: 8300000, guid: 19edf2d98cdb4b74c9fa851e9822712b, type: 3}
+  - {fileID: 8300000, guid: bc54b0f632ef8bd4587084ede757691d, type: 3}
+  impactDropFragileIntensity02:
+  - {fileID: 8300000, guid: dd654707b7fa42348b90e1de9bc1bcd8, type: 3}
+  impactWood:
+  - {fileID: 8300000, guid: 9584ad7ab60ebe64c833aee65fcb1d61, type: 3}
+  - {fileID: 8300000, guid: f6bc921958bc992468f2066f08499fbe, type: 3}
+  - {fileID: 8300000, guid: e1a216db648da964eb2b79bcdb685e43, type: 3}
+  - {fileID: 8300000, guid: 9f69239e1a2e94d48abb6e647c4f793d, type: 3}
+  impactMetal:
+  - {fileID: 8300000, guid: 83010a2d4c10c6041a4b1ad21cd9a114, type: 3}
+  - {fileID: 8300000, guid: 28b7aa0bb96444c4f8e8d65c6b90013c, type: 3}
+  - {fileID: 8300000, guid: bced84b803c654d4a9bf5bf453e0a447, type: 3}
+  - {fileID: 8300000, guid: de6cbae6e245c2e4f9a3a619399ed6a6, type: 3}
+  impactHay:
+  - {fileID: 8300000, guid: 8f8508ef510172c4daacff6a790f607c, type: 3}
+  bodyImpact:
+  - {fileID: 8300000, guid: cf55cf032c34f744ab32a0c41d7bfa70, type: 3}
+  - {fileID: 8300000, guid: fb0f34e880798be4aaa160e3052c2a6b, type: 3}
+  - {fileID: 8300000, guid: 4ac119cd4e2adc545a9c2b67a1e4db5f, type: 3}
+  - {fileID: 8300000, guid: 6ead3d4949fd8d2408c1e382f003272c, type: 3}
+  - {fileID: 8300000, guid: 9939dd944218bfc41a258efea1882d6b, type: 3}
+  - {fileID: 8300000, guid: dfd20e2809ba1424f826bbc72ba851e9, type: 3}
+  fallDamage:
+  - {fileID: 8300000, guid: aed83ada1bd568f4faf807907dea6758, type: 3}
+  - {fileID: 8300000, guid: e17c7108f187dbb4e97b27f0a674317c, type: 3}
+  - {fileID: 8300000, guid: 708f80b5d5f59d34ca7e42a598c75768, type: 3}
+  hayPickup:
+  - {fileID: 8300000, guid: fbd975731043ddd41a08586c827f7278, type: 3}
+  - {fileID: 8300000, guid: c973702e11da3274986991996274b65b, type: 3}
+  - {fileID: 8300000, guid: c2f5fcc8f5707cc498b5857b1aa14b1d, type: 3}
+  - {fileID: 8300000, guid: ac64f633d80838c4aa3bbc0ac6b11790, type: 3}
+  - {fileID: 8300000, guid: d0e0a8ae3b754f0429f05cf02285b013, type: 3}
+  constructiblePlace:
+  - {fileID: 8300000, guid: 9326f8dec9d23584583ec8e7371387c6, type: 3}
+  - {fileID: 8300000, guid: 7dac175c2adf3ce41817ed58af791bce, type: 3}
+  cashPaidOut:
+  - {fileID: 8300000, guid: 969e9587a76620e4786c2edd6a0a87a7, type: 3}
+  hayGrinderRunning:
+  - {fileID: 8300000, guid: fd098c00a9b0a3542821e4f1c6abe2ee, type: 3}
+  purchaseAccepted:
+  - {fileID: 8300000, guid: f99a0a7f74398b640a28d96390829605, type: 3}
+  purchaseDenied:
+  - {fileID: 8300000, guid: 44d24a5090227e64ea05c4af3794cd88, type: 3}
+  upgrade: []
+  bucketDeposit: []
+  bucketEmpty: []
+  conveyorSnap: []
+  conveyorRemove: []
+  gambleTick: []
+  gambleResult: []
+  radioSwitch: []
+  detectorPing:
+  - {fileID: 8300000, guid: 230b396b06174f4448d08162ffdfcf29, type: 3}
+  magnetEngage:
+  - {fileID: 8300000, guid: bdeafdbbdfab6f142ad8241ad566ac9c, type: 3}
+  revive: []
+  buriedFindReveal: []
+  packageUnwrap: []
+  gnomeDisplay: []
+  plungerStick:
+  - {fileID: 8300000, guid: 2726ee172059be64fb15bc903d319568, type: 3}
+  - {fileID: 8300000, guid: c6fa835ea9e727741b8d836a1ce4d5b2, type: 3}
+  - {fileID: 8300000, guid: d61a5a597d99df14693b2b68dd04a1cf, type: 3}
+  - {fileID: 8300000, guid: cbc0aeee5d909384da5a381092a57362, type: 3}
+  plungerRemove:
+  - {fileID: 8300000, guid: cb63639fa18b0764b82d01bffa0c7d32, type: 3}
+  bowlingImpact:
+  - {fileID: 8300000, guid: f127f7ff50d6b884c961cea043c8619d, type: 3}
+  bowlingWhoosh: []
+  rareReveal:
+  - {fileID: 8300000, guid: 993ef02a343c1ae47a169d41ea643e98, type: 3}
+  needleReveal: []
+  needleLoss: []
+  stormWind:
+  - {fileID: 8300000, guid: ee128a4613203e74eb9ed5a7a5c55857, type: 3}
+  stormRumble:
+  - {fileID: 8300000, guid: c2a68d6c19d9ae6419a0624c3d4f30e9, type: 3}
+  tornadoRumble:
+  - {fileID: 8300000, guid: d0c338727c5900542904850c49a1edf7, type: 3}
+  tornadoAlarm:
+  - {fileID: 8300000, guid: e1e5e880c63a5c94a92a6747935db1ce, type: 3}
+  campfireAmbience:
+  - {fileID: 8300000, guid: bdd27c26344e4324eb13352ae3066e3a, type: 3}
+  vanAmbience:
+  - {fileID: 8300000, guid: f390284a04b76974594b7640041a779a, type: 3}
+  conveyorAmbience:
+  - {fileID: 8300000, guid: 398dbad570ab3b543bf4ebb5342ab828, type: 3}
+  birdSnatch:
+  - {fileID: 8300000, guid: 333851fec878a2844929c51fbebba7d1, type: 3}
+  hayCombine:
+  - {fileID: 8300000, guid: cc411513d7f07434e92542bf9ca92b53, type: 3}
+  toolFull: []
+  toolHayContact:
+  - {fileID: 8300000, guid: d3988f4d8edc8ec40baf806e20a93eda, type: 3}
+  - {fileID: 8300000, guid: c06c9ec21b81ce14391f53a7f6adc58a, type: 3}
+  - {fileID: 8300000, guid: 5824eb5cf121c334ca86151bcc956639, type: 3}
+  - {fileID: 8300000, guid: 11fa5189d4bdedf45affe0a1270ec6ba, type: 3}
+  wheelbarrowRoll: []
+  wheelbarrowCreak: []
+  wheelbarrowCreakLoaded: []
+  wheelbarrowCargoSettle: []
+  wheelbarrowTipRelease: []
+  vanLeverClunk:
+  - {fileID: 8300000, guid: 6e75e1fe7e411fc4f94ed66cd1409c02, type: 3}
+  campfireHaySizzle: []
+  campfirePop: []
+  stormRattle: []
+  windLiftOff: []
+  rainWetStep: []
+  rainSplash: []
+  marketFabricRustle: []
+  forestAmbience: []
+  marketAmbience: []
+  machineAmbience: []
+  gnomeDiscovery:
+  - {fileID: 8300000, guid: 84ba6903d4f34874490957801265a05f, type: 3}
+  - {fileID: 8300000, guid: 9a92246d70af0334daddb123590e489c, type: 3}
+  playerStackMount:
+  - {fileID: 8300000, guid: a98e30380f42277479cdfcd1bd805d95, type: 3}
+  - {fileID: 8300000, guid: 445876f0204ae144b905a497ee2b86b3, type: 3}
+  - {fileID: 8300000, guid: 40850a4840e0d8c4fb2542b91b369ffd, type: 3}
+  - {fileID: 8300000, guid: 64d7be360007f2540b14ab0a4adfa4ea, type: 3}
+  hayBalePickup:
+  - {fileID: 8300000, guid: 6132a524789e1914fa515723c0390c72, type: 3}
+  - {fileID: 8300000, guid: 02e6c1eb397cb2a48b05d3653bcac82c, type: 3}
+  toolHayScoop:
+  - {fileID: 8300000, guid: 44cb6bcc5f4562f4bae09952a4199fe4, type: 3}
+  - {fileID: 8300000, guid: 0d7e855854a16924fba16bc9fa3da62e, type: 3}
+  - {fileID: 8300000, guid: bf4060f03d4b66d4fa0c9b101cd66e95, type: 3}
+  - {fileID: 8300000, guid: fc936eb218542b24090a7cd76c5bf7db, type: 3}
+  - {fileID: 8300000, guid: acca2dcec34956f4db855ac1ec0e6c0f, type: 3}
+  radioSwitchOn:
+  - {fileID: 8300000, guid: 09200724fa010f74caf2c0990e84977b, type: 3}
+  radioSwitchOff:
+  - {fileID: 8300000, guid: 2b68d5bcd5fa39d4e912ba52a8e0c662, type: 3}
+  bowlingRoll:
+  - {fileID: 8300000, guid: 23293ce4b1d8b7e47bf2bfc74eb641f8, type: 3}
+  plungerEquip:
+  - {fileID: 8300000, guid: aa0eeb58bebc7c44c9f25ec58257096c, type: 3}
+  plungerDrop:
+  - {fileID: 8300000, guid: ac66cd76b794d834896cb5098382ae54, type: 3}
+  itemPickup:
+  - {fileID: 8300000, guid: 6aefbad7feb0d9542912c7ea3cbfb7e9, type: 3}
+  - {fileID: 8300000, guid: d15cba2a1e53f7d49ae99d0cb982e7d8, type: 3}
+  - {fileID: 8300000, guid: 614d4745b227a7c4c8753c94a46d0b12, type: 3}
+  interact:
+  - {fileID: 8300000, guid: 889bdf5b20f8f3b47b4a8a2c82178319, type: 3}
+  magnetPulledImpact:
+  - {fileID: 8300000, guid: 97dd7093e04bc4f448b85549c0058dd6, type: 3}
+  metalOnMetalImpact:
+  - {fileID: 8300000, guid: 76c04c440c834db41b3181788ff1fc43, type: 3}
+  - {fileID: 8300000, guid: 7ac14a701fc329e47a7d4fca76099fa2, type: 3}
+  - {fileID: 8300000, guid: dd42749eb9de40344b5abec380e6ee53, type: 3}
+  - {fileID: 8300000, guid: 0f234dfd8b27343439d7092fca5fdfa7, type: 3}
+  metalItemDrop:
+  - {fileID: 8300000, guid: 64494116057d2474ca87fe4967efa5b7, type: 3}
+  - {fileID: 8300000, guid: b3d712b7ee3ad5642bf8d8f1dc494bd3, type: 3}
+  smallMetalItemDrop:
+  - {fileID: 8300000, guid: d6ea875b8173fc04997278980f6ea832, type: 3}
+  tinyObjectDrop:
+  - {fileID: 8300000, guid: 9b5c5eb66a9115044a5837c4c41f5af9, type: 3}
+  pigGrunt:
+  - {fileID: 8300000, guid: c0924192a39c190428a3c0118abfed72, type: 3}
+  - {fileID: 8300000, guid: 398b719a447171146b1372de10e703a9, type: 3}
+  - {fileID: 8300000, guid: b98185b68e7594e41b59841491fac92e, type: 3}
+  pigShredded:
+  - {fileID: 8300000, guid: a31a2be237f036740a17b84ef0c778b6, type: 3}
+  sewingMachineActive:
+  - {fileID: 8300000, guid: 383734ae6afce7d4e89682a4387dab62, type: 3}
+  colorCustomizationNavigate:
+  - {fileID: 8300000, guid: 9249feb15b736d646ac6afa42500f0a6, type: 3}
+  colorCustomizationSelect:
+  - {fileID: 8300000, guid: 62ad9b5fa27a6bb4dadea99643241f95, type: 3}
+  beehiveAmbience:
+  - {fileID: 8300000, guid: 30b829fc7658fc44bb1ed34c47880760, type: 3}
+  throwChargeStart:
+  - {fileID: 8300000, guid: 1a6bf01a8c0f7ae4e83785a4f4c98fa5, type: 3}
+  throwChargeBuildup:
+  - {fileID: 8300000, guid: 3c514d3c3305a9240baf7bf10d61a181, type: 3}
+  throwMaxTick:
+  - {fileID: 8300000, guid: 230b396b06174f4448d08162ffdfcf29, type: 3}
+  - {fileID: 8300000, guid: 66513c0c9c6e9d8458bee4e253cca638, type: 3}
+  - {fileID: 8300000, guid: ff56b544f9ec7f6448a6668052dc3fc7, type: 3}
+  - {fileID: 8300000, guid: c1d636dbd148f914b993c564a7fb8c48, type: 3}
+  - {fileID: 8300000, guid: 5cbf9afcec88b4e4fa1beef139b19e61, type: 3}
+  - {fileID: 8300000, guid: 874c4f73df684174f89c4a2f3166fb06, type: 3}
+  - {fileID: 8300000, guid: ccd52cd9c0ed4e642af13c62c52115e6, type: 3}
+  - {fileID: 8300000, guid: 15ca82714524e0f438eedad58eb759db, type: 3}
+  throwReleaseWhoosh:
+  - {fileID: 8300000, guid: c7480836079136b40921a4d7a072666c, type: 3}
+  - {fileID: 8300000, guid: 39a465ea8397ab046b589cffb6d7b700, type: 3}
+  gnomeLaugh:
+  - {fileID: 8300000, guid: 8dfb4bb8f14270a4294b96882f5371aa, type: 3}
+  - {fileID: 8300000, guid: 51fa9245b70dbdc45bb7be1db26402fd, type: 3}
+  - {fileID: 8300000, guid: 8397b374c2f7e0d4ebb9b4c5a26354ae, type: 3}
+  planeFlybyEngine:
+  - {fileID: 8300000, guid: e821a4d7f1c03494680f8f373395123b, type: 3}
+  vacuumRunning:
+  - {fileID: 8300000, guid: d0a50e63151cce0419664e3785e040ca, type: 3}
+  explosiveFuse:
+  - {fileID: 8300000, guid: 1b93aba2528d24c4d85dfc610f6c03a8, type: 3}
+  explosion:
+  - {fileID: 8300000, guid: 01ab149246d52ea40b59c3b37a010600, type: 3}
+  - {fileID: 8300000, guid: 11534dfff208e9f4aa39118d756723a4, type: 3}
+  - {fileID: 8300000, guid: e6c9450aad7c3fe49a022249e8affe3c, type: 3}
+  explosiveLight:
+  - {fileID: 8300000, guid: 4372624264b432a4ca6dbdabe9d8103a, type: 3}
+  - {fileID: 8300000, guid: a2e8ff80f6a71a245a3c7a722b8c3533, type: 3}
+  - {fileID: 8300000, guid: 7a4006386010d4f49a2ca860fa4f7c60, type: 3}
+  pigDeath:
+  - {fileID: 8300000, guid: 006b7f8d8e446114d8daafe4404549d7, type: 3}
+  - {fileID: 8300000, guid: 0b83741e1f6f5ba4bb68c4bacf0a0d7b, type: 3}
+  snakeAlert:
+  - {fileID: 8300000, guid: a1c8a636273ab2844969ee6a45dab2bd, type: 3}
+  snakeAttack:
+  - {fileID: 8300000, guid: 923904e121346c24f9b3bfa523f6038f, type: 3}
+  - {fileID: 8300000, guid: 94444a4951823484eb880cd4265b30d1, type: 3}
+  snakeDamage:
+  - {fileID: 8300000, guid: 45090e5cfec8cbf44b3b26630ce86f25, type: 3}
+  - {fileID: 8300000, guid: 2756563b9a05c5f4d8792d0bcd153161, type: 3}
+  impactWoodVolumeScales:
+  - 0.65
+  - 0.45
+  - 1.6
+  - 0.42
+  impactMetalVolumeScales:
+  - 1
+  - 0.85
+  - 1.3
+  - 0.85
+  hayPickupVolumeScales: []
+  playerStackMountVolumeScales:
+  - 1.2
+  - 1
+  - 0.45
+  - 1
+  plungerStickVolumeScales:
+  - 1.5
+  - 1.25
+  - 0.55
+  - 0.4
+  itemPickupVolumeScales:
+  - 1.2
+  - 0.85
+  - 1.1
+  metalItemDropVolumeScales:
+  - 1.3
+  - 0.75
+  pigGruntVolumeScales:
+  - 1.25
+  - 0.75
+  - 1
+  throwMaxTickVolumeScales:
+  - 1.5
+  - 0.95
+  - 0.9
+  - 1.45
+  - 1.15
+  - 0.75
+  - 0.9
+  - 0.85
+  throwReleaseWhooshVolumeScales:
+  - 1.15
+  - 0.8
+  explosionVolumeScales:
+  - 0.28
+  - 0.33
+  - 0.36
+  explosiveLightVolumeScales:
+  - 0.8
+  - 0.8
+  - 0.9
+  pigDeathVolumeScales:
+  - 0.8
+  - 1
+  snakeAlertVolumeScales:
+  - 1
+  snakeAttackVolumeScales:
+  - 0.55
+  - 0.6
+  snakeDamageVolumeScales:
+  - 0.6
+  - 0.55
+  worldOutput: {fileID: 24300008, guid: 930aaa90b30ef7647915e16d084052b6, type: 2}
+  uiOutput: {fileID: 24300000, guid: 930aaa90b30ef7647915e16d084052b6, type: 2}
+  ambienceOutput: {fileID: 24300004, guid: 930aaa90b30ef7647915e16d084052b6, type: 2}
+  exteriorSnapshot: {fileID: 24500016, guid: 930aaa90b30ef7647915e16d084052b6, type: 2}
+  vanInteriorSnapshot: {fileID: 24500018, guid: 930aaa90b30ef7647915e16d084052b6, type: 2}
+  stormSnapshot: {fileID: 24500020, guid: 930aaa90b30ef7647915e16d084052b6, type: 2}
+  downedSnapshot: {fileID: 24500022, guid: 930aaa90b30ef7647915e16d084052b6, type: 2}
+  needleRevealSnapshot: {fileID: 24500024, guid: 930aaa90b30ef7647915e16d084052b6, type: 2}
+  lossCinematicSnapshot: {fileID: 24500026, guid: 930aaa90b30ef7647915e16d084052b6, type: 2}
+  uiHover:
+  - {fileID: 8300000, guid: 70cf72106acac9242a9ee0df3050f5f5, type: 3}
+  uiPressed:
+  - {fileID: 8300000, guid: 70fa3658422c23c47b87b4dda12251a2, type: 3}
+  uiDragBarTick:
+  - {fileID: 8300000, guid: 947ea41a5172f914fb5c0398f78e4bfa, type: 3}
+  vanOrderConfirmed: {fileID: 8300000, guid: 399256768a623ce43a3bdcc658ef773b, type: 3}
+  vanCartAdd: {fileID: 8300000, guid: 56955f0985157b94780a101433bacc7e, type: 3}
+  shovelEquip: {fileID: 8300000, guid: 627be9aa4ca7921498d4d1dd087b240a, type: 3}
