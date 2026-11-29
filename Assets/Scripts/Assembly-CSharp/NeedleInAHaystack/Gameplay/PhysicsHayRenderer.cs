@@ -575,13 +575,28 @@ namespace NeedleInAHaystack.Gameplay
 				chunks, bounds);
 		}
 
-		private bool EnsureMaterials()
+		private static AssetBundle playerHayBundle;
+        private static Shader playerHayShader;
+        private static bool checkedPlayerHay;
+        private static Shader ResolveHayShader()
+        {
+            if (!checkedPlayerHay)
+            {
+                checkedPlayerHay = true;
+                string path = System.IO.Path.Combine(Application.streamingAssetsPath, "physics-hay-player");
+                if (System.IO.File.Exists(path)) playerHayBundle = AssetBundle.LoadFromFile(path);
+                if (playerHayBundle) playerHayShader = System.Array.Find(playerHayBundle.LoadAllAssets<Shader>(), s => s.name == "Needle in a Haystack/Physics Hay");
+            }
+            return playerHayShader && playerHayShader.isSupported ? playerHayShader : Shader.Find("Needle in a Haystack/Physics Hay");
+        }
+
+        private bool EnsureMaterials()
 		{
 			if (surfaceMaterial != null)
 			{
 				return true;
 			}
-			Shader shader = Shader.Find("Needle in a Haystack/Physics Hay");
+			Shader shader = ResolveHayShader();
 			if (shader == null || !shader.isSupported || !SystemInfo.supportsComputeShaders)
 			{
 				return false;
