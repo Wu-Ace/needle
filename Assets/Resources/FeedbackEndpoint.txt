@@ -1,0 +1,1 @@
+https://needle-session-reports.loticate.workers.dev/v1/feedback

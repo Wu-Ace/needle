@@ -1,0 +1,972 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Text;
+using UnityEngine;
+using NeedleInAHaystack;
+using NeedleInAHaystack.Gameplay;
+
+// Player presentation uses the source Mole skeleton. The existing character controller
+// continues to own movement, collisions, and network replication.
+[DefaultExecutionOrder(320)]
+public sealed class NativeMolePlayer : MonoBehaviour
+{
+    sealed class Track
+    {
+        public int bone,kind;
+        public float[] times;
+        public Vector4[] values;
+        public Vector4 Sample(float time)
+        {
+            int last=times.Length-1;
+            if(time<=times[0])return values[0];
+            if(time>=times[last])return values[last];
+            int i=Array.BinarySearch(times,time);
+            if(i>=0)return values[i];
+            i=~i;
+            float t=Mathf.InverseLerp(times[i-1],times[i],time);
+            if(kind!=1)return Vector4.LerpUnclamped(values[i-1],values[i],t);
+            Quaternion q=Quaternion.SlerpUnclamped(Rotation(values[i-1]),Rotation(values[i]),t);
+            return new Vector4(q.x,q.y,q.z,q.w);
+        }
+    }
+    sealed class Motion { public float duration; public Track[] tracks; }
+    static Quaternion Rotation(Vector4 v)=>new Quaternion(v.x,v.y,v.z,v.w);
+    static Vector3 Vec(BinaryReader r)=>new Vector3(r.ReadSingle(),r.ReadSingle(),r.ReadSingle());
+    static string Label(BinaryReader r)=>Encoding.UTF8.GetString(r.ReadBytes(r.ReadInt32()));
+    static string[] names;
+    static int[] parents;
+    static Vector3[] rest;
+    static Mesh body;
+    static Material[] materials;
+    static Dictionary<string,Motion> motions;
+    static void ReadRig()
+    {
+        if(body)return;
+        using var r=new BinaryReader(File.OpenRead(Path.Combine(Application.streamingAssetsPath,"mole-player.rig")));
+        if(r.ReadInt32()!=1)throw new InvalidDataException("Unsupported mole rig");
+        int n=r.ReadInt32();
+        names=new string[n];parents=new int[n];rest=new Vector3[n];
+        var world=new Vector3[n];var bind=new Matrix4x4[n];
+        for(int i=0;i<n;i++){
+            names[i]=Label(r); parents[i]=r.ReadInt32();rest[i]=Vec(r);
+            world[i]=rest[i]+(parents[i]<0?Vector3.zero:world[parents[i]]);
+            bind[i]=Matrix4x4.Translate(-world[i]);
+        }
+        int count=r.ReadInt32();var verts=new Vector3[count];var normals=new Vector3[count];var weights=new BoneWeight[count];
+        for(int i=0;i<count;i++){
+            verts[i]=Vec(r); normals[i]=Vec(r);
+            weights[i]=new BoneWeight{boneIndex0=r.ReadByte(),boneIndex1=r.ReadByte(),boneIndex2=r.ReadByte(),boneIndex3=r.ReadByte(),
+                weight0=r.ReadSingle(),weight1=r.ReadSingle(),weight2=r.ReadSingle(),weight3=r.ReadSingle()};
+        }
+        var mesh=new Mesh{name="Original replacement streamer Grabby Mole",vertices=verts,normals=normals,boneWeights=weights,bindposes=bind};
+        int groups=r.ReadInt32();mesh.subMeshCount=groups;materials=new Material[groups];
+        Shader shader=Shader.Find("Universal Render Pipeline/Lit")??Shader.Find("Standard");
+        for(int i=0;i<groups;i++){
+            var color=new Color(r.ReadSingle(),r.ReadSingle(),r.ReadSingle(),r.ReadSingle()).gamma;
+            materials[i]=new Material(shader){color=color};materials[i].SetFloat("_Smoothness",.15f);
+            var triangles=new int[r.ReadInt32()];for(int j=0;j<triangles.Length;j++)triangles[j]=r.ReadInt32();mesh.SetTriangles(triangles,i);
+        }
+        int shapes=r.ReadInt32();for(int i=0;i<shapes;i++){
+            string name=Label(r);var delta=new Vector3[count];for(int j=0;j<count;j++)delta[j]=Vec(r);
+            mesh.AddBlendShapeFrame(name,100,delta,null,null);
+        }
+        int head=Array.IndexOf(names,"Head"),nose=Array.IndexOf(names,"Nose");
+        var crown=new Vector3[count];var retract=new Vector3[count];var squash=new Vector3[count];
+        for(int i=0;i<count;i++)if(weights[i].boneIndex0==head || weights[i].boneIndex0==nose){
+            crown[i]=verts[i]-world[head];retract[i]=-crown[i];squash[i]=Vector3.Scale(crown[i],new Vector3(.36f,-.64f,.36f));
+        }
+        mesh.AddBlendShapeFrame("Gift head volume",100,crown,null,null);
+        mesh.AddBlendShapeFrame("Gift head retract",100,retract,null,null);
+        mesh.AddBlendShapeFrame("Gift head squash",100,squash,null,null);
+        var muscle=new Vector3[count];
+        for(int i=0;i<count;i++){
+            Vector3 p=verts[i];
+            string joint=names[weights[i].boneIndex0];
+            if(joint=="Body"){
+                float chest=Mathf.SmoothStep(0,1,Mathf.InverseLerp(.22f,.52f,p.y));
+                muscle[i]=new Vector3(p.x*(.12f+chest*.66f),chest*.035f,p.z*(.10f+chest*.35f));
+            }
+            else if(joint.StartsWith("Arm_")){
+                var shoulder=world[weights[i].boneIndex0];
+                var wrist=world[Array.IndexOf(names,joint.Replace("Arm_","Hand_"))];
+                Vector3 axis=wrist-shoulder;
+                float along=Mathf.Clamp01(Vector3.Dot(p-shoulder,axis)/axis.sqrMagnitude);
+                Vector3 radial=p-Vector3.Lerp(shoulder,wrist,along);
+                float bicep=Mathf.Sin(along*Mathf.PI);
+                muscle[i]=radial*(.65f+1.6f*bicep);
+            }
+            else if(joint.StartsWith("Hand_"))
+                muscle[i]=(p-world[weights[i].boneIndex0])*.44f;
+        }
+        mesh.AddBlendShapeFrame("Rapid Sweep muscle",100,muscle,null,null);
+        motions=new Dictionary<string,Motion>();
+        int clips=r.ReadInt32();for(int c=0;c<clips;c++){
+            string name=Label(r);var motion=new Motion{tracks=new Track[r.ReadInt32()]};motions.Add(name,motion);
+            for(int j=0;j<motion.tracks.Length;j++){
+                var track=new Track{bone=r.ReadInt32(),kind=r.ReadInt32()};int keys=r.ReadInt32();
+                track.times=new float[keys];track.values=new Vector4[keys];
+                for(int k=0;k<keys;k++){track.times[k]=r.ReadSingle();track.values[k]=new Vector4(r.ReadSingle(),r.ReadSingle(),r.ReadSingle(),r.ReadSingle());}
+                motion.duration=Mathf.Max(motion.duration,track.times[keys-1]);motion.tracks[j]=track;
+            }
+        }
+        mesh.RecalculateBounds();body=mesh;
+    }
+    Transform[] bones;
+    int[] mirror;
+    PhysicsPlayerController player;
+    SkinnedMeshRenderer skin;
+    Transform anchor;
+    internal Transform Skeleton => anchor;
+    internal Vector3 HipCenter => (bones[leftLeg].position + bones[rightLeg].position) * .5f;
+    Vector3 previous;
+    string state;
+    float clock,runUntil;
+    internal Transform BeeShakePivot { get; private set; }
+    internal float BeeHeadSize=1;
+    int headIndex;
+    internal Transform BeeHead => bones[headIndex];
+    Vector3 headRestScale,headRestPosition;
+    bool headAdjusted;
+    int muscleShape,leftArm,rightArm;
+    Vector3 leftBase,rightBase;
+    bool shouldersOffset;
+    bool riding;
+    bool stormAirborne;
+    CrewRagdoll stormBody;
+    int leftLeg, rightLeg;
+    static readonly (string Mole, HumanBodyBones Human)[] yeetBoneMap = {
+        ("Body",HumanBodyBones.Chest), ("Head",HumanBodyBones.Head),
+        ("Arm_L",HumanBodyBones.LeftUpperArm), ("Hand_L",HumanBodyBones.LeftLowerArm),
+        ("Arm_R",HumanBodyBones.RightUpperArm), ("Hand_R",HumanBodyBones.RightLowerArm),
+        ("Leg_L",HumanBodyBones.LeftUpperLeg), ("Leg_R",HumanBodyBones.RightUpperLeg)
+    };
+    readonly (Transform Visual, Transform Driver, Quaternion Offset)[] yeetLimbs =
+        new (Transform, Transform, Quaternion)[yeetBoneMap.Length];
+    readonly Quaternion[] yeetOriginalPose = new Quaternion[yeetBoneMap.Length];
+    bool yeetDescending, yeetPoseApplied;
+    float yeetDescentAt;
+    Transform blowerPivot;
+    Vector3 blowerRollAxis;
+    float blowerRollEnds;
+    internal void BeginBlowerRoll(Vector3 direction)
+    {
+        blowerRollAxis = Vector3.Cross(Vector3.up, direction).normalized;
+        blowerRollEnds = Time.time + .85f;
+    }
+
+    void OnGUI()
+    {
+        if (player && player.IsOwner && Time.time < blowerRollEnds && Event.current.type == EventType.Repaint)
+            RecoveryYeetCannon.DrawSpeedLines();
+    }
+
+    bool impactTumble;
+
+    internal void BeginImpactTumble()
+    {
+        BindYeetLimbs();
+        impactTumble=true;
+        SetYeetDescent(true);
+    }
+
+    internal void BindYeetLimbs()
+    {
+        var rig = player.GetComponentInChildren<Animator>(true);
+        for (int i=0; i<yeetBoneMap.Length; i++)
+        {
+            var (name, human) = yeetBoneMap[i];
+            var visual = bones[Array.IndexOf(names,name)];
+            var driver = rig && rig.isHuman ? rig.GetBoneTransform(human) : null;
+            yeetLimbs[i] = (visual,driver,driver ? Quaternion.Inverse(driver.rotation)*visual.rotation : Quaternion.identity);
+        }
+    }
+
+    internal void SetYeetDescent(bool value)
+    {
+        yeetDescending=value;
+        if(value) yeetDescentAt=Time.time;
+        else RestoreYeetPose();
+    }
+
+    void RestoreYeetPose()
+    {
+        if(!yeetPoseApplied)return;
+        for(int i=0;i<yeetLimbs.Length;i++)
+            if(yeetLimbs[i].Driver)yeetLimbs[i].Visual.localRotation=yeetOriginalPose[i];
+        yeetPoseApplied=false;
+    }
+
+    void ApplyYeetDescent()
+    {
+        if(!yeetDescending || !player.IsRagdollActive)return;
+        float blend=Mathf.SmoothStep(0f,1f,(Time.time-yeetDescentAt)/.12f);
+        for(int i=0;i<yeetLimbs.Length;i++)
+        {
+            var (visual,driver,offset)=yeetLimbs[i];
+            if(!driver)continue;
+            yeetOriginalPose[i]=visual.localRotation;
+            visual.rotation=Quaternion.Slerp(visual.rotation,driver.rotation*offset,blend);
+        }
+        yeetPoseApplied=true;
+    }
+    Transform strikingArm;
+    Quaternion restingArm;
+    internal static Action<float> TreasuryPresenter(Transform stage)
+    {
+        if(!File.Exists(Path.Combine(Application.streamingAssetsPath,"mole-player.rig")))return null;
+        ReadRig();
+        var stand=new GameObject("Treasury mole");
+        stand.layer=30;
+        stand.transform.SetParent(stage,false);
+        stand.transform.localRotation=Quaternion.Euler(0,218,0);
+        var actor=stand.AddComponent<NativeMolePlayer>();
+        actor.enabled=false;
+        actor.anchor=new GameObject("Exhibit skeleton").transform;
+        actor.anchor.SetParent(stand.transform,false);
+        actor.bones=new Transform[names.Length];
+        for(int index=0;index<names.Length;index++){
+            var joint=new GameObject(names[index]).transform;
+            joint.SetParent(parents[index]<0?actor.anchor:actor.bones[parents[index]],false);
+            actor.bones[index]=joint;
+        }
+        var skin=actor.skin=stand.AddComponent<SkinnedMeshRenderer>();
+        skin.sharedMesh=body;skin.sharedMaterials=materials;skin.bones=actor.bones;skin.rootBone=actor.bones[0];skin.updateWhenOffscreen=true;
+        actor.Apply("Idle",0);
+        var sample=new Mesh();skin.BakeMesh(sample);
+        float scale=1.05f/Mathf.Max(.01f,sample.bounds.size.y);
+        stand.transform.localScale=Vector3.one*scale;
+        stand.transform.localPosition=new Vector3(.58f,-1.01f-scale*sample.bounds.min.y,4.1f);
+        Destroy(sample);
+        var arm=actor.bones[Array.IndexOf(names,"Arm_R")];
+        var head=actor.bones[Array.IndexOf(names,"Head")];
+        return elapsed=>{
+            actor.Apply("Idle",Mathf.Repeat(elapsed,Mathf.Max(.01f,motions["Idle"].duration)));
+            float gesture=Mathf.SmoothStep(0,1,elapsed/.7f)*(1-Mathf.SmoothStep(0,1,(elapsed-2.5f)/.8f));
+            arm.localRotation*=Quaternion.Euler(-25*gesture,0,15*gesture);
+            head.localRotation*=Quaternion.Euler(8*gesture,10*gesture,0);
+        };
+    }
+    internal static bool Install(SkinnedMeshRenderer target,PhysicsPlayerController owner)
+    {
+        if(!owner)return false;
+        ReadRig();
+        // Clone and cinematic snapshots still need their own humanoid-compatible baking source.
+        var staging=new GameObject("Gift snapshot source");
+        staging.transform.SetParent(target.transform,false);
+        var proxy=staging.AddComponent<SkinnedMeshRenderer>();proxy.sharedMesh=target.sharedMesh;proxy.bones=target.bones;proxy.rootBone=target.rootBone;
+        proxy.enabled=false; proxy.forceRenderingOff=true;
+        // The snapshot proxy needs a humanoid avatar. The visible mole uses its own rig.
+        if (!GrabbyStreamerSkin.Bind(proxy, owner, 0)) Destroy(staging);
+        var actor=target.gameObject.AddComponent<NativeMolePlayer>();
+        actor.stormBody=owner.GetComponent<CrewRagdoll>();
+        actor.player=owner;actor.skin=target;actor.previous=owner.transform.position;
+        actor.anchor=new GameObject("Mole native skeleton").transform;
+        actor.BeeShakePivot = new GameObject("Bee sting body pivot").transform;
+        actor.blowerPivot = new GameObject("Blower roll pivot").transform;
+        actor.blowerPivot.SetParent(owner.transform, false);
+        actor.BeeShakePivot.SetParent(actor.blowerPivot, false);
+        actor.anchor.SetParent(actor.BeeShakePivot,false);actor.anchor.localScale=Vector3.one*2.15f;
+        actor.bones=new Transform[names.Length];
+        for(int i=0;i<names.Length;i++){
+            var bone=new GameObject(names[i]).transform;
+            bone.SetParent(parents[i]<0?actor.anchor:actor.bones[parents[i]],false);bone.localPosition=rest[i];actor.bones[i]=bone;
+        }
+        actor.mirror=new int[names.Length];
+        for(int i=0;i<names.Length;i++){
+            string name=names[i];
+            string other=name.EndsWith("_L")?name.Substring(0,name.Length-2)+"_R":name.EndsWith("_R")?name.Substring(0,name.Length-2)+"_L":name;
+            actor.mirror[i]=Array.IndexOf(names,other);
+        }
+        target.sharedMesh=body;target.sharedMaterials=materials;target.bones=actor.bones;target.rootBone=actor.bones[0];
+        target.localBounds=new Bounds(Vector3.up*.45f,Vector3.one*2.8f);target.updateWhenOffscreen=true;
+        actor.muscleShape=body.GetBlendShapeIndex("Rapid Sweep muscle");
+        actor.headIndex=Array.IndexOf(names,"Head");
+        actor.leftArm=Array.IndexOf(names,"Arm_L");
+        actor.rightPaw=Array.IndexOf(names,"Hand_R");
+        actor.leftPaw=Array.IndexOf(names,"Hand_L");
+        actor.rightArm=Array.IndexOf(names,"Arm_R");
+        actor.leftLeg=Array.IndexOf(names,"Leg_L");
+        actor.rightLeg=Array.IndexOf(names,"Leg_R");
+        actor.Apply("Idle",0);
+        Debug.Log("[NativeMole] skeleton="+names.Length+" clips="+motions.Count+" body="+body.vertexCount);
+        return true;
+    }
+    void OnDestroy(){if(blowerPivot)Destroy(blowerPivot.gameObject);else if(anchor)Destroy(anchor.gameObject);}
+    float sweepRestoreAt;
+    bool sweepForm;
+    private readonly MaterialPropertyBlock sweepPalette = new MaterialPropertyBlock();
+    private void SetSweepFur(bool powered)
+    {
+        // Change just the two shirt colors. The head, paws, skinning and rig stay on the same mesh.
+        for (int stripe = 1; stripe <= 2; stripe++)
+        {
+            skin.GetPropertyBlock(sweepPalette, stripe);
+            sweepPalette.SetColor("_BaseColor", materials[powered ? 0 : stripe].color);
+            skin.SetPropertyBlock(sweepPalette, stripe);
+        }
+    }
+    void LateUpdate(){ if(anchor)anchor.localRotation=Quaternion.Euler(0,0,RiftMouth.Current?RiftMouth.Current.Shake:0f);
+        if (blowerRollEnds > 0f && blowerPivot)
+        {
+            float t = Mathf.Clamp01(1f - (blowerRollEnds - Time.time) / .85f);
+            var axis = blowerPivot.parent.InverseTransformDirection(blowerRollAxis);
+            var rotation = Quaternion.AngleAxis(5f * 360f * t, axis);
+            Vector3 center = Vector3.up * .95f;
+            blowerPivot.SetLocalPositionAndRotation(center - rotation * center, rotation);
+            if (t >= 1f)
+            {
+                blowerPivot.SetLocalPositionAndRotation(Vector3.zero, Quaternion.identity);
+                blowerRollEnds = 0f;
+            }
+        }
+        if(!player || !skin)return;
+        if (toolPoseApplied) {
+            bones[rightArm].localRotation = rightArmBeforeTool;
+            bones[leftArm].localRotation = leftArmBeforeTool;
+            toolPoseApplied = false;
+        }
+        RestoreYeetPose();
+        if (!impactTumble && player.TornadoCaptured && player.IsRagdollActive)
+            BeginImpactTumble();
+        if (impactTumble && !player.IsCollapsed && !player.IsRagdollActive)
+        {
+            impactTumble=false;
+            SetYeetDescent(false);
+        }
+        Vector3 position=player.transform.position;
+        float dt=Time.deltaTime;
+        bool pauseMenuOpen = LocalPauseSettingsService.Instance?.IsPauseMenuOpen == true;
+        if (dt <= 0f) {
+            if (pauseMenuOpen && state != null && motions.ContainsKey(state)) Apply(state, Mathf.Min(clock, motions[state].duration));
+            if (pauseMenuOpen && headAdjusted) {
+                BeeHead.localScale = headRestScale;
+                BeeHead.localPosition = headRestPosition;
+                headAdjusted = false;
+            }
+            return;
+        }
+        float distance=Vector3.ProjectOnPlane(position-previous,Vector3.up).magnitude;previous=position;
+        if(distance>.23f*dt && distance<2f)runUntil=Time.time+.09f;
+        float age=0;int side=-1;
+        bool dig=player.IsOwner && player.ViewCamera && HayPullFeel.MoleRake(player.ViewCamera,out age,out side);
+        var sweep=RecoveryRapidSweep.Powered;
+        bool powered=sweep && sweep.gameObject==player.gameObject && sweep.Playing;
+        if (powered != sweepForm)
+        {
+            sweepForm = powered;
+            if (powered)
+            {
+                sweepRestoreAt = 0f;
+                SetSweepFur(true);
+                RapidSweepBurst.EmitCloth((bones[leftArm].position + bones[rightArm].position) * .5f);
+            }
+            else
+            {
+                var volume = new Bounds(anchor.position, Vector3.zero);
+                foreach (var joint in bones) volume.Encapsulate(joint.position);
+                RapidSweepBurst.EmitSmoke(player.transform, volume);
+                sweepRestoreAt = Time.time + .12f;
+            }
+        }
+        bool covered = sweepRestoreAt > Time.time;
+        if (!covered && sweepRestoreAt > 0f)
+        {
+            SetSweepFur(false);
+            sweepRestoreAt = 0f;
+        }
+        float power=0f;
+        if(powered){
+            float elapsed=sweep.StrokeTime;
+            const float stroke=.20f;
+            int turn=Mathf.FloorToInt(elapsed/stroke);
+            age=Mathf.Repeat(elapsed,stroke);
+            side=turn%2==0?-1:1;
+            dig=true;
+            power=Mathf.SmoothStep(0,1,Mathf.Min(elapsed/.11f,(RecoveryRapidSweep.Duration-elapsed)/.13f));
+        }
+        anchor.localScale = Vector3.one * (2.15f * (1f + (powered ? Mathf.SmoothStep(0,1,sweep.StrokeTime/.12f) : covered ? 1f : 0f)));
+        if(shouldersOffset){
+            bones[leftArm].localPosition=leftBase;
+            bones[rightArm].localPosition=rightBase;
+        }
+        var rover=RecoveryViewerGiftActor.DrivenRover;
+        Transform seat=rover ? rover.SeatFor(player) : null;
+        bool wasRiding=riding;
+        if(riding && !seat)
+            anchor.SetLocalPositionAndRotation(Vector3.zero,Quaternion.identity);
+        riding=seat;
+        var pile = HaystackDirector.ActiveLocalDirector;
+        var tool = player.IsOwner && pile && pile.IsSpawned ? pile.GetEquippedTool(player.OwnerClientId) : HayTool.Hands;
+        bool workshopTool = pile && pile.UsesProgressionModel(player,tool);
+        string next=riding?"Idle":player.IsCollapsed?"Death":player.IsRagdollActive?"Hit":dig && !workshopTool?"Steal":Time.time<runUntil?"Run":"Idle";
+        if(next!=state){clock=0;state=next;}
+        var motion=motions[state];
+        clock+=dt;
+        float time=state=="Death" || state=="Hit"?Mathf.Min(clock,motion.duration):Mathf.Repeat(clock,motion.duration);
+        if(state=="Steal")time=Mathf.Min(motion.duration,age*(powered?motion.duration/.20f:2.85f));
+        if(strikingArm){strikingArm.localRotation=restingArm;strikingArm=null;}
+        if(headAdjusted){BeeHead.localScale=headRestScale;BeeHead.localPosition=headRestPosition;}
+        if(riding || wasRiding){bones[leftLeg].localRotation=Quaternion.identity;bones[rightLeg].localRotation=Quaternion.identity;}
+        Apply(state,time,state=="Steal" && side>0);
+        var legion=player.GetComponent<RecoveryStreamerClones>();
+        float show=legion ? legion.ShowAge : -1f;
+        if(show>=0 && show<1.2f){
+            float seal=Mathf.Sin(Mathf.PI*show/1.2f);
+            PointArm(leftArm,leftPaw,anchor.forward+anchor.up*seal+anchor.right*seal*.65f);
+            PointArm(rightArm,rightPaw,anchor.forward+anchor.up*seal-anchor.right*seal*.65f);
+            anchor.localScale=Vector3.Scale(anchor.localScale,new Vector3(1+.17f*seal,1-.22f*seal,1+.17f*seal));
+        }
+        if(show>11.6f){
+            float swell=Mathf.SmoothStep(0,1,(show-11.6f)/.68f)*(1-Mathf.SmoothStep(0,1,(show-12.48f)/.36f));
+            float pulse=swell*(1+.06f*Mathf.Sin(show*65));
+            anchor.localScale=Vector3.Scale(anchor.localScale,new Vector3(1+pulse,1-.12f*pulse,1+pulse));
+        }
+        if(seat){
+            // Align the native leg joints after sampling the breathing animation.
+            anchor.rotation=seat.rotation;
+            Vector3 cushion=seat.TransformPoint(NeedleInAHaystack.Gameplay.BenchPolicy.HipJointLocal(1));
+            Vector3 hips=(bones[leftLeg].position+bones[rightLeg].position)*.5f;
+            anchor.position+=cushion-hips;
+            Quaternion seatedLeg=Quaternion.AngleAxis(-70f,Vector3.right);
+            bones[leftLeg].localRotation=seatedLeg;
+            bones[rightLeg].localRotation=seatedLeg;
+        }
+        if(player.IsRagdollActive && (player.TornadoCaptured || impactTumble || stormAirborne) && stormBody && stormBody.HipsBody)
+        {
+            stormAirborne=true;
+            if (TornadoGiftFilm.Spinning(player)) anchor.rotation=Quaternion.Euler(28f,Time.time*570f,Time.time*330f);
+            Vector3 hips=(bones[leftLeg].position+bones[rightLeg].position)*.5f;
+            anchor.position+=stormBody.HipsBody.position-hips;
+        }
+        else if(stormAirborne)
+        {
+            stormAirborne=false;
+            anchor.SetLocalPositionAndRotation(Vector3.zero,Quaternion.identity);
+        }
+        headAdjusted=!pauseMenuOpen && BeeHeadSize!=1;
+        if(headAdjusted){
+            headRestScale=BeeHead.localScale;headRestPosition=BeeHead.localPosition;
+            BeeHead.localScale=headRestScale*Mathf.Max(.0001f,BeeHeadSize);
+            BeeHead.localPosition=headRestPosition-Vector3.up*(.055f*(1-BeeHeadSize));
+        }
+        skin.SetBlendShapeWeight(muscleShape,100f*power);
+        shouldersOffset=power>0;
+        if(shouldersOffset){
+            leftBase=bones[leftArm].localPosition;rightBase=bones[rightArm].localPosition;
+            Vector3 shift=new Vector3(.145f,.032f,0)*power;
+            bones[leftArm].localPosition=leftBase+new Vector3(-shift.x,shift.y,0);
+            bones[rightArm].localPosition=rightBase+shift;
+        }
+        if(!player.IsCollapsed && !player.IsRagdollActive){
+            float left=RecoveryHayCourier.StrikePose(player,HandSide.Left);
+            float right=RecoveryHayCourier.StrikePose(player,HandSide.Right);
+            if(left+right>0){
+                bool useLeft=left>right;
+                strikingArm=bones[useLeft?leftArm:rightArm];
+                restingArm=strikingArm.localRotation;
+                Transform paw=bones[Array.IndexOf(names,useLeft?"Hand_L":"Hand_R")];
+                Vector3 swing=player.transform.TransformDirection(new Vector3(useLeft?.28f:-.28f,.20f,1f));
+                var strike=Quaternion.FromToRotation(paw.position-strikingArm.position,swing)*strikingArm.rotation;
+                strikingArm.rotation=Quaternion.Slerp(strikingArm.rotation,strike,Mathf.Max(left,right));
+            }
+        }
+        ApplyYeetDescent();
+        ShowHeldTool(pile,tool,workshopTool);
+        if (powered && !sweepArms)
+            sweepArms = SweepArmDisplay.Create(anchor, bones, body, materials, muscleShape, leftArm, rightArm, leftPaw, rightPaw);
+        if (heldModel && heldModel.gameObject.activeSelf == powered)
+            heldModel.gameObject.SetActive(!powered);
+        if (sweepArms) sweepArms.Show(powered, powered ? sweep.StrokeTime : 0f, heldModel, tool, player.transform, pile);
+        UpdateSweepLightning(powered && tool == HayTool.Hands, powered ? sweep.StrokeTime : 0f);
+    }
+
+    SweepArmDisplay sweepArms;
+    readonly ParticleSystem[] sweepBolts = new ParticleSystem[2];
+    int lastBoltStroke = -1;
+    void UpdateSweepLightning(bool active, float elapsed)
+    {
+        if (!active)
+        {
+            if (lastBoltStroke >= 0)
+                foreach (var bolt in sweepBolts)
+                    if (bolt) bolt.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
+            lastBoltStroke = -1;
+            return;
+        }
+        const float strokeDuration = .20f;
+        int stroke = Mathf.FloorToInt(elapsed / strokeDuration);
+        if (stroke == lastBoltStroke || elapsed - stroke * strokeDuration < .055f) return;
+        lastBoltStroke = stroke;
+        int hand = stroke % 2;
+        var boltSystem = sweepBolts[hand];
+        if (!boltSystem)
+        {
+            var prefab = RecoveryQuickEffects.LoadEffect("vfx_lightning_01");
+            if (!prefab) return;
+            var instance = Instantiate(prefab, transform);
+            foreach (var particles in instance.GetComponentsInChildren<ParticleSystem>(true))
+            {
+                particles.Stop(false, ParticleSystemStopBehavior.StopEmittingAndClear);
+                var settings = particles.main;
+                settings.loop = false;
+            }
+            boltSystem = sweepBolts[hand] = instance.GetComponent<ParticleSystem>();
+        }
+        boltSystem.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
+        float height = skin.bounds.size.y * 2f;
+        var paw = bones[hand == 0 ? leftPaw : rightPaw];
+        boltSystem.transform.position = paw.position + Vector3.up * height;
+        boltSystem.transform.rotation = Quaternion.LookRotation(Vector3.down, transform.forward);
+        var main = boltSystem.main;
+        // The supplier bolt travels along local Z until the particle expires.
+        main.startSpeed = height / main.startLifetime.constant;
+        main.scalingMode = ParticleSystemScalingMode.Local;
+        boltSystem.transform.localScale = Vector3.one;
+        boltSystem.Play(true);
+    }
+    readonly Dictionary<HayTool,Transform> heldModels = new Dictionary<HayTool,Transform>();
+    int shovelHit;
+    Transform loadedHay;
+    Mesh strawMesh;
+    Material strawMaterial;
+    bool shovelReleased;
+    bool carryingStroke;
+
+    Transform MakeHayTuft()
+    {
+        if (!strawMesh) {
+            var points = new List<Vector3>();
+            var indices = new List<int>();
+            var random = new System.Random(431);
+            float Range(float min,float max) => Mathf.Lerp(min,max,(float)random.NextDouble());
+            for (int i=0;i<44;i++) {
+                Vector3 center = new Vector3(Range(-.13f,.13f),Range(-.05f,.06f),Range(0,.085f));
+                Vector3 stem = new Vector3(Range(.06f,.16f),Range(-.12f,.12f),Range(-.045f,.045f));
+                Vector3 width = Vector3.Cross(stem,Vector3.forward).normalized*Range(.005f,.012f);
+                int n=points.Count;
+                points.Add(center-stem); points.Add(center+width); points.Add(center+stem); points.Add(center-width);
+                points.Add(center+Vector3.forward*.012f);
+                for(int k=0;k<4;k++) {
+                    indices.Add(n+k);indices.Add(n+(k+1)%4);indices.Add(n+4);
+                    indices.Add(n+4);indices.Add(n+(k+1)%4);indices.Add(n+k);
+                }
+            }
+            strawMesh=new Mesh{name="Shovelful of straw"};
+            strawMesh.SetVertices(points);strawMesh.SetTriangles(indices,0);strawMesh.RecalculateNormals();strawMesh.RecalculateBounds();
+            strawMaterial=new Material(Shader.Find("Sprites/Default")){color=new Color(1f,.83f,.34f)};
+        }
+        var tuft=new GameObject("Shovelful").transform;
+        tuft.gameObject.AddComponent<MeshFilter>().sharedMesh=strawMesh;
+        tuft.gameObject.AddComponent<MeshRenderer>().sharedMaterial=strawMaterial;
+        return tuft;
+    }
+    internal Transform RightGrip => bones[rightPaw];
+    Transform heldModel;
+    LineRenderer laserBeam;
+    bool toolPoseApplied;
+    Quaternion rightArmBeforeTool, leftArmBeforeTool;
+    void PointArm(int arm, int paw, Vector3 direction)
+    {
+        Vector3 current = bones[paw].position - bones[arm].position;
+        if (current.sqrMagnitude > .00001f && direction.sqrMagnitude > .00001f)
+            bones[arm].rotation = Quaternion.FromToRotation(current,direction) * bones[arm].rotation;
+    }
+    void ShowHeldTool(HaystackDirector pile, HayTool tool, bool workshopTool)
+    {
+        Transform visible = null;
+        if (workshopTool && !RecoveryDrawPrize.HoldingBomb(player) && !riding && !player.IsCollapsed && !player.IsRagdollActive &&
+            !RecoveryMeteorLasso.Active && !RecoveryStrawAscension.HideHud &&
+            !RecoveryHayVacuum.CameraTarget && skin.enabled && !skin.forceRenderingOff)
+        {
+            if (!heldModels.TryGetValue(tool,out visible))
+            {
+                visible = new GameObject("Held workshop " + tool).transform;
+                visible.SetParent(player.transform,false);
+                RecoveryFarmTools.Apply(visible,tool);
+                visible.Find("Workshop model").localPosition = Vector3.zero;
+                visible.localScale = Vector3.one * (tool == HayTool.Shovel ? 3.15f : 1.05f);
+                heldModels.Add(tool,visible);
+            }
+            float phase = pile.ToolStrokePhase;
+            float reach = Mathf.Sin(Mathf.PI * Mathf.Clamp01(phase / .58f));
+            float lift = Mathf.Sin(Mathf.PI * Mathf.InverseLerp(.32f,1f,phase));
+            float kick = Mathf.Sin(Mathf.PI * Mathf.Clamp01(phase / .45f));
+            Quaternion baseRotation = player.transform.rotation;
+            Vector3 grip, support, armDirection;
+            switch(tool){
+                case HayTool.Bucket:
+                    // Lower the rim into the pile, scoop forward, then lift the bail.
+                    grip = Vector3.up * .88f;
+                    support = new Vector3(-.32f,.54f,0);
+                    armDirection = new Vector3(-.17f,-.48f-.72f*reach+.94f*lift,.86f+.28f*reach);
+                    visible.rotation = baseRotation * Quaternion.Euler(12f+64f*reach-24f*lift,0,9f*lift);
+                    break;
+                case HayTool.Shovel:
+                    if (shovelHit != pile.ShovelHitSequence) {
+                        shovelHit=pile.ShovelHitSequence;
+                        carryingStroke=true;
+                        shovelReleased=false;
+                    }
+                    float t = phase;
+                    float plant = Mathf.SmoothStep(0, 1, Mathf.InverseLerp(0, .27f, t));
+                    float pry = Mathf.SmoothStep(0, 1, Mathf.InverseLerp(.28f, .58f, t));
+                    float toss = Mathf.SmoothStep(0, 1, Mathf.InverseLerp(.48f, .78f, t));
+                    float active = 1f - Mathf.SmoothStep(0, 1, Mathf.InverseLerp(.79f, 1f, t));
+                    grip = Vector3.up * 1.16f;
+                    support = grip - Vector3.up * (.49f / 3f);
+                    armDirection = new Vector3(-.35f + .72f*toss*active,
+                        -.18f + (-.65f*plant + 1.23f*pry)*active,
+                        .82f + (.65f*plant - .94f*pry)*active);
+                    visible.rotation = baseRotation * Quaternion.Euler(
+                        -80f + (23f*plant - 83f*pry)*active,
+                        (-8f*plant + 74f*toss)*active, 65f*toss*active);
+                    break;
+                case HayTool.Blower:
+                    grip = new Vector3(0,-.20f,-.09f);
+                    support = new Vector3(-.12f,-.08f,.16f);
+                    armDirection = Quaternion.Inverse(baseRotation)*player.ServerViewRotation*new Vector3(-.32f,-.14f,1f);
+                    visible.rotation = player.ServerViewRotation;
+                    break;
+                default: // Laser: steady two-handed aim with a short recoil at discharge.
+                    grip = new Vector3(0,-.20f,-.09f);
+                    support = new Vector3(-.10f,-.08f,.12f);
+                    armDirection = new Vector3(-.45f,.04f+.16f*kick,1f-.36f*kick);
+                    visible.rotation = player.ServerViewRotation;
+                    break;
+            }
+            rightArmBeforeTool = bones[rightArm].localRotation;
+            leftArmBeforeTool = bones[leftArm].localRotation;
+            toolPoseApplied = true;
+            if (tool == HayTool.Shovel || tool == HayTool.Bucket) {
+                Vector3 aim = player.ServerViewRotation * Vector3.forward;
+                float pitch = -Mathf.Asin(Mathf.Clamp(aim.y,-1f,1f))*Mathf.Rad2Deg;
+                var localPitch = Quaternion.AngleAxis(pitch,Vector3.right);
+                armDirection = localPitch * armDirection;
+                visible.rotation = Quaternion.AngleAxis(pitch,player.transform.right) * visible.rotation;
+            }
+            PointArm(rightArm,rightPaw,baseRotation * armDirection);
+            if (tool == HayTool.Shovel && carryingStroke && phase < .55f) {
+                Vector3 toHay=pile.ShovelContact-bones[rightPaw].position;
+                float plantWeight=Mathf.SmoothStep(0,1,phase/.22f)*(1-Mathf.SmoothStep(0,1,Mathf.InverseLerp(.28f,.55f,phase)));
+                if(toHay.sqrMagnitude>.01f)
+                    visible.rotation=Quaternion.Slerp(Quaternion.identity,Quaternion.FromToRotation(-visible.up,toHay),plantWeight)*visible.rotation;
+            }
+            visible.position = bones[rightPaw].position - visible.TransformVector(grip);
+            PointArm(leftArm,leftPaw,visible.TransformPoint(support)-bones[leftArm].position);
+            if(tool==HayTool.Shovel && carryingStroke){
+                if(!loadedHay) {
+                    loadedHay=MakeHayTuft();
+                    loadedHay.SetParent(visible,false);
+                    loadedHay.localPosition=new Vector3(0,.19f,-.012f);
+                }
+                loadedHay.gameObject.SetActive(phase>=.22f && !shovelReleased);
+                if(phase>=.67f && !shovelReleased){
+                    shovelReleased=true;
+                    loadedHay.gameObject.SetActive(false);
+                    var flying=Instantiate(loadedHay.gameObject,loadedHay.position,loadedHay.rotation);
+                    flying.transform.localScale=loadedHay.lossyScale;
+                    flying.SetActive(true);
+                    var body=flying.AddComponent<Rigidbody>();
+                    body.linearVelocity=player.transform.right*6.3f+Vector3.up*3.5f;
+                    body.angularVelocity=player.transform.forward*8f;
+                    Destroy(flying,.65f);
+                }
+                if(phase>=1f)carryingStroke=false;
+            }
+            if(tool==HayTool.Laser){
+                if(!laserBeam){laserBeam=GiftCastArt.Line(visible,new Color(.08f,.90f,1f),.14f,2);laserBeam.useWorldSpace=true;}
+                laserBeam.enabled=Time.time<pile.LaserUntil;
+                if(laserBeam.enabled){laserBeam.SetPosition(0,visible.TransformPoint(Vector3.forward*.575f));laserBeam.SetPosition(1,pile.LaserEnd);}
+            }
+        }
+        if (!visible || tool != HayTool.Shovel) {
+            shovelHit=pile ? pile.ShovelHitSequence : 0;
+            carryingStroke=false;
+            if(loadedHay && loadedHay.gameObject.activeSelf)loadedHay.gameObject.SetActive(false);
+        }
+        if (pile && player.IsOwner && (tool==HayTool.BaleLauncher || tool==HayTool.GravityHarvester))
+            pile.MatchHarvestView(visible);
+        if (heldModel != visible) {
+            if (heldModel) heldModel.gameObject.SetActive(false);
+            heldModel = visible;
+            if (heldModel) heldModel.gameObject.SetActive(true);
+        }
+    }
+    int rightPaw,leftPaw;
+    void Apply(string clip,float time,bool mirrored=false){
+        // Clips only key translations on Root and Body. Restore the model's joint spacing
+        // before adding animated and gift poses, including on the first rendered frame.
+        for (int i = 0; i < bones.Length; i++)
+            bones[i].localPosition = rest[i];
+        foreach(var track in motions[clip].tracks){
+            Vector4 v=track.Sample(time);
+            if(track.kind==3){skin.SetBlendShapeWeight(0,v.x*100);skin.SetBlendShapeWeight(1,v.y*100);continue;}
+            var bone=bones[mirrored?mirror[track.bone]:track.bone];
+            if(mirrored){
+                if(track.kind==1){v.y=-v.y;v.z=-v.z;}
+                else if(track.kind==0)v.x=-v.x;
+            }
+            if(track.kind==1)bone.localRotation=Rotation(v);
+            else if(track.kind==2)bone.localScale=(Vector3)v;
+            else bone.localPosition=(Vector3)v;
+        }
+    }
+}
+
+internal sealed class SweepArmDisplay : MonoBehaviour
+{
+    sealed class Arm {
+        internal Transform upper, paw;
+        internal Transform equipment;
+        internal LineRenderer beam;
+        internal HayTool equipped;
+        internal Vector3 origin;
+        internal int side, row, echo;
+    }
+    readonly List<Arm> arms = new List<Arm>();
+    readonly List<Mesh> meshes = new List<Mesh>();
+    readonly List<Material> ownedMaterials = new List<Material>();
+    readonly LineRenderer[,] bolts = new LineRenderer[2,5];
+    readonly Vector3[] path = new Vector3[8];
+    readonly Transform[] hands = new Transform[2];
+    readonly Vector3[] palmCenters = new Vector3[2];
+    Transform rig;
+    static readonly Color Left = new Color(.05f,.85f,1f);
+    static readonly Color Right = new Color(1f,.56f,.06f);
+
+    internal static SweepArmDisplay Create(Transform rig, Transform[] bones, Mesh body, Material[] palette,
+        int muscle, int leftArm, int rightArm, int leftPaw, int rightPaw)
+    {
+        var root = new GameObject("Rapid Sweep extra arms and hand strikes");
+        root.transform.SetParent(rig,false);
+        var display = root.AddComponent<SweepArmDisplay>();
+        display.rig=rig;
+        var torso=Array.Find(bones,b=>b.name=="Body");
+        var delta=new Vector3[body.vertexCount];
+        body.GetBlendShapeFrameVertices(muscle,0,delta,null,null);
+        var surface=body.vertices;
+        for(int i=0;i<surface.Length;i++)surface[i]+=delta[i];
+        display.BuildVeins(torso,body,surface,body.bindposes[Array.IndexOf(bones,torso)]);
+        for(int side=0;side<2;side++){
+            int upper=side==0?leftArm:rightArm, paw=side==0?leftPaw:rightPaw;
+            display.hands[side]=bones[paw];
+            var mesh=UnityEngine.Object.Instantiate(body);
+            mesh.name="Rapid Sweep claw and upper arm";
+            display.meshes.Add(mesh);
+            var weights=body.boneWeights;
+            Vector3 palmCenter=Vector3.zero;
+            int palmVertices=0;
+            foreach(int vertex in body.GetTriangles(10)){
+                if(weights[vertex].boneIndex0!=paw)continue;
+                palmCenter+=surface[vertex];palmVertices++;
+            }
+            if(palmVertices>0)display.palmCenters[side]=body.bindposes[paw].MultiplyPoint3x4(palmCenter/palmVertices);
+            for(int group=0;group<mesh.subMeshCount;group++){
+                var keep=new List<int>(); var tris=body.GetTriangles(group);
+                for(int t=0;t<tris.Length;t+=3){
+                    int joint=weights[tris[t]].boneIndex0;
+                    if(joint!=upper && joint!=paw)continue;
+                    keep.Add(tris[t]);keep.Add(tris[t+1]);keep.Add(tris[t+2]);
+                }
+                mesh.SetTriangles(keep,group);
+            }
+            Color hue=side==0?Left:Right;
+            for(int echo=0;echo<3;echo++){
+                var colors=(Material[])palette.Clone();
+                colors[1]=colors[2]=colors[0];
+                if(echo>0){
+                    var ghost=new Material(GiftCastArt.Ink){color=new Color(hue.r,hue.g,hue.b,echo==1?.26f:.11f)};
+                    display.ownedMaterials.Add(ghost);
+                    for(int m=0;m<colors.Length;m++)colors[m]=ghost;
+                }
+                for(int row=0;row<2;row++)
+                    display.BuildArm(bones,mesh,colors,muscle,upper,paw,side==0?-1:1,row,echo);
+            }
+            for(int line=0;line<5;line++){
+                var bolt=display.Line(display.transform,line==0 || line>=3?hue:Color.white,line==0?.23f:line==1?.09f:line>=3?.075f:.045f,true);
+                bolt.useWorldSpace=true;bolt.sortingOrder=40+line;
+                display.bolts[side,line]=bolt;
+            }
+        }
+        return display;
+    }
+
+    LineRenderer Line(Transform parent,Color color,float width,bool overlay)
+    {
+        var go=new GameObject(overlay?"Hand lightning":"Raised vein");
+        go.transform.SetParent(parent,false);
+        var line=go.AddComponent<LineRenderer>();
+        line.useWorldSpace=false;
+        line.sharedMaterial=GiftCastArt.Ink;
+        if(overlay){
+            var shader=Shader.Find("Hidden/Internal-Colored");
+            if(shader){
+                var mat=new Material(shader);
+                mat.SetInt("_ZTest",(int)UnityEngine.Rendering.CompareFunction.Always);
+                mat.SetInt("_ZWrite",0);mat.SetInt("_Cull",0);
+                mat.SetInt("_SrcBlend",5);mat.SetInt("_DstBlend",10);
+                mat.renderQueue=3100;ownedMaterials.Add(mat);line.sharedMaterial=mat;
+            }
+        }
+        line.startColor=line.endColor=color;line.widthMultiplier=width;
+        line.numCornerVertices=1;line.numCapVertices=2;
+        return line;
+    }
+
+    void BuildArm(Transform[] bones, Mesh mesh, Material[] colors,int muscle,int upper,int paw,int side,int row,int echo)
+    {
+        var arm=new Arm{side=side,row=row,echo=echo};
+        arm.upper=new GameObject("Extra shoulder").transform;
+        arm.upper.SetParent(bones[upper].parent,false);
+        arm.origin=new Vector3(side*(.32f+row*.065f),bones[upper].localPosition.y+.32f-row*.60f,-.075f);
+        arm.paw=new GameObject("Extra paw").transform;
+        arm.paw.SetParent(arm.upper,false);arm.paw.localPosition=bones[paw].localPosition;
+        var joints=(Transform[])bones.Clone();joints[upper]=arm.upper;joints[paw]=arm.paw;
+        var go=new GameObject(echo==0?"Raking arm":"Raking arm afterimage");
+        go.transform.SetParent(transform,false);
+        var skin=go.AddComponent<SkinnedMeshRenderer>();skin.sharedMesh=mesh;skin.sharedMaterials=colors;
+        skin.bones=joints;skin.rootBone=arm.upper;skin.updateWhenOffscreen=true;
+        skin.SetBlendShapeWeight(muscle,75);
+        skin.shadowCastingMode=echo==0?UnityEngine.Rendering.ShadowCastingMode.On:UnityEngine.Rendering.ShadowCastingMode.Off;
+        arms.Add(arm);
+    }
+
+    void BuildVeins(Transform torso,Mesh source,Vector3[] vertices,Matrix4x4 bind)
+    {
+        var triangles=source.triangles;
+        for(int side=-1;side<=1;side+=2)
+            for(int branch=0;branch<(side<0?3:2);branch++){
+                var line=Line(torso,new Color(.042f,.079f,.071f),.054f,false);
+
+                line.widthCurve=AnimationCurve.Linear(0,1,1,.27f);
+                line.positionCount=6;
+                for(int k=0;k<6;k++){
+                    float u=k/5f;
+                    float angle=side*(branch==0?.38f+u*.63f:branch==1?.63f-u*.34f:.82f+u*.58f);
+                    float y=branch==0?.32f+.21f*u:branch==1?.41f+.075f*u:.465f+.05f*u;
+                    if(side>0){ y-=.035f+.022f*u; angle+=.19f-.28f*u*u; }
+                    angle+=side*.075f*Mathf.Sin(k*1.6f+branch+side);
+                    Vector3 dir=new Vector3(Mathf.Sin(angle),0,-Mathf.Cos(angle));
+                    Vector3 center=Vector3.up*y;
+                    float radius=0;
+                    for(int t=0;t<triangles.Length;t+=3){
+                        var a=vertices[triangles[t]];var e1=vertices[triangles[t+1]]-a;var e2=vertices[triangles[t+2]]-a;
+                        var cross=Vector3.Cross(dir,e2);float det=Vector3.Dot(e1,cross);
+                        if(Mathf.Abs(det)<.000001f)continue;
+                        var diff=center-a;float v=Vector3.Dot(diff,cross)/det;
+                        var q=Vector3.Cross(diff,e1);float w=Vector3.Dot(dir,q)/det;
+                        if(v<0 || w<0 || v+w>1)continue;
+                        radius=Mathf.Max(radius,Vector3.Dot(e2,q)/det);
+                    }
+                    line.SetPosition(k,bind.MultiplyPoint3x4(center+dir*(radius+.009f)));
+                }
+
+                veinLines.Add(line);
+            }
+    }
+    readonly List<LineRenderer> veinLines=new List<LineRenderer>();
+
+    void Equip(Arm arm,Transform template,HayTool tool)
+    {
+        if (arm.equipment && arm.equipped == tool && template) return;
+        if (arm.equipment) {
+            arm.equipment.gameObject.SetActive(false);
+            Destroy(arm.equipment.gameObject);
+            arm.equipment=null;
+            arm.beam=null;
+        }
+        if (!template) return;
+        arm.equipment=Instantiate(template.Find("Workshop model"),transform,false);
+        arm.equipment.name="Sweep grip "+tool;
+        arm.equipped=tool;
+        if(tool==HayTool.Laser){
+            arm.beam=GiftCastArt.Line(arm.equipment,new Color(.08f,.90f,1f),.065f,2);
+            arm.beam.useWorldSpace=true;
+        }
+    }
+
+    internal void Show(bool active,float elapsed,Transform template,HayTool tool,Transform owner,HaystackDirector pile)
+    {
+        if(gameObject.activeSelf!=active){
+            gameObject.SetActive(active);
+            foreach(var line in veinLines)line.enabled=active;
+        }
+        if(!active)return;
+        foreach(var arm in arms){
+            float phase=2*Mathf.PI*(elapsed/.40f + arm.row*.36f+(arm.side<0?.5f:0)-arm.echo*.095f);
+            float reach=Mathf.Sin(phase), lift=Mathf.Cos(phase);
+            arm.upper.localPosition=arm.origin+new Vector3(arm.side*(.075f+.045f*lift),.06f*lift,.17f*reach);
+            Vector3 aim=new Vector3(arm.side*(.28f+.11f*lift),-.13f+.18f*lift,.20f+.31f*reach);
+            arm.upper.localRotation=Quaternion.FromToRotation(arm.paw.localPosition,aim);
+            arm.upper.localScale=Vector3.one*(1.16f*Mathf.SmoothStep(.06f,1f,elapsed/.14f));
+            arm.paw.localRotation=Quaternion.Euler(15*reach,0,arm.side*15*lift);
+            if(arm.echo!=0) continue;
+            Equip(arm,template,tool);
+            if(!arm.equipment) continue;
+            var model=arm.equipment;
+            float gripScale=template.lossyScale.x * (tool==HayTool.Shovel ? 1.35f : tool==HayTool.Bucket ? 1.8f : 2.4f);
+            float scale=gripScale * template.Find("Workshop model").localScale.x;
+            model.localScale=Vector3.one*(scale/transform.lossyScale.x);
+            float pitch=tool==HayTool.Shovel ? -75f+24f*lift : tool==HayTool.Bucket ? 18f+32f*lift : -5f*lift;
+            model.rotation=owner.rotation*Quaternion.Euler(pitch,arm.side*(40f+10f*reach),arm.side*6f*lift);
+            Vector3 grip=tool==HayTool.Shovel ? Vector3.up*1.16f : tool==HayTool.Bucket ? Vector3.up*.88f : new Vector3(0,-.20f,-.09f);
+            Vector3 palm=arm.paw.TransformPoint(palmCenters[arm.side<0?0:1]);
+            model.position=palm-model.rotation*(grip*gripScale);
+            if(arm.beam){
+                arm.beam.enabled=pile && Time.time<pile.LaserUntil;
+                if(arm.beam.enabled){
+                    arm.beam.SetPosition(0,model.position+model.forward*(.575f*gripScale));
+                    arm.beam.SetPosition(1,pile.LaserEnd);
+                }
+            }
+        }
+        int stroke=Mathf.FloorToInt(elapsed/.20f);
+        float beat=Mathf.Repeat(elapsed,.20f);
+        for(int side=0;side<2;side++){
+            float flash=Mathf.Repeat(beat,.10f);
+            bool on=side==stroke%2 && flash<.091f;
+            for(int l=0;l<5;l++)bolts[side,l].enabled=on;
+            if(!on)continue;
+            Vector3 end=hands[side].TransformPoint(palmCenters[side]);
+            // Strike the outermost same-side palm so the other arms cannot hide the contact.
+            foreach(var arm in arms){
+                if(arm.echo!=0 || arm.side!=(side==0?-1:1))continue;
+                Vector3 palm=arm.paw.TransformPoint(palmCenters[side]);
+                if(Vector3.Dot(palm-end,rig.right)*arm.side>0)end=palm;
+            }
+            Vector3 lateral=rig.right*(side==0?-1:1);
+            for(int j=0;j<path.Length;j++){
+                float u=j/(float)(path.Length-1);
+                float kink=j==0 || j==path.Length-1?0:Mathf.Sin(j*2.7f+stroke*2+(beat>=.1f?2.2f:0f))*.28f;
+                path[j]=end+Vector3.up*(3.3f*u)+lateral*(1.10f*u+kink);
+            }
+            for(int l=0;l<2;l++){
+                bolts[side,l].positionCount=path.Length;bolts[side,l].SetPositions(path);
+            }
+            for(int fork=0;fork<2;fork++){
+                var branch=bolts[side,3+fork];
+                Vector3 junction=path[2+fork];
+                Vector3 spread=lateral*(fork==0?.72f:-.62f);
+                branch.positionCount=4;
+                branch.SetPosition(0,junction);
+                branch.SetPosition(1,junction+spread*.55f+Vector3.up*.36f);
+                branch.SetPosition(2,junction+spread*.38f+Vector3.up*.54f);
+                branch.SetPosition(3,junction+spread+Vector3.up*(beat<.1f?.94f:1.24f));
+            }
+            var ring=bolts[side,2];ring.positionCount=13;
+            for(int j=0;j<13;j++){
+                float a=j*Mathf.PI/6;
+                ring.SetPosition(j,end+(.13f+beat*.58f)*(rig.right*Mathf.Cos(a)+Vector3.up*Mathf.Sin(a)));
+            }
+        }
+    }
+    void OnDestroy(){
+        foreach(var arm in arms)if(arm.upper)Destroy(arm.upper.gameObject);
+        foreach(var line in veinLines)if(line)Destroy(line.gameObject);
+        foreach(var mesh in meshes)Destroy(mesh);
+        foreach(var material in ownedMaterials)Destroy(material);
+    }
+}
+
+

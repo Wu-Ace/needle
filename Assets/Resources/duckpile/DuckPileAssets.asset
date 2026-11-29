@@ -1,0 +1,20 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 574f046eb95e3984caf84ca0521058b9, type: 3}
+  m_Name: DuckPileAssets
+  m_EditorClassIdentifier:
+  closeMesh: {fileID: 4300000, guid: ca794ceb0e740d947bde1064d2e959af, type: 2}
+  mediumMesh: {fileID: 4300000, guid: f9cedca8285209d40b5e1e4afcc2a655, type: 2}
+  farMesh: {fileID: 4300000, guid: b1d5fb8fb9802a447b1cdb00b792c4e4, type: 2}
+  texture: {fileID: 2800000, guid: 5f408a6024f9dcf4faa31089b409a2ea, type: 3}
+  featureTexture: {fileID: 2800000, guid: 7fd4e1f2b63d32f4db8f833d8f6f8a3f, type: 3}
+  sourceHash: 1yI0qRrux0dlC0XU2cc2oTcGpdu/A040AEmzhcCsb2U=:cluster-3-surface-regions-2-ao-1
