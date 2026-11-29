@@ -1,0 +1,257 @@
+using UnityEngine;
+using UnityEngine.InputSystem;
+
+namespace NeedleInAHaystack.Gameplay
+{
+    public sealed partial class HaystackDirector
+    {
+        static readonly Texture2D[] harvestIcons=new Texture2D[2];
+        static Texture2D HarvestIcon(int tier)
+        {
+            int index=tier-5;
+            if(harvestIcons[index])return harvestIcons[index];
+            string file=System.IO.Path.Combine(Application.streamingAssetsPath,"HarvestTools",index==0?"baler.png":"gravity.png");
+            var icon=new Texture2D(2,2,TextureFormat.RGBA32,false);
+            icon.LoadImage(System.IO.File.ReadAllBytes(file),true);
+            return harvestIcons[index]=icon;
+        }
+
+        readonly System.Collections.Generic.List<Transform> flyingHarvestShots = new System.Collections.Generic.List<Transform>();
+        bool harvestEquipped;
+        internal void MatchHarvestView(Transform held)
+        {
+            if(!held)return;
+            bool bale=harvestModel==HayTool.BaleLauncher;
+            var model=held.Find("Workshop model");
+            if(!model)return;
+            var load=model.Find(bale?"Twine-bound straw bale":"Harvest singularity");
+            var spiral=model.Find("Charge spiral");
+            if(!spiral || !load)return;
+            float age=Time.time-chargeAt;
+            float charge=charging?Mathf.Clamp01(age/(bale?1.15f:.75f)):0;
+            load.localScale=Vector3.one*(bale?Mathf.Lerp(.13f,.205f,charge):Mathf.Lerp(.147f,.26f,charge));
+            spiral.gameObject.SetActive(charging);
+            if(!charging)return;
+            var body=held.GetComponentInParent<PhysicsPlayerController>();
+            var capsule=body?body.GetComponent<CapsuleCollider>():null;
+            float height=capsule?capsule.bounds.size.y:1.8f;
+            float radius=Mathf.Max(.5f,height)*.75f*Mathf.Lerp(.45f,1f,charge);
+            for(int arm=0;arm<spiral.childCount;arm++){
+                var line=spiral.GetChild(arm).GetComponent<LineRenderer>();
+                for(int k=0;k<line.positionCount;k++){
+                    float t=k/(float)(line.positionCount-1);
+                    float angle=arm*2f*Mathf.PI/spiral.childCount+age*(bale?7f:-9f)+t*(bale?3.5f:6f);
+                    Vector3 radial=model.right*Mathf.Cos(angle)+model.up*Mathf.Sin(angle);
+                    line.SetPosition(k,load.position+radius*t*radial+model.forward*radius*(bale?.55f*t:.14f*Mathf.Sin(angle)));
+                }
+            }
+        }
+        HayTool harvestModel;
+        const float MinimumOrbTravel = 6f;
+        float chargeAt, nextHarvestCut;
+        bool charging, waitForRelease;
+
+        static Transform HarvestPart(Transform parent, string name, PrimitiveType shape, Vector3 position, Vector3 size, string color)
+        {
+            var part = GameObject.CreatePrimitive(shape);
+            part.name = name;
+            var collider = part.GetComponent<Collider>();
+            collider.enabled = false;
+            Destroy(collider);
+            part.transform.SetParent(parent, false);
+            part.transform.localPosition = position;
+            part.transform.localScale = size;
+            part.GetComponent<Renderer>().sharedMaterial = RecoveryMarketFixtures.Finish(color);
+            return part.transform;
+        }
+
+        static readonly System.Collections.Generic.Dictionary<string,(Mesh mesh,Material[] paints)> harvestMeshes=new();
+        static void FitHarvestMesh(Transform root,string name)
+        {
+            if(!harvestMeshes.TryGetValue(name,out var asset)){
+                string file=System.IO.Path.Combine(Application.streamingAssetsPath,"HarvestTools",name+".mesh");
+                using var input=new System.IO.BinaryReader(System.IO.File.OpenRead(file));
+                int count=input.ReadInt32();
+                var verts=new System.Collections.Generic.List<Vector3>();
+                var tris=new int[count][];
+                asset.paints=new Material[count];
+                for(int part=0;part<count;part++){
+                    string color=System.Text.Encoding.ASCII.GetString(input.ReadBytes(6));
+                    asset.paints[part]=RecoveryMarketFixtures.Finish(color);
+                    int nv=input.ReadInt32(),ni=input.ReadInt32(),offset=verts.Count;
+                    for(int i=0;i<nv;i++)verts.Add(new Vector3(input.ReadSingle(),input.ReadSingle(),input.ReadSingle()));
+                    tris[part]=new int[ni];
+                    for(int i=0;i<ni;i++)tris[part][i]=offset+input.ReadInt32();
+                }
+                asset.mesh=new Mesh{name=name};
+                asset.mesh.SetVertices(verts);asset.mesh.subMeshCount=count;
+                for(int i=0;i<count;i++)asset.mesh.SetTriangles(tris[i],i);
+                asset.mesh.RecalculateNormals();asset.mesh.RecalculateBounds();
+                harvestMeshes[name]=asset;
+            }
+            root.gameObject.AddComponent<MeshFilter>().sharedMesh=asset.mesh;
+            root.gameObject.AddComponent<MeshRenderer>().sharedMaterials=asset.paints;
+        }
+        static Transform HarvestPayload(Transform parent,bool bale)
+        {
+            var root=new GameObject(bale?"Twine-bound straw bale":"Harvest singularity").transform;
+            root.SetParent(parent,false);
+            FitHarvestMesh(root,bale?"bale":"orb");
+            return root;
+        }
+        void ClearHarvestTool()
+        {
+            foreach(var shot in flyingHarvestShots)
+                if(shot)Destroy(shot.gameObject);
+            flyingHarvestShots.Clear();
+            harvestEquipped=charging=waitForRelease=false;
+        }
+        internal static Transform BuildHarvestModel(Transform root,bool bale)
+        {
+            FitHarvestMesh(root,bale?"baler":"gravity");
+            var load=HarvestPayload(root,bale);
+            load.localPosition=new Vector3(0,.09f,bale?.117f:.24f);
+            load.localScale=Vector3.one*(bale?.13f:.147f);
+            var spiral=new GameObject("Charge spiral").transform;
+            spiral.SetParent(root,false);
+            for(int i=0;i<(bale?6:4);i++){
+                var line=new GameObject("Intake ribbon").AddComponent<LineRenderer>();
+                line.transform.SetParent(spiral,false);
+                line.useWorldSpace=true;
+                line.positionCount=28;
+                line.startWidth=bale?.055f:.09f;
+                line.endWidth=.012f;
+                line.sharedMaterial=RecoveryMarketFixtures.Finish(bale?(i%2==0?"FFAE24":"FFF391"):(i%2==0?"CE42FF":"FFACFF"));
+            }
+            spiral.gameObject.SetActive(false);
+            return load;
+        }
+        int CutHarvestPath(Vector3 start, Vector3 end, float radius, int budget)
+        {
+            radius *= PlayerHarvestWidthScale;
+            if(UsesPhysicsPile) return BlastPhysicsHayServer(start,end,radius,budget,loosen:false);
+            return BurnHarvestPatch(new Ray(end+Vector3.up*3f,Vector3.down),budget,out _,radius,3f);
+        }
+
+        void TickHarvestTool(PhysicsPlayerController player, HayTool tool)
+        {
+            if(!harvestEquipped || harvestModel!=tool){
+                ClearHarvestTool();harvestEquipped=true;harvestModel=tool;
+                waitForRelease=Mouse.current!=null && Mouse.current.leftButton.isPressed && !Mouse.current.leftButton.wasPressedThisFrame;
+            }
+            var mouse=Mouse.current;
+            if(mouse==null)return;
+            bool bale=tool==HayTool.BaleLauncher;
+            var aim=new Ray(player.ServerEyePosition,player.ServerViewRotation*Vector3.forward);
+            if(!mouse.leftButton.isPressed)waitForRelease=false;
+            if(!charging && !waitForRelease && (mouse.leftButton.isPressed || mouse.leftButton.wasPressedThisFrame)){
+                waitForRelease=true;
+                charging=true;
+                chargeAt=Time.time;
+                nextHarvestCut=0;
+            }
+            if(charging){
+                float charge=Mathf.Clamp01((Time.time-chargeAt)/1.15f);
+                if(bale && Time.time>=nextHarvestCut && TryHarvestContact(aim,player,out var intake)){
+                    CutHarvestPath(intake,intake+aim.direction*.65f,1.8f,1200);
+                    nextHarvestCut=Time.time+.15f;
+                }
+                if(!mouse.leftButton.isPressed || (bale ? charge>=1f : Time.time-chargeAt>=.75f)){
+                    charging=false;
+                    if(!TryHarvestContact(aim,player,out var contact)){
+                        contact=player.transform.position+player.transform.forward*1.3f;
+                        contact.y=ClearingSurface(contact);
+                    }
+                    var shotDirection=Vector3.ProjectOnPlane(aim.direction,Vector3.up).normalized;
+                    if(shotDirection.sqrMagnitude<.5f)shotDirection=player.transform.forward;
+                    var harvestShot=HarvestPayload(transform,bale);
+                    harvestShot.localScale=Vector3.one*(bale?Mathf.Lerp(.85f,1.9f,charge):1.5f);
+                    harvestShot.rotation=Quaternion.LookRotation(shotDirection);
+                    harvestShot.position=contact+Vector3.up*.6f;
+                    Transform[] spiralStraws=bale?null:new Transform[18];
+                    if(!bale){
+                        for(int i=0;i<spiralStraws.Length;i++)
+                            spiralStraws[i]=HarvestPart(harvestShot,"Infalling straw",PrimitiveType.Cube,Vector3.zero,new Vector3(.045f,.045f,.37f),"FFCD61");
+                    }
+                    flyingHarvestShots.Add(harvestShot);
+                    StartCoroutine(FlyHarvestShot(player,harvestShot,bale,shotDirection,contact,spiralStraws,!mouse.leftButton.isPressed));
+                }
+            }
+        }
+
+        System.Collections.IEnumerator FlyHarvestShot(PhysicsPlayerController player, Transform harvestShot, bool bale,
+            Vector3 shotDirection, Vector3 lastOrbCut, Transform[] spiralStraws, bool orbReleased)
+        {
+            Vector3 orbLaunchPoint=harvestShot.position;
+            float shotAge=0f, nextCut=0f;
+            while(harvestShot && player && flyingHarvestShots.Contains(harvestShot)){
+                bool collapsing=false;
+                shotAge+=Time.deltaTime;
+                var from=harvestShot.position;
+                var to=from+shotDirection*((bale?8f:5f)*Time.deltaTime);
+                to.y=ClearingSurface(to)+harvestShot.localScale.x*.42f;
+                harvestShot.position=to;
+                harvestShot.Rotate(bale?Vector3.right:Vector3.up,(bale?330:170)*Time.deltaTime,Space.Self);
+                if(!bale){
+                    for(int i=0;i<spiralStraws.Length;i++){
+                        float phase=Mathf.Repeat(shotAge*1.7f+i*.137f,1);
+                        float angle=i*2.4f+phase*3.4f;
+                        float radius=Mathf.Lerp(2.6f,.32f,phase);
+                        spiralStraws[i].localPosition=new Vector3(Mathf.Cos(angle)*radius,Mathf.Sin(phase*Mathf.PI)*.7f,Mathf.Sin(angle)*radius);
+                        spiralStraws[i].localRotation=Quaternion.Euler(12,-angle*Mathf.Rad2Deg,0);
+                    }
+                }
+                if(!bale){
+                    orbReleased |= Mouse.current==null || Mouse.current.leftButton.wasReleasedThisFrame || !Mouse.current.leftButton.isPressed;
+                    float travel=Vector3.Dot(to-orbLaunchPoint,shotDirection);
+                    collapsing=travel>=MinimumOrbTravel && (orbReleased || shotAge>=2.8f);
+                }
+                if(Time.time>=nextCut || collapsing){
+                    var center=to-Vector3.up*harvestShot.localScale.x*.42f;
+                    float radius=bale?1.9f*harvestShot.localScale.x:collapsing?6f:3.7f;
+                    int removed;
+                    if(bale)removed=CutHarvestPath(center-shotDirection*.65f,center+shotDirection*.6f,radius,7000);
+                    else{
+                        removed=CutHarvestPath(lastOrbCut,center,3.7f,11000);
+                        lastOrbCut=center;
+                        if(collapsing)removed+=CutHarvestPath(center-shotDirection*.65f,center+shotDirection*.6f,radius,26000);
+                    }
+                    if(removed>0)TrackDigChest(player.OwnerClientId,center);
+                    if(removed>0)ChestStrawBurst(center,bale?8:16,bale?2f:3f);
+                    nextCut=Time.time+.16f;
+                }
+                if(collapsing || shotAge>1.55f && bale){
+                    if(collapsing){
+                        ChestStrawBurst(to,64,6f);
+                        StartCoroutine(CollapseHarvestOrb(harvestShot));
+                    } else Destroy(harvestShot.gameObject);
+                    flyingHarvestShots.Remove(harvestShot);
+                    yield break;
+                }
+                yield return null;
+            }
+            flyingHarvestShots.Remove(harvestShot);
+            if(harvestShot)Destroy(harvestShot.gameObject);
+        }
+
+        System.Collections.IEnumerator CollapseHarvestOrb(Transform orb)
+        {
+            var size=orb.localScale;
+            float started=Time.time;
+            while(orb && Time.time-started<.24f){
+                orb.localScale=size*(1f-Mathf.SmoothStep(0f,1f,(Time.time-started)/.24f));
+                yield return null;
+            }
+            if(orb) Destroy(orb.gameObject);
+        }
+
+        bool TryHarvestContact(Ray aim, PhysicsPlayerController player,out Vector3 contact)
+        {
+            if(UsesPhysicsPile)return TryRaycastUnobstructedPhysicsHay(aim,32f,player.transform,true,true,out contact,out _);
+            if(TryResolveAimedStrand(aim,32f,out var strand,out _,ignoredRoot:player.transform,ignoreLooseHay:true,extendedToolRange:true)){
+                contact=strand.Root;return true;
+            }
+            contact=default;return false;
+        }
+    }
+}
