@@ -34801,7 +34801,7 @@ namespace NeedleInAHaystack.Gameplay
 
 		private void TrySpawnNeedleAfterSearchServer(bool bypassSearchThreshold = false)
 		{
-			if (!base.IsServer || !base.IsSpawned || restoringRun || IsFreePlay || IsBonusSearchLevel || networkPhase.Value != HayRunPhase.Searching || networkNeedleLogicalIndex.Value >= 0 || networkNeedleSpawnThreshold.Value == 0 || domeRenderer == null || networkCellRemaining.Count != CellCount || CellCount <= 0)
+			if (UsesFarmTasks || !base.IsServer || !base.IsSpawned || restoringRun || IsFreePlay || IsBonusSearchLevel || networkPhase.Value != HayRunPhase.Searching || networkNeedleLogicalIndex.Value >= 0 || networkNeedleSpawnThreshold.Value == 0 || domeRenderer == null || networkCellRemaining.Count != CellCount || CellCount <= 0)
 			{
 				return;
 			}
@@ -34810,21 +34810,11 @@ namespace NeedleInAHaystack.Gameplay
 			{
 				num += networkCellRemaining[i];
 			}
-			if (UsesFarmTasks)
-            {
-                SyncClearedHay();
-                if (farmHayCleared * 5 < (long)TotalHayPieces * 4 || PhysicsHay == null) return;
-            }
-            if (!bypassSearchThreshold && !UsesFarmTasks && !NeedleSpawnPolicy.HasReachedThreshold(TotalHayPieces, num, networkNeedleSpawnThreshold.Value))
+			if (!bypassSearchThreshold && !NeedleSpawnPolicy.HasReachedThreshold(TotalHayPieces, num, networkNeedleSpawnThreshold.Value))
 			{
 				return;
 			}
 			int num2 = ChooseSoldNeedleLocation(TotalHayPieces, CellCount, -1, LayoutSeed ^ 0x58D473C1, (int cell) => networkCellRemaining[cell], (int cell) => GetCellSurfaceCutoff(cell), (int candidate) => !IsRareLogical(candidate) && !buriedFindIndexByLogical.ContainsKey(candidate) && TryGetCargoPose(candidate, out var pose) && IsInteractableRenderedStrand(pose));
-			if (UsesFarmTasks)
-            {
-                if (num2 < 0) num2 = FindUnownedNeedleFallback();
-                if (num2 < 0 || !PlaceFarmNeedleAtBase(PhysicsHay, num2)) return;
-            }
             if (num2 < 0)
 			{
 				if (num <= 0 || ++needleSpawnMisses >= 20)
@@ -38142,8 +38132,6 @@ namespace NeedleInAHaystack.Gameplay
 		private void PlacePhysicsMarkerServer(HayHeightfield heap, int id)
 		{
 			Vector3 vector = ((domeRenderer != null && domeRenderer.TryGetStrandPose(id, out var pose)) ? pose.Root : heap.Center);
-			if (UsesFarmTasks && id == NeedleLogicalIndex && PlaceFarmNeedleAtBase(heap, id))
-				return;
 			bool flag = IsNeedleLogical(id) && (networkNeedleSpawnThreshold.Value > 0 || IsEndless);
 			if (flag && TryPickDeepNeedleColumn(heap, id, out var cell, out var below))
 			{
@@ -66846,6 +66834,15 @@ internal int BurnHarvestPatch(Ray ray, int budget, out Vector3 contact, float ra
 				if (!NeedleSpawnPolicy.IsPending(snapshot) && (num3 < 0 || num3 >= TotalHayPieces))
 				{
 					num3 = HayDomeRenderer.ResolveLogicalStrandIndex(snapshot.needleCell, networkNeedleExposeAtRemaining.Value, Mathf.Max(1, CellCount), TotalHayPieces);
+				}
+				// Older farm saves could have planted the objective while still searching.
+				if (UsesFarmTasks && snapshot.phase == (int)HayRunPhase.Searching)
+				{
+					num3 = -1;
+					networkNeedleCell.Value = -1;
+					networkNeedleExposeAtRemaining.Value = 0;
+					networkNeedleVisuallyRevealed.Value = false;
+					networkNeedleSpawnThreshold.Value = 800;
 				}
 				networkNeedleLogicalIndex.Value = num3;
 				if (snapshot.buriedFinds != null && snapshot.buriedFinds.Count > 0)

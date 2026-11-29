@@ -153,7 +153,7 @@ namespace NeedleInAHaystack.Gameplay
             long chestLikes=(long)eggChestLikes+count;
             long earned=chestLikes/ChestLikeGoal;
             if(earned>0){
-                long extra=Math.Min(earned,MaxVisibleChests-waitingChests);
+                long extra=Math.Min(earned,Math.Max(0,MaxVisibleChests-waitingChests));
                 waitingChests+=extra;
                 naturalChests=Math.Min(naturalChests,(int)waitingChests);
                 int refresh=(int)Math.Min(earned-extra,buriedChests.Count);
@@ -207,7 +207,7 @@ namespace NeedleInAHaystack.Gameplay
             buriedChests.Clear(); nearestChest=null; nextChestScan=0;
             if(save?.buriedChestSpots!=null)
                 foreach(var spot in save.buriedChestSpots){
-                    if(buriedChests.Count>=waitingChests || buriedChests.Count>=MaxVisibleChests)break;
+                    if(buriedChests.Count>=waitingChests || buriedChests.Count>=MaxVisibleChests+1)break;
                     if(!timedLayout && !spot.fromLikes)continue;
                     var position=spot.position;
                     if(!save.variedChestDepths && PhysicsHay!=null && PhysicsHay.HayDepth(position)>.86f)
@@ -245,6 +245,35 @@ namespace NeedleInAHaystack.Gameplay
             }
             return false;
         }
+        const int NeedleChestResult = 3;
+
+        bool CanRevealNeedleChest()
+        {
+            return UsesFarmTasks && !IsFreePlay && !ObjectiveIsHay && !restoringRun && !IsPileResetting &&
+                networkPhase.Value == HayRunPhase.Searching && NeedleLogicalIndex < 0 &&
+                TotalHayPieces > 0 && farmHayCleared * 5 >= (long)TotalHayPieces * 4 &&
+                !buriedChests.Exists(chest => chest.result == NeedleChestResult);
+        }
+
+        bool TryRevealNeedleChest(Vector3 position)
+        {
+            if (!CanRevealNeedleChest()) return false;
+            position.y = ClearingSurface(position);
+            if (trackingChest != null)
+            {
+                trackingChest.result = NeedleChestResult;
+                trackingChest.model.position = position;
+                UncoverTrackedChest();
+                return true;
+            }
+            // The objective has a reserved slot so unopened interaction chests cannot delay it.
+            PlaceBuriedChest(position, NeedleChestResult, false, uncovered: true);
+            naturalChests++;
+            waitingChests++;
+            MarkRunDirty();
+            return true;
+        }
+
         float nextDigChest;
         BuriedLikeChest trackingChest;
         Vector3 trackedDirection, trackedContact;
@@ -273,6 +302,9 @@ namespace NeedleInAHaystack.Gameplay
         void TrackDigChest(ulong client,Vector3 contact){
             if(!ClearingFarm || IsVictory || IsPileResetting || PhysicsHay==null || client!=NetworkManager.LocalClientId ||
                 !TryGetConnectedPlayerServer(client,out var player))return;
+            SyncClearedHay();
+            var towardDigger = Vector3.ProjectOnPlane(player.transform.position - contact, Vector3.up).normalized;
+            if (TryRevealNeedleChest(contact + towardDigger * .75f)) return;
             var view=player.ServerViewRotation*Vector3.forward;
             var dir=Vector3.ProjectOnPlane(view,Vector3.up).normalized;
             if(trackingChest==null && (Time.time<nextDigChest || waitingChests>=MaxVisibleChests))return;
@@ -342,7 +374,7 @@ namespace NeedleInAHaystack.Gameplay
                     bounds.min.y,i==4?bounds.center.z:(i<2?bounds.min.z:bounds.max.z));
                 offsets[i]=mesh.transform.TransformPoint(point)-pos;
             }
-            buriedChests.Add(new BuriedLikeChest{model=model,baseOffsets=offsets,fromLikes=fromLikes,tiltedCorner=tiltedCorner,uncovered=uncovered,result=Mathf.Clamp(result,0,2)});
+            buriedChests.Add(new BuriedLikeChest{model=model,baseOffsets=offsets,fromLikes=fromLikes,tiltedCorner=tiltedCorner,uncovered=uncovered,result=Mathf.Clamp(result,0,fromLikes ? 2 : NeedleChestResult)});
             if(airDrop)StartCoroutine(LowerAirDrop(visual,buriedChests[buriedChests.Count-1]));
         }
         System.Collections.IEnumerator LowerAirDrop(Transform visual,BuriedLikeChest chest){
@@ -437,6 +469,10 @@ namespace NeedleInAHaystack.Gameplay
         }
         void TickLikeChest(PhysicsPlayerController player)
         {
+            // Gifts can clear the pile without a player dig.
+            if (player.AcceptGameplayInput && PhysicsHay != null &&
+                RemainingPileHay * 20 <= (long)TotalHayPieces)
+                TryRevealNeedleChest(player.transform.position + player.transform.forward * 1.25f);
             PlaceVisibleChest(player);
             if(waitingChests<=0 || PhysicsHay==null)return;
             if(Time.time>=nextChestScan && buriedChests.Count<Math.Min(MaxVisibleChests,waitingChests)){
@@ -462,9 +498,17 @@ namespace NeedleInAHaystack.Gameplay
             if(opened==trackingChest)trackingChest=null;
             nearestChest=null;chestInputFrame=Time.frameCount;
             var at=opened.model.position;if(!opened.uncovered && PhysicsHay.TryCellAt(at,out _,out _))at.y=Mathf.Max(at.y,ClearingSurface(at));
+            if (opened.result == NeedleChestResult)
+            {
+                int logical = FindUnownedNeedleFallback();
+                if (logical < 0 || !ReplaceLostNeedleServer(logical, 0, new Pose(at + Vector3.up * .65f, Quaternion.identity)))
+                    return;
+            }
             if(!opened.fromLikes)naturalChests--;
             buriedChests.Remove(opened);waitingChests--;Destroy(opened.model.gameObject);
-            MarkRunDirty();StartCoroutine(ShortChest(player,at,opened.result));
+            MarkRunDirty();
+            if (opened.result != NeedleChestResult)
+                StartCoroutine(ShortChest(player, at, opened.result));
         }
         static Mesh chestStrawMesh;
         void ChestStrawBurst(Vector3 at,int count,float speed)
@@ -750,7 +794,7 @@ namespace NeedleInAHaystack.Gameplay
             if (!clearingNeedle) { ClearNeedleLocator(); return false; }
             nearClearingNeedle=player.AcceptGameplayInput && !player.IsCollapsed &&
                 Vector3.Distance(player.transform.position,clearingNeedle.transform.position)<=3f;
-            if(!nearClearingNeedle || Keyboard.current==null || !Keyboard.current.eKey.wasPressedThisFrame) return false;
+            if(chestInputFrame == Time.frameCount || !nearClearingNeedle || Keyboard.current==null || !Keyboard.current.eKey.wasPressedThisFrame) return false;
             bool collected=clearingNeedle is HayInventoryWorldItem tool
                 ? TryCollectWorldToolServer(player.OwnerClientId,tool,out _)
                 : TryCollectNeedleServer(player.OwnerClientId,(HayPiecePickup)clearingNeedle,out _);
