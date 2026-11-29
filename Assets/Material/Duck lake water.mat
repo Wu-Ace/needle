@@ -1,0 +1,57 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!21 &2100000
+Material:
+  serializedVersion: 8
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_Name: Duck lake water
+  m_Shader: {fileID: 4800000, guid: 16cb72e14b489224fa79ab4e2e1e3e19, type: 3}
+  m_Parent: {fileID: 0}
+  m_ModifiedSerializedProperties: 0
+  m_ValidKeywords: []
+  m_InvalidKeywords: []
+  m_LightmapFlags: 4
+  m_EnableInstancingVariants: 1
+  m_DoubleSidedGI: 0
+  m_CustomRenderQueue: 3000
+  stringTagMap:
+    RenderType: Transparent
+  disabledShaderPasses: []
+  m_LockedProperties:
+  m_SavedProperties:
+    serializedVersion: 3
+    m_TexEnvs: {}
+    m_Ints: {}
+    m_Floats:
+      _ClearShallows: 0.35
+      _DepthFadeDistance: 1.3
+      _FoamOpacity: 0.35
+      _LightResponse: 1
+      _Opacity: 0.93
+      _RefractionStrength: 0.002
+      _ShallowOpacity: 0.4
+      _ShoreDistance: 0.025
+      _ShoreSoftness: 0.025
+      _SkyReflection: 0.45
+      _SpeckDensity: 0.08
+      _SpeckScale: 1.4
+      _SpeckSize: 0.085
+      _SpeckSpeed: 0.22
+      _SpeckStrength: 0
+      _VertexShoreStart: 0.986
+      _VertexShoreStrength: 0.42
+      _WaveBanding: 1
+      _WaveHeight: 0.012
+      _WaveScale: 1.15
+      _WaveStrength: 0.035
+    m_Colors:
+      _BaseColor: {r: 1, g: 1, b: 1, a: 1}
+      _DeepColor: {r: 0.11, g: 0.24, b: 0.32, a: 1}
+      _FoamColor: {r: 0.72, g: 0.74, b: 0.66, a: 1}
+      _ShallowColor: {r: 0.25, g: 0.41, b: 0.43, a: 1}
+      _WaveSpeed: {r: 0.55, g: 0.38, b: -0.31, a: 0.44}
+  m_BuildTextureStacks: []
+  m_AllowLocking: 0
