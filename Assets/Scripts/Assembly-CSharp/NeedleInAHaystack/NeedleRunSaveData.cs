@@ -134,6 +134,9 @@ namespace NeedleInAHaystack
         public int buriedChestLikeProgress;
         [System.Serializable] public struct ChestSpot { public bool fromLikes,tiltedCorner,uncovered; public UnityEngine.Vector3 position; public int result; }
         public ChestSpot[] buriedChestSpots;
+        public bool farmNeedleChestLayout;
+        public int farmChestNeedlesFound;
+        public ChestSpot[] farmNeedleChestSpots;
         public int[] queuedDrawPrizes;
         public int[] remainingDrawPrizes;
         public int clearingUnlockedTier;
@@ -335,7 +338,31 @@ namespace NeedleInAHaystack
 
 		public int logicalIdSpace;
 
-		public List<int> endlessReserveIds = new List<int>();
+		// Immutable pairs (first logical ID, length). The normal writer emits the existing v1 bitset.
+        public int[] reserveRuns;
+        public int reserveRunStride;
+        internal void ExpandReserveRuns()
+        {
+            if (reserveRuns == null || reserveRuns.Length == 0) return;
+            if (reserveRunStride <= 0 || (reserveRuns.Length & 1) != 0)
+                throw new System.IO.InvalidDataException("Invalid reserve runs.");
+            long total = 0;
+            for (int i=0; i<reserveRuns.Length; i+=2)
+            {
+                int first=reserveRuns[i], length=reserveRuns[i+1];
+                total += length;
+                if (first < totalHayPieces || length <= 0 || total > logicalIdSpace ||
+                    first + (long)(length-1)*reserveRunStride >= logicalIdSpace)
+                    throw new System.IO.InvalidDataException("Invalid reserve range.");
+            }
+            var ids = new List<int>((int)total);
+            for(int i=0; i<reserveRuns.Length; i+=2)
+                for(int n=0; n<reserveRuns[i+1]; n++) ids.Add(reserveRuns[i]+n*reserveRunStride);
+            endlessReserveIds=ids;
+            reserveRuns=null;
+        }
+
+        public List<int> endlessReserveIds = new List<int>();
 
 		public string endlessReservePacked;
 

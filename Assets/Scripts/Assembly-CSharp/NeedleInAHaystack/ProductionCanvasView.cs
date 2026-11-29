@@ -7300,7 +7300,7 @@ namespace NeedleInAHaystack
             EnsureGeneralToggleSetting("wheel_likes","Likes needed",3,"gfx_render_scale");
             EnsureGeneralToggleSetting("compact_more", "More settings", 1);
 			EnsureGeneralToggleSetting("compact_controls", "Control settings", 2);
-			string[] order = { "wheel_rule", "wheel_people", "wheel_likes", "sound_master", "sound_music", "gfx_quality", "general_language", "compact_more", "video_window", "video_resolution", "video_frame_cap", "sound_sfx", "general_hud_scale", "general_hide_nametags", "compact_controls", "general_auto_sprint" };
+			string[] order = { "wheel_rule", "wheel_people", "wheel_likes", "sound_master", "sound_music", "gfx_quality", "general_language", "video_window", "compact_more", "video_resolution", "video_frame_cap", "sound_sfx", "general_hud_scale", "general_hide_nametags", "compact_controls", "general_auto_sprint" };
 			for (int index = 0; index < order.Length; index++)
 				SettingsRowTemplate(order[index])?.root?.transform.SetSiblingIndex(index);
 			EnsureGeneralToggleSetting("general_airstrike_siren", "Airstrike siren setting", 9);
@@ -8078,6 +8078,28 @@ namespace NeedleInAHaystack
 		public void ConfigureSettingsScroll(ScrollRect scroll)
 		{
 			settingsRowScroll = scroll;
+		}
+
+		public void RevealMoreSettings(bool expanded)
+		{
+			if (!TryGetSettingsRow("compact_more", out var row) || !(row.root.transform is RectTransform toggle))
+			{
+				return;
+			}
+			ScrollRect scroll = toggle.GetComponentInParent<ScrollRect>();
+			if (scroll == null || scroll.content == null)
+			{
+				return;
+			}
+			LayoutRebuilder.ForceRebuildLayoutImmediate(scroll.content);
+			Canvas.ForceUpdateCanvases();
+			scroll.StopMovement();
+			RectTransform viewport = scroll.viewport != null ? scroll.viewport : (RectTransform)scroll.transform;
+			float scrollableHeight = scroll.content.rect.height - viewport.rect.height;
+			float offset = scroll.content.rect.yMax - scroll.content.InverseTransformPoint(toggle.TransformPoint(new Vector3(0f, toggle.rect.yMax, 0f))).y;
+			scroll.verticalNormalizedPosition = expanded && scrollableHeight > 0f
+				? 1f - Mathf.Clamp01(offset / scrollableHeight)
+				: 1f;
 		}
 
 		public void ConfigureUiAudio(GameplaySfxLibrary library)

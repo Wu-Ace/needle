@@ -164,12 +164,40 @@ public sealed class RecoveryArt:MonoBehaviour
    for(int i=0;i<materials.Length;i++)
    {
     var old=materials[i];if(!old||!old.shader)continue;
-    var source=UnityEditor.AssetDatabase.GetAssetPath(old.shader);
-    if(!File.Exists(source)||!File.ReadAllText(source).Contains("DummyShaderTextExporter"))continue;
+    bool supplierNature=old.shader.name=="Workspace/Supplier Nature Surface";
+    if(!supplierNature)
+    {
+     var source=UnityEditor.AssetDatabase.GetAssetPath(old.shader);
+     if(!File.Exists(source)||!File.ReadAllText(source).Contains("DummyShaderTextExporter"))continue;
+    }
     var shader=Shader.Find("Universal Render Pipeline/Lit");if(!shader)continue;
     var copy=new Material(old){shader=shader,name=old.name+" (editor surface)"};
-    if(old.HasProperty("_Color"))copy.SetColor("_BaseColor",old.GetColor("_Color"));
-    if(old.HasProperty("_MainTex"))copy.SetTexture("_BaseMap",old.GetTexture("_MainTex"));
+    if(supplierNature)
+    {
+     copy.SetTexture("_BaseMap",old.GetTexture("_BaseMap"));
+     copy.SetColor("_BaseColor",old.GetColor("_BaseColor"));
+     copy.SetFloat("_Cull",(float)UnityEngine.Rendering.CullMode.Off);
+    }
+    else if(old.shader.name=="BK/VegetationLeaves")
+    {
+     var tint=old.GetColor("_MainColor");
+     tint.a=1f;
+     copy.SetColor("_BaseColor",tint);
+     copy.SetTexture("_BaseMap",old.GetTexture("_Diffuse"));
+     copy.SetTextureScale("_BaseMap",old.GetTextureScale("_Diffuse"));
+     copy.SetTextureOffset("_BaseMap",old.GetTextureOffset("_Diffuse"));
+     copy.SetFloat("_AlphaClip",1f);
+     copy.SetFloat("_Cutoff",old.GetFloat("_AlphaCutoff"));
+     copy.SetFloat("_Cull",(float)UnityEngine.Rendering.CullMode.Off);
+     copy.EnableKeyword("_ALPHATEST_ON");
+     copy.SetOverrideTag("RenderType","TransparentCutout");
+     copy.renderQueue=(int)UnityEngine.Rendering.RenderQueue.AlphaTest;
+    }
+    else
+    {
+     if(old.HasProperty("_Color"))copy.SetColor("_BaseColor",old.GetColor("_Color"));
+     if(old.HasProperty("_MainTex"))copy.SetTexture("_BaseMap",old.GetTexture("_MainTex"));
+    }
     materials[i]=copy;repaired=true;
    }
    if(repaired)renderer.sharedMaterials=materials;

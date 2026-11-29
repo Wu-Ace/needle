@@ -263,7 +263,7 @@ internal sealed class RecoveryAudienceEvents
 
     internal void DrawHud()
     {
-        if(NeedleInAHaystack.ProductionCanvasHud.CoveringFarm) return;
+        if (NeedleInAHaystack.ProductionCanvasHud.CoveringFarm || HaystackDirector.ActiveLocalDirector?.IsFarmOpeningPlaying == true) return;
         if (Event.current.type != EventType.Repaint) return;
         if (label == null)
         {

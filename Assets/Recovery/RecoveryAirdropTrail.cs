@@ -17,7 +17,7 @@ public sealed class RecoveryAirdropTrail : MonoBehaviour
     internal static Transform ArrivalTarget => arrivalPlane;
     static NeedleInAHaystack.Gameplay.PlaneFlybyPresentationAssets LoadPlaneAssets() =>
         Resources.Load<NeedleInAHaystack.Gameplay.PlaneFlybyPresentationAssets>("NeedleInAHaystack/PlaneFlybyPresentationAssets");
-    public static System.Collections.IEnumerator EnsureFlyby(NeedleInAHaystack.Gameplay.HaystackDirector director, RecoveryViewerGifts views=null, RecoveryViewerGifts.Sender sender=null, System.Action unavailable=null)
+    public static System.Collections.IEnumerator EnsureFlyby(NeedleInAHaystack.Gameplay.HaystackDirector director, RecoveryViewerGifts views=null, RecoveryViewerGifts.Sender sender=null, System.Action unavailable=null, System.Action<Transform> onSpawn=null)
     {
         if (!director)
         {
@@ -71,6 +71,7 @@ public sealed class RecoveryAirdropTrail : MonoBehaviour
         if(views && sender != null) views.Present("Airdrop",sender,ApproachDuration+FlybyDuration+DepartureDuration+3,plane.transform);
         trail.ground.BindPhysicalRoute(entry, exit);
         Debug.Log($"[Airdrop] Started: host={director.IsServer}, physical={heap != null}, hay={heap?.TotalPieces ?? director.RemainingPileHay}, route={entry} to {exit}, version={typeof(RecoveryAirdropTrail).Assembly.ManifestModule.ModuleVersionId}");
+        onSpawn?.Invoke(plane.transform);
         trail.flybyActive = true;
         RecoveryGiftSound.Play("airdrop-engine", plane.transform.position, plane.transform, .88f);
         trail.CreateEmitter();

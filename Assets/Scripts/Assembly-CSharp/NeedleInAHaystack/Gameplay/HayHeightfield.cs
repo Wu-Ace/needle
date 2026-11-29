@@ -2133,13 +2133,28 @@ namespace NeedleInAHaystack.Gameplay
             occupiedX=nextX;occupiedZ=nextZ;
         }
 
+        internal int LastSettleVisits { get; private set; }
+        internal static double SettleMillisecondsThisFrame => settleTicks * 1000.0 / System.Diagnostics.Stopwatch.Frequency;
+        static int settleFrame = -1;
+        static long settleTicks;
+        internal const double SettleFrameBudgetMilliseconds = 1.5;
+
         private int Settle(int visitBudget, bool shedLoose)
 		{
+            LastSettleVisits = 0;
+            bool timed = shedLoose && visitBudget != int.MaxValue && Application.isPlaying;
+            if (settleFrame != Time.frameCount) { settleFrame = Time.frameCount; settleTicks = 0; }
+            long started = timed ? System.Diagnostics.Stopwatch.GetTimestamp() : 0;
+            long allowance = (long)(System.Diagnostics.Stopwatch.Frequency * SettleFrameBudgetMilliseconds / 1000.0);
             if(shedLoose)UpdateExcavationFootprint();
 			int num = 0;
 			int num2 = queue.Length;
 			for (int i = 0; i < visitBudget && queueCount > 0; i++)
 			{
+                // Leave all unvisited cells queued. Check in small blocks, never discard debt.
+                if (timed && (i & 63) == 0 && (i > 0 || settleTicks > 0) &&
+                    settleTicks + System.Diagnostics.Stopwatch.GetTimestamp() - started >= allowance) break;
+                LastSettleVisits++;
 				int num3 = queue[queueHead];
 				if (++queueHead == num2)
 				{
@@ -2180,6 +2195,7 @@ namespace NeedleInAHaystack.Gameplay
 					}
 				}
 			}
+            if (timed) settleTicks += System.Diagnostics.Stopwatch.GetTimestamp() - started;
 			return num;
 		}
 

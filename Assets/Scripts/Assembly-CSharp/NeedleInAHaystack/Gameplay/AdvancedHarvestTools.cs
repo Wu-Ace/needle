@@ -10,7 +10,7 @@ namespace NeedleInAHaystack.Gameplay
         {
             int index=tier-5;
             if(harvestIcons[index])return harvestIcons[index];
-            string file=System.IO.Path.Combine(Application.streamingAssetsPath,"HarvestTools",index==0?"baler.png":"gravity.png");
+            string file=System.IO.Path.Combine(Application.streamingAssetsPath,"HarvestTools",index==0?"cyclone.png":"gravity.png");
             var icon=new Texture2D(2,2,TextureFormat.RGBA32,false);
             icon.LoadImage(System.IO.File.ReadAllBytes(file),true);
             return harvestIcons[index]=icon;
@@ -24,6 +24,15 @@ namespace NeedleInAHaystack.Gameplay
             bool bale=harvestModel==HayTool.BaleLauncher;
             var model=held.Find("Workshop model");
             if(!model)return;
+            if (bale)
+            {
+                if (Mouse.current != null && Mouse.current.leftButton.isPressed && !waitForRelease)
+                {
+                    model.Find("Left reel").Rotate(Vector3.right, 720f * Time.deltaTime, Space.Self);
+                    model.Find("Right reel").Rotate(Vector3.right, -720f * Time.deltaTime, Space.Self);
+                }
+                return;
+            }
             var load=model.Find(bale?"Twine-bound straw bale":"Harvest singularity");
             var spiral=model.Find("Charge spiral");
             if(!spiral || !load)return;
@@ -105,10 +114,42 @@ namespace NeedleInAHaystack.Gameplay
                 if(shot)Destroy(shot.gameObject);
             flyingHarvestShots.Clear();
             harvestEquipped=charging=waitForRelease=false;
+            cycloneTracking = false;
         }
         internal static Transform BuildHarvestModel(Transform root,bool bale)
         {
-            FitHarvestMesh(root,bale?"baler":"gravity");
+            if (bale)
+            {
+                FitHarvestMesh(root, "cyclone");
+                foreach (int sign in new[] { -1, 1 })
+                {
+                    bool left = sign < 0;
+                    var reel = new GameObject(left ? "Left reel" : "Right reel").transform;
+                    reel.SetParent(root, false);
+                    reel.localPosition = new Vector3(sign * .168f, .093f, .25f);
+                    FitHarvestMesh(reel, left ? "cyclone-left" : "cyclone-right");
+                }
+                var glass = HarvestPart(root, "Transparent cassette", PrimitiveType.Cube,
+                    new Vector3(0f, .3f, -.056f), new Vector3(.232f, .218f, .172f), "B2D9D4");
+                var shader = Shader.Find("Universal Render Pipeline/Unlit");
+                if (shader)
+                {
+                    if (!cycloneGlass)
+                    {
+                        cycloneGlass = new Material(shader) { renderQueue = 3000 };
+                        cycloneGlass.SetColor("_BaseColor", new Color(.58f, .82f, .79f, .20f));
+                        cycloneGlass.SetFloat("_Surface", 1f);
+                        cycloneGlass.SetFloat("_SrcBlend", (float)UnityEngine.Rendering.BlendMode.SrcAlpha);
+                        cycloneGlass.SetFloat("_DstBlend", (float)UnityEngine.Rendering.BlendMode.OneMinusSrcAlpha);
+                        cycloneGlass.SetFloat("_ZWrite", 0f);
+                        cycloneGlass.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
+                    }
+                    glass.GetComponent<Renderer>().sharedMaterial = cycloneGlass;
+                }
+                else glass.gameObject.SetActive(false);
+                return root;
+            }
+            FitHarvestMesh(root, "gravity");
             var load=HarvestPayload(root,bale);
             load.localPosition=new Vector3(0,.09f,bale?.117f:.24f);
             load.localScale=Vector3.one*(bale?.13f:.147f);
@@ -126,6 +167,50 @@ namespace NeedleInAHaystack.Gameplay
             spiral.gameObject.SetActive(false);
             return load;
         }
+        static Material cycloneGlass;
+        bool cycloneTracking;
+        Vector3 cyclonePreviousPosition;
+        Vector3 cyclonePreviousContact;
+
+        void TickCycloneCollector(PhysicsPlayerController player, bool held)
+        {
+            if (!held)
+            {
+                waitForRelease = false;
+                cycloneTracking = false;
+                return;
+            }
+            if (waitForRelease || !UsesPhysicsPile) return;
+
+            Vector3 playerPosition = player.transform.position;
+            Vector3 forward = Vector3.ProjectOnPlane(player.ServerViewRotation * Vector3.forward, Vector3.up).normalized;
+            Vector3 contact = playerPosition + forward * 0.95f;
+            float surface = PhysicsHay.SurfaceHeight(contact);
+            if (Mathf.Abs(surface - playerPosition.y) > 1.5f)
+            {
+                cycloneTracking = false;
+                return;
+            }
+            contact.y = surface;
+            Vector3 travel = Vector3.ProjectOnPlane(playerPosition - cyclonePreviousPosition, Vector3.up);
+            if (!cycloneTracking || travel.sqrMagnitude > 2.25f)
+            {
+                cycloneTracking = true;
+                cyclonePreviousPosition = playerPosition;
+                cyclonePreviousContact = contact;
+                return;
+            }
+            if (travel.sqrMagnitude < .09f || Vector3.Dot(travel, forward) <= 0f) return;
+
+            int budget = Mathf.RoundToInt(travel.magnitude * 6000f);
+            int removed = BlastPhysicsHayServer(cyclonePreviousContact, contact, .75f, budget, loosen: false);
+            cyclonePreviousPosition = playerPosition;
+            cyclonePreviousContact = contact;
+            if (removed <= 0) return;
+            TrackDigChest(player.OwnerClientId, contact);
+            ChestStrawBurst(contact, 8, 1.2f);
+        }
+
         int CutHarvestPath(Vector3 start, Vector3 end, float radius, int budget)
         {
             radius *= PlayerHarvestWidthScale;
@@ -142,6 +227,11 @@ namespace NeedleInAHaystack.Gameplay
             var mouse=Mouse.current;
             if(mouse==null)return;
             bool bale=tool==HayTool.BaleLauncher;
+            if (bale)
+            {
+                TickCycloneCollector(player, mouse.leftButton.isPressed);
+                return;
+            }
             var aim=new Ray(player.ServerEyePosition,player.ServerViewRotation*Vector3.forward);
             if(!mouse.leftButton.isPressed)waitForRelease=false;
             if(!charging && !waitForRelease && (mouse.leftButton.isPressed || mouse.leftButton.wasPressedThisFrame)){

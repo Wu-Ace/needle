@@ -850,7 +850,8 @@ namespace NeedleInAHaystack
 			}
 			run.logicalIdSpace = ((num2 > run.totalHayPieces) ? num2 : 0);
 			needleRunSaveData = run;
-			if (needleRunSaveData.endlessReserveIds == null)
+			needleRunSaveData.ExpandReserveRuns();
+            if (needleRunSaveData.endlessReserveIds == null)
 			{
 				needleRunSaveData.endlessReserveIds = new List<int>();
 			}

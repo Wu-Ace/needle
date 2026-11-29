@@ -113,7 +113,7 @@ namespace NeedleInAHaystack.Gameplay
 
 		private bool shown;
 
-		private bool built;
+		[NonSerialized] private bool built;
 
 		private bool reducedMotion;
 
@@ -328,6 +328,7 @@ namespace NeedleInAHaystack.Gameplay
 
 		private void LateUpdate()
 		{
+			EnsureBuilt();
 			ApplyHudScale();
 			SetReducedMotion(GameplayPresentationSettings.ReducedMotion);
 			float unscaledDeltaTime = Time.unscaledDeltaTime;
@@ -543,9 +544,13 @@ namespace NeedleInAHaystack.Gameplay
 
 		private void EnsureBuilt()
 		{
-			if (built)
+			if (built) return;
+			// A script reload preserves the generated hierarchy but clears the runtime slot arrays.
+			if (stripRoot != null)
 			{
-				return;
+				stripRoot.gameObject.SetActive(false);
+				Destroy(stripRoot.gameObject);
+				stripRoot = null;
 			}
 			if (!base.gameObject.TryGetComponent<Canvas>(out var component))
 			{

@@ -17,6 +17,10 @@ namespace NeedleInAHaystack
         private readonly RaycastHit[] obstacles = new RaycastHit[24];
         private PhysicsPlayerController player;
         private Pose gameplayPose;
+        private Pose lastFarmViewPose;
+        private float lastFarmViewFov;
+        private bool lastFarmViewShowsPlayer;
+        private HaystackDirector lastRenderedFarm;
         private Camera reframedCamera;
         private float? originalSweepFov;
         private float cameraDistance;
@@ -219,6 +223,25 @@ namespace NeedleInAHaystack
         private void BeginCamera(ScriptableRenderContext context, Camera camera)
         {
             if(camera==reframedCamera || camera==filmCamera)return;
+            var farm = HaystackDirector.ActiveLocalDirector;
+            if (camera == player.ViewCamera && farm && farm.IsFarmOpeningPlaying)
+            {
+                var viewTransform = camera.transform;
+                gameplayPose = new Pose(viewTransform.position, viewTransform.rotation);
+                if (lastRenderedFarm != farm)
+                {
+                    lastRenderedFarm = farm;
+                    lastFarmViewPose = gameplayPose;
+                    lastFarmViewFov = camera.fieldOfView;
+                    lastFarmViewShowsPlayer = false;
+                }
+                originalSweepFov = camera.fieldOfView;
+                viewTransform.SetPositionAndRotation(lastFarmViewPose.position, lastFarmViewPose.rotation);
+                camera.fieldOfView = lastFarmViewFov;
+                player.SetBroadcastBodyVisible(lastFarmViewShowsPlayer);
+                reframedCamera = camera;
+                return;
+            }
             if (camera == player.ViewCamera && RecoveryHayEngraving.OpaqueFilm)
             {
                 filmCamera = camera;
@@ -226,7 +249,6 @@ namespace NeedleInAHaystack
                 camera.cullingMask = 0;
                 return;
             }
-            var farm = HaystackDirector.ActiveLocalDirector;
             if (camera != player.ViewCamera ||
                 (!player.CanFrameBroadcast && !RecoveryEngravingMark.CameraBusy) || RecoveryPigSightlines.Active || RecoveryMeteorLasso.Active ||
                 RecoveryStrawAscension.HideHud || AirstrikeGiftCamera.FramingPlane || FilmCameraController.IsActive || NeedleVictoryCinematic.BlocksGameplay)
@@ -655,6 +677,14 @@ namespace NeedleInAHaystack
 
         private void EndCamera(ScriptableRenderContext context, Camera camera)
         {
+            var farm = HaystackDirector.ActiveLocalDirector;
+            if (player && camera == player.ViewCamera && camera != filmCamera && farm && !farm.IsFarmOpeningPlaying)
+            {
+                lastRenderedFarm = farm;
+                lastFarmViewPose = new Pose(camera.transform.position, camera.transform.rotation);
+                lastFarmViewFov = camera.fieldOfView;
+                lastFarmViewShowsPlayer = camera == reframedCamera;
+            }
             if (camera == filmCamera) RestoreFilmMask();
             if (camera == reframedCamera) RestoreCamera();
         }

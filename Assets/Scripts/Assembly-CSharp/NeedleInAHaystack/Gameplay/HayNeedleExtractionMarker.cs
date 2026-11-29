@@ -7,7 +7,7 @@ namespace NeedleInAHaystack.Gameplay
 	[DisallowMultipleComponent]
 	public sealed class HayNeedleExtractionMarker : MonoBehaviour
 	{
-		private readonly MaterialPropertyBlock needleTint = new MaterialPropertyBlock();
+		private MaterialPropertyBlock needleTint;
 
 		internal static Color ExposedNeedleColor(int type)
 		{
@@ -135,6 +135,7 @@ namespace NeedleInAHaystack.Gameplay
 				{
 					int type = NeedleTypeCatalog.Type(director.NeedlePresentation(director.NeedleLogicalIndex));
 					Color tint = ExposedNeedleColor(type);
+					needleTint ??= new MaterialPropertyBlock();
 					needleTint.SetColor("_BaseColor", tint);
 					needleTint.SetColor("_Color", tint);
 					meshRenderer.SetPropertyBlock(needleTint);

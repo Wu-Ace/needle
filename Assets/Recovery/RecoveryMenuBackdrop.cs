@@ -53,15 +53,6 @@ public sealed class RecoveryMenuOverhead : MonoBehaviour
             var aim = center + rotation * Vector3.right * halfWidth * .38f;
             position = aim - rotation * Vector3.forward * distance;
             transform.SetPositionAndRotation(position, rotation);
-            var ground = new Plane(Vector3.up, center);
-            var ray = camera.ViewportPointToRay(new Vector3(.18f, .56f, 0));
-            if (ground.Raycast(ray, out float depth))
-            {
-                var tree = RecoveryChristmas.LobbyTree(transform);
-                tree.position = ray.GetPoint(depth);
-                tree.rotation = Quaternion.LookRotation(heading);
-                tree.localScale = Vector3.one * (distance * Mathf.Tan(camera.fieldOfView * .5f * Mathf.Deg2Rad) * .28f);
-            }
             var fill = new GameObject("Lobby daylight").AddComponent<Light>();
             fill.transform.SetParent(transform, false);
             fill.type = LightType.Directional;

@@ -275,7 +275,7 @@ public sealed class RecoveryToonFingerPose:MonoBehaviour
   }
  }
  SkinnedMeshRenderer swollenGloves;
- readonly MaterialPropertyBlock stingColor=new MaterialPropertyBlock();
+ MaterialPropertyBlock stingColor;
  public static void StingPlayer(GameObject player,float seconds=2.7f)
  {
   if(!player)return;
@@ -318,8 +318,11 @@ public sealed class RecoveryToonFingerPose:MonoBehaviour
   foreach(var hand in auditHands)hand.wrist.localScale=hand.restScale*Mathf.Lerp(1f,8f,weight);
   swollenGloves.SetBlendShapeWeight(0,weight*100);
   for(int k=0;k<details.Length;k++)swollenGloves.SetBlendShapeWeight(k+1,weight*100*details[k]);
+  var gloveMaterial = swollenGloves.sharedMaterial;
+   if (!gloveMaterial) return;
+   stingColor ??= new MaterialPropertyBlock();
   swollenGloves.GetPropertyBlock(stingColor,0);
-  stingColor.SetColor("_BaseColor",Color.Lerp(swollenGloves.sharedMaterial.GetColor("_BaseColor"),new Color(.97f,.70f,.48f),weight));
+  stingColor.SetColor("_BaseColor",Color.Lerp(gloveMaterial.GetColor("_BaseColor"),new Color(.97f,.70f,.48f),weight));
   swollenGloves.SetPropertyBlock(stingColor,0);
   if(swollenGloves.sharedMaterials.Length>2){
    swollenGloves.GetPropertyBlock(stingColor,2);
@@ -335,6 +338,6 @@ public sealed class RecoveryToonFingerPose:MonoBehaviour
  readonly List<Joint> joints=new List<Joint>();
  static readonly FieldInfo lf=typeof(FirstPersonArmsRig).GetField("leftHand",BindingFlags.NonPublic|BindingFlags.Instance),rf=typeof(FirstPersonArmsRig).GetField("rightHand",BindingFlags.NonPublic|BindingFlags.Instance);
  public void Add(Transform t,string n,bool l){joints.Add(new Joint{bone=t,name=n,left=l,rotation=t.localRotation});}
- float Blend(bool l){if(!rig)return 0;var state=(l?lf:rf)?.GetValue(rig);return state==null?0:(float)state.GetType().GetField("GrabBlend").GetValue(state);}
- void LateUpdate(){UpdateSting();float l=TestLeftGrip>=0?TestLeftGrip:TestGrip>=0?TestGrip:Blend(true),r=TestRightGrip>=0?TestRightGrip:TestGrip>=0?TestGrip:Blend(false);var camera=Camera.main;if(camera&&rig)foreach(var hand in auditHands){float grip=hand.left?l:r;float idleSting=swollenGloves ? swollenGloves.GetBlendShapeWeight(0)*(1f-rig.ActionBlend(hand.left)) : 0f;var desired=Quaternion.LookRotation(camera.transform.forward+camera.transform.up*(idleSting*.015f),Vector3.Lerp(camera.transform.right*(hand.left?1:-1),camera.transform.forward,idleSting*.009f))*Quaternion.Inverse(Quaternion.LookRotation(hand.forwardLocal,hand.palmLocal));hand.wrist.rotation=Quaternion.Slerp(hand.wrist.rotation,desired,1-Mathf.Clamp01(grip));}foreach(var j in joints){float angle=j.name.Length!=3?0:j.name.StartsWith("F1")?35:55;j.bone.localRotation=j.rotation*Quaternion.AngleAxis(-(j.left?l:r)*angle,Vector3.right);}}
+ float Blend(bool l){if(!rig)return 0;var state=(l?lf:rf)?.GetValue(rig);return state != null && state.GetType().GetField("GrabBlend")?.GetValue(state) is float blend ? blend : 0f;}
+ void LateUpdate(){UpdateSting();float l=TestLeftGrip>=0?TestLeftGrip:TestGrip>=0?TestGrip:Blend(true),r=TestRightGrip>=0?TestRightGrip:TestGrip>=0?TestGrip:Blend(false);var camera=Camera.main;if(camera&&rig)foreach(var hand in auditHands){if(!hand.wrist)continue;float grip=hand.left?l:r;float idleSting=swollenGloves ? swollenGloves.GetBlendShapeWeight(0)*(1f-rig.ActionBlend(hand.left)) : 0f;var desired=Quaternion.LookRotation(camera.transform.forward+camera.transform.up*(idleSting*.015f),Vector3.Lerp(camera.transform.right*(hand.left?1:-1),camera.transform.forward,idleSting*.009f))*Quaternion.Inverse(Quaternion.LookRotation(hand.forwardLocal,hand.palmLocal));hand.wrist.rotation=Quaternion.Slerp(hand.wrist.rotation,desired,1-Mathf.Clamp01(grip));}foreach(var j in joints){if(!j.bone || string.IsNullOrEmpty(j.name))continue;float angle=j.name.Length!=3?0:j.name.StartsWith("F1")?35:55;j.bone.localRotation=j.rotation*Quaternion.AngleAxis(-(j.left?l:r)*angle,Vector3.right);}}
 }

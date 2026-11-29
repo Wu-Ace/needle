@@ -18,5 +18,19 @@ namespace NeedleInAHaystack.Gameplay
             center = pose.Root;
             return true;
         }
+
+        private bool PlaceFarmNeedleAtBase(HayHeightfield heap, int id)
+        {
+            var random = new System.Random(LayoutSeed ^ id);
+            int selected = -1, candidates = 0;
+            for (int cell = 0; cell < heap.CellCount; cell++)
+            {
+                if (heap.IsBlocked(cell) || heap.UnitsAt(cell) < 2) continue;
+                if (random.Next(++candidates) == 0) selected = cell;
+            }
+            if (selected < 0) return false;
+            heap.SetMarker(id, selected, 0);
+            return true;
+        }
     }
 }

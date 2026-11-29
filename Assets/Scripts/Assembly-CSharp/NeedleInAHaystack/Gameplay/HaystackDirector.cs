@@ -1419,41 +1419,106 @@ namespace NeedleInAHaystack.Gameplay
 
 		private long endlessBoostedSessionStart = -1L;
 
-		private sealed class ReserveMembership
+        // IDs from a single cell have a fixed stride. Preserve insertion order because
+        // harvesting takes the most recently inserted eligible strand in that cell.
+        private sealed class ReserveCell
         {
-            // IDs are nonnegative, stable logical strand numbers. Allocate pages only when touched.
-            private const int PageShift = 15;
-            private const int WordsPerPage = 1 << (PageShift - 5);
-            private uint[][] pages = Array.Empty<uint[]>();
-            public int Count {get;private set;}
-            public bool Contains(int id)
+            private struct Run { public int First, Length; }
+            private readonly List<Run> runs = new List<Run>();
+            private readonly int stride;
+            public int Count { get; private set; }
+            public int HighestId { get; private set; } = -1;
+            public ReserveCell(int stride) { this.stride = stride; }
+
+            public void Append(int first, int length)
             {
-                int page=id >> PageShift;
-                if((uint)page >= (uint)pages.Length || pages[page]==null)return false;
-                return (pages[page][(id >> 5) & (WordsPerPage-1)] & (1u << (id & 31)))!=0;
+                int last = runs.Count - 1;
+                if (last >= 0 && (long)runs[last].First + (long)runs[last].Length * stride == first)
+                {
+                    var run = runs[last];
+                    run.Length += length;
+                    runs[last] = run;
+                }
+                else runs.Add(new Run { First = first, Length = length });
+                HighestId = Math.Max(HighestId, first + (length - 1) * stride);
+                Count += length;
             }
-            public bool Add(int id)
+
+            public bool Contains(int id) => PresentRunLength(id) != 0;
+
+            public int PresentRunLength(int id)
             {
-                if(id<0)return false;
-                int index=id >> PageShift;
-                if(index>=pages.Length)Array.Resize(ref pages,Math.Max(index+1,Math.Max(16,pages.Length*2)));
-                var page=pages[index] ?? (pages[index]=new uint[WordsPerPage]);
-                ref uint word=ref page[(id >> 5) & (WordsPerPage-1)];
-                uint bit=1u << (id & 31);
-                if((word & bit)!=0)return false;
-                word|=bit;Count++;return true;
+                if (id > HighestId) return 0;
+                foreach (var run in runs)
+                    if (id >= run.First)
+                    {
+                        int remaining = run.Length - (id - run.First) / stride;
+                        if (remaining > 0) return remaining;
+                    }
+                return 0;
             }
+
+            public int this[int index]
+            {
+                get
+                {
+                    int end = Count;
+                    for (int i = runs.Count - 1; i >= 0; i--)
+                    {
+                        end -= runs[i].Length;
+                        if (index >= end) return runs[i].First + (index - end) * stride;
+                    }
+                    throw new ArgumentOutOfRangeException(nameof(index));
+                }
+            }
+
             public bool Remove(int id)
             {
-                if(!Contains(id))return false;
-                pages[id >> PageShift][(id >> 5) & (WordsPerPage-1)] &= ~(1u << (id & 31));
-                Count--;return true;
+                for (int i = runs.Count - 1; i >= 0; i--)
+                {
+                    var run = runs[i];
+                    if (id < run.First) continue;
+                    int offset = (id - run.First) / stride;
+                    if (offset >= run.Length) continue;
+                    int tail = run.Length - offset - 1;
+                    if (offset == 0)
+                    {
+                        if (tail == 0) runs.RemoveAt(i);
+                        else runs[i] = new Run { First = id + stride, Length = tail };
+                    }
+                    else
+                    {
+                        runs[i] = new Run { First = run.First, Length = offset };
+                        if (tail > 0) runs.Insert(i + 1, new Run { First = id + stride, Length = tail });
+                    }
+                    Count--;
+                    return true;
+                }
+                return false;
             }
-            public void Clear(){pages=Array.Empty<uint[]>();Count=0;}
-        }
-        private readonly ReserveMembership endlessReservePresent = new ReserveMembership();
 
-		private readonly Dictionary<int, List<int>> endlessReserveByCell = new Dictionary<int, List<int>>();
+            public void Trim(int count)
+            {
+                while (Count > count)
+                {
+                    int last = runs.Count - 1;
+                    var run = runs[last];
+                    int removed = Math.Min(Count - count, run.Length);
+                    Count -= removed;
+                    run.Length -= removed;
+                    if (run.Length == 0) runs.RemoveAt(last);
+                    else runs[last] = run;
+                }
+            }
+
+            public void CopyRuns(List<int> target)
+            {
+                foreach (var run in runs) { target.Add(run.First); target.Add(run.Length); }
+            }
+        }
+
+        private int reserveCount;
+        private readonly Dictionary<int, ReserveCell> endlessReserveByCell = new Dictionary<int, ReserveCell>();
 
 		private int[] endlessReserveCursor = Array.Empty<int>();
 
@@ -4060,6 +4125,8 @@ namespace NeedleInAHaystack.Gameplay
 		private float nextHayBaleMergeAt;
 
 		private float nextLooseHayMaintenanceAt;
+        private readonly List<HayPiecePickup> looseCleanupPass = new List<HayPiecePickup>();
+        private int looseCleanupsStarted;
 
 		private GameObject localConveyorPlacementGhost;
 
@@ -4709,7 +4776,7 @@ namespace NeedleInAHaystack.Gameplay
 			}
 		}
 
-		internal int EndlessReserveInHeap => endlessReservePresent.Count;
+		internal int EndlessReserveInHeap => reserveCount;
 
 		public int LootLockerSlotCapacity => FactoryMachineUpgrades.LootSlotCapacity(FactoryMachineUpgradeLevel(20));
 
@@ -22080,44 +22147,33 @@ namespace NeedleInAHaystack.Gameplay
 			return value.Count;
 		}
 
-		private void AddReservePresent(int id)
-		{
-			if (endlessReservePresent.Add(id))
-			{
-				int key = id % Mathf.Max(1, CellCount);
-				if (!endlessReserveByCell.TryGetValue(key, out var value))
-				{
-					value = (endlessReserveByCell[key] = new List<int>());
-				}
-				value.Add(id);
-			}
-		}
+        private void AddReservePresent(int id)
+        {
+            int key = id % CellCount;
+            if (!endlessReserveByCell.TryGetValue(key, out var ids))
+                endlessReserveByCell[key] = ids = new ReserveCell(CellCount);
+            if (ids.Contains(id)) return;
+            ids.Append(id, 1);
+            reserveCount++;
+        }
 
-		private bool RemoveReservePresent(int id)
-		{
-			if (!endlessReservePresent.Remove(id))
-			{
-				return false;
-			}
-			if (endlessReserveByCell.TryGetValue(id % Mathf.Max(1, CellCount), out var value))
-			{
-				value.Remove(id);
-			}
-			return true;
-		}
+        private bool RemoveReservePresent(int id)
+        {
+            if (!endlessReserveByCell.TryGetValue(id % CellCount, out var ids) || !ids.Remove(id)) return false;
+            reserveCount--;
+            return true;
+        }
 
-		private void TrimClearedReserve(int cell, int remaining)
-		{
-			if (!endlessReserveByCell.TryGetValue(cell, out var ids) || ids.Count <= remaining)
-				return;
-			for (int i = ids.Count - 1; i >= remaining; i--)
-				endlessReservePresent.Remove(ids[i]);
-			ids.RemoveRange(remaining, ids.Count - remaining);
-		}
+        private void TrimClearedReserve(int cell, int remaining)
+        {
+            if (!endlessReserveByCell.TryGetValue(cell,out var ids) || ids.Count <= remaining) return;
+            reserveCount -= ids.Count - remaining;
+            ids.Trim(remaining);
+        }
 
 		private void ClearEndlessReserve()
 		{
-			endlessReservePresent.Clear();
+			reserveCount = 0;
 			endlessReserveByCell.Clear();
 			endlessReserveCursor = Array.Empty<int>();
 			endlessReserveExhaustedLogged = false;
@@ -22136,8 +22192,8 @@ namespace NeedleInAHaystack.Gameplay
 				int num3 = value[num2];
 				if (!promotedStrandIds.Contains(num3))
 				{
-					value.RemoveAt(num2);
-					endlessReservePresent.Remove(num3);
+					value.Remove(num3);
+                    reserveCount--;
 					if (ReserveHiddenStrandServer(num3))
 					{
 						into.Add(num3);
@@ -22165,6 +22221,9 @@ namespace NeedleInAHaystack.Gameplay
 			int num = 0;
 			int num2 = random.Next(cellCount);
 			bool flag = false;
+            int excludedMax = hiddenStrandIds.HighestAdded;
+            foreach (int id in promotedStrandIds) excludedMax = Math.Max(excludedMax, id);
+            foreach (int id in streamerLiveCargo) excludedMax = Math.Max(excludedMax, id);
 			for (int i = 0; i < cellCount; i++)
 			{
 				if (num >= amount)
@@ -22185,6 +22244,8 @@ namespace NeedleInAHaystack.Gameplay
 				int num6 = 0;
 				int num7 = 0;
                 endlessReserveByCell.TryGetValue(num3,out var reserveList);
+                // A completely occupied reserve cannot produce a new ID even if ordinary hay was harvested.
+                if (reserveList != null && reserveList.Count == cellStrandCapacity - cellCapacity) continue;
                 bool hasHidden=hiddenStrandIds.Count!=0,hasCargo=streamerLiveCargo.Count!=0,hasPromoted=promotedStrandIds.Count!=0;
 				while (num4 + num6 < limit && num < amount && num7 < cellStrandCapacity - cellCapacity)
 				{
@@ -22193,11 +22254,32 @@ namespace NeedleInAHaystack.Gameplay
 						num5 = cellCapacity;
 					}
 					int num8 = (int)((long)num5 * cellCount + num3);
-					num5++;
-					if (num8 >= totalHayPieces && (!hasHidden || !hiddenStrandIds.Contains(num8)) && (!hasCargo || !streamerLiveCargo.Contains(num8)) && (!hasPromoted || !promotedStrandIds.Contains(num8)) && endlessReservePresent.Add(num8))
+					int occupied = reserveList?.PresentRunLength(num8) ?? 0;
+                    if (occupied > 0)
+                    {
+                        int skip = Math.Min(occupied, cellStrandCapacity - cellCapacity - num7);
+                        num5 += skip;
+                        num7 += skip;
+                        continue;
+                    }
+                    if (num8 > excludedMax && num8 > (reserveList?.HighestId ?? -1))
+                    {
+                        int length = Math.Min(Math.Min(amount - num, limit - num4 - num6),
+                            Math.Min(cellStrandCapacity - num5, cellStrandCapacity - cellCapacity - num7));
+                        if (reserveList == null) endlessReserveByCell[num3] = reserveList = new ReserveCell(cellCount);
+                        reserveList.Append(num8, length);
+                        if (grownIds != null)
+                            for (int n = 0; n < length; n++) grownIds.Add(num8 + n * cellCount);
+                        reserveCount += length;
+                        num += length; num6 += length; num5 += length; num7 += length;
+                        continue;
+                    }
+                    num5++;
+                    if (num8 >= totalHayPieces && (!hasHidden || !hiddenStrandIds.Contains(num8)) && (!hasCargo || !streamerLiveCargo.Contains(num8)) && (!hasPromoted || !promotedStrandIds.Contains(num8)))
 					{
-						if(reserveList==null){reserveList=new List<int>();endlessReserveByCell[num3]=reserveList;}
-                        reserveList.Add(num8);
+						if(reserveList==null){reserveList=new ReserveCell(cellCount);endlessReserveByCell[num3]=reserveList;}
+                        reserveList.Append(num8, 1);
+                        reserveCount++;
 						grownIds?.Add(num8);
 						num6++;
 						num++;
@@ -22221,14 +22303,14 @@ namespace NeedleInAHaystack.Gameplay
 
 		private int RecycleClearedReserveServer(int amount)
 		{
-			if (amount <= 0 || networkHiddenStrands.Count == 0)
+			if (amount <= 0 || networkHiddenStrands.Count == 0 || networkHiddenStrands.HighestTracked < TotalHayPieces)
 			{
 				return 0;
 			}
 			int totalHayPieces = TotalHayPieces;
 			int logicalIdSpace = LogicalIdSpace;
 			reserveRecycleIndices.Clear();
-			for (int i = 0; i < networkHiddenStrands.Count; i++)
+			for (int i = networkHiddenStrands.FirstIndexAtLeast(totalHayPieces); i < networkHiddenStrands.Count; i++)
 			{
 				if (reserveRecycleIndices.Count >= amount)
 				{
@@ -22273,7 +22355,7 @@ namespace NeedleInAHaystack.Gameplay
 		{
 			if (snapshot != null)
 			{
-				snapshot.logicalIdSpace = (UsesEndlessReserve || endlessReservePresent.Count > 0) ? LogicalIdSpace : 0;
+				snapshot.logicalIdSpace = (UsesEndlessReserve || reserveCount > 0) ? LogicalIdSpace : 0;
 				if (snapshot.endlessReserveIds == null)
 				{
 					snapshot.endlessReserveIds = new List<int>();
@@ -22281,9 +22363,11 @@ namespace NeedleInAHaystack.Gameplay
 				snapshot.endlessReserveIds.Clear();
 				if (SupportsExtraPhysicsHay)
 				{
-					if(snapshot.endlessReserveIds.Capacity<endlessReservePresent.Count)
-                        snapshot.endlessReserveIds.Capacity=endlessReservePresent.Count;
-                    foreach(var cellIds in endlessReserveByCell.Values)snapshot.endlessReserveIds.AddRange(cellIds);
+					var runs = new List<int>(endlessReserveByCell.Count * 2);
+                    foreach (var cell in endlessReserveByCell.Values) cell.CopyRuns(runs);
+                    snapshot.reserveRuns = runs.ToArray();
+                    snapshot.reserveRunStride = CellCount;
+                    if (reserveCount <= HiddenStrandPacking.PackThreshold) snapshot.ExpandReserveRuns();
 				}
 			}
 		}
@@ -22291,7 +22375,8 @@ namespace NeedleInAHaystack.Gameplay
 		private void RestoreEndlessReserve(NeedleRunSaveData snapshot)
 		{
 			ClearEndlessReserve();
-			if (snapshot?.endlessReserveIds == null)
+			snapshot?.ExpandReserveRuns();
+            if (snapshot?.endlessReserveIds == null)
 			{
 				return;
 			}
@@ -32734,6 +32819,7 @@ namespace NeedleInAHaystack.Gameplay
                 snapshot.thirtyChestLayout=true; snapshot.timedDigChests=true; snapshot.visibleChestsInitialized=true; snapshot.visibleChestsPending=visibleChestsToPlace;
                 snapshot.chestOriginsSaved=true; snapshot.naturalChestCount=naturalChests;
                 snapshot.buriedChestLikeProgress = eggChestLikes;
+                CaptureFarmNeedleChests(snapshot);
                 snapshot.buriedChestSpots = buriedChests.ConvertAll(c=>new NeedleRunSaveData.ChestSpot{position=c.model.position,result=c.result,fromLikes=c.fromLikes,tiltedCorner=c.tiltedCorner,uncovered=c.uncovered}).ToArray();
                 snapshot.queuedDrawPrizes = prizeQueue.ToArray();
                 snapshot.remainingDrawPrizes = Array.Empty<int>();
@@ -34801,7 +34887,7 @@ namespace NeedleInAHaystack.Gameplay
 
 		private void TrySpawnNeedleAfterSearchServer(bool bypassSearchThreshold = false)
 		{
-			if (UsesFarmTasks || !base.IsServer || !base.IsSpawned || restoringRun || IsFreePlay || IsBonusSearchLevel || networkPhase.Value != HayRunPhase.Searching || networkNeedleLogicalIndex.Value >= 0 || networkNeedleSpawnThreshold.Value == 0 || domeRenderer == null || networkCellRemaining.Count != CellCount || CellCount <= 0)
+			if (FarmNeedleChestMode || !base.IsServer || !base.IsSpawned || restoringRun || IsFreePlay || IsBonusSearchLevel || networkPhase.Value != HayRunPhase.Searching || networkNeedleLogicalIndex.Value >= 0 || networkNeedleSpawnThreshold.Value == 0 || domeRenderer == null || networkCellRemaining.Count != CellCount || CellCount <= 0)
 			{
 				return;
 			}
@@ -34810,11 +34896,21 @@ namespace NeedleInAHaystack.Gameplay
 			{
 				num += networkCellRemaining[i];
 			}
-			if (!bypassSearchThreshold && !NeedleSpawnPolicy.HasReachedThreshold(TotalHayPieces, num, networkNeedleSpawnThreshold.Value))
+			if (UsesFarmTasks)
+            {
+                SyncClearedHay();
+                if (farmHayCleared * 5 < (long)TotalHayPieces * 4 || PhysicsHay == null) return;
+            }
+            if (!bypassSearchThreshold && !UsesFarmTasks && !NeedleSpawnPolicy.HasReachedThreshold(TotalHayPieces, num, networkNeedleSpawnThreshold.Value))
 			{
 				return;
 			}
 			int num2 = ChooseSoldNeedleLocation(TotalHayPieces, CellCount, -1, LayoutSeed ^ 0x58D473C1, (int cell) => networkCellRemaining[cell], (int cell) => GetCellSurfaceCutoff(cell), (int candidate) => !IsRareLogical(candidate) && !buriedFindIndexByLogical.ContainsKey(candidate) && TryGetCargoPose(candidate, out var pose) && IsInteractableRenderedStrand(pose));
+			if (UsesFarmTasks)
+            {
+                if (num2 < 0) num2 = FindUnownedNeedleFallback();
+                if (num2 < 0 || !PlaceFarmNeedleAtBase(PhysicsHay, num2)) return;
+            }
             if (num2 < 0)
 			{
 				if (num <= 0 || ++needleSpawnMisses >= 20)
@@ -37474,7 +37570,19 @@ namespace NeedleInAHaystack.Gameplay
             if(ploughed){physicsHayCollider?.RebuildNear(end);MarkRunDirty();}
             return cleared;
         }
-		private int BlastPhysicsHayServer(Vector3 start, Vector3 end, float radius, int budget, bool loosen)
+	    internal const int StandardFarmHandCut = 6;
+
+    internal bool TryFeedChestPigServer(Vector3 point, Vector3 forward)
+    {
+        if (!ClearingFarm || IsVictory || IsPileResetting || PhysicsHay == null) return false;
+        Vector3 snout = point + Vector3.ProjectOnPlane(forward, Vector3.up).normalized * .45f;
+        snout.y = PhysicsHay.SurfaceHeight(snout);
+        point.y = PhysicsHay.SurfaceHeight(point);
+        if (Mathf.Abs(snout.y - point.y) > 1f) snout = point;
+        return BlastPhysicsHayServer(point, snout, 1.02f, StandardFarmHandCut, loosen: false) > 0;
+    }
+
+    private int BlastPhysicsHayServer(Vector3 start, Vector3 end, float radius, int budget, bool loosen)
         {
             return BlastPhysicsHayServer(start, end, radius, budget, loosen, halfYield: false);
         }
@@ -37691,7 +37799,8 @@ namespace NeedleInAHaystack.Gameplay
 					SendResult(sender, accepted: false, "Your " + hand.ToString().ToLowerInvariant() + " hand is busy");
 					return;
 				}
-				int num2 = ApplyPrizeGrabBonus(HayGloveUpgradeBalance.GetPiecesPerGrab(GloveUpgradeLevel));
+				if (ClearingFarm && !CanGrabFarmHay(sender)) return;
+                int num2 = ApplyPrizeGrabBonus(HayGloveUpgradeBalance.GetPiecesPerGrab(GloveUpgradeLevel));
 				List<int> list = new List<int>(num2);
 				DigPhysicsHandGrabServer(serverRay, num, strand.Root, num2, list);
 				if (list.Count == 0)
@@ -37699,7 +37808,18 @@ namespace NeedleInAHaystack.Gameplay
 					SendResult(sender, accepted: false, "No hay remains in that patch");
 					return;
 				}
-				bool flag = IsNeedleLogical(list[0]);
+				if (ClearingFarm && !list.Exists(id => IsNeedleLogical(id) || IsRareLogical(id)))
+                {
+                    acceptedIds = list.ToArray();
+                    AddCollectedHayServer(sender, list.Count);
+                    RecordFarmHandGrab(sender);
+                    TrackDigChest(sender, strand.Root);
+                    PlayHandHayPickupFeedbackRpc(sender, strand.Root, strand.Direction, strand.Length, strand.Width, pickupSequence);
+                    MarkRunDirty();
+                    SendResult(sender, accepted: true, string.Empty);
+                    return;
+                }
+                bool flag = IsNeedleLogical(list[0]);
 				List<HayStrandPose> list2 = new List<HayStrandPose>(list.Count);
 				foreach (int item in list)
 				{
@@ -38132,6 +38252,8 @@ namespace NeedleInAHaystack.Gameplay
 		private void PlacePhysicsMarkerServer(HayHeightfield heap, int id)
 		{
 			Vector3 vector = ((domeRenderer != null && domeRenderer.TryGetStrandPose(id, out var pose)) ? pose.Root : heap.Center);
+			if (UsesFarmTasks && id == NeedleLogicalIndex && PlaceFarmNeedleAtBase(heap, id))
+				return;
 			bool flag = IsNeedleLogical(id) && (networkNeedleSpawnThreshold.Value > 0 || IsEndless);
 			if (flag && TryPickDeepNeedleColumn(heap, id, out var cell, out var below))
 			{
@@ -39197,7 +39319,7 @@ namespace NeedleInAHaystack.Gameplay
             if (num > 0)
             {
                 heap.Settle(num);
-				physicsSettleStepLeft -= num;
+				physicsSettleStepLeft -= heap.LastSettleVisits;
 			}
 		}
 
@@ -47500,6 +47622,8 @@ namespace NeedleInAHaystack.Gameplay
 
 		private void TickSparseHayCollision()
 		{
+			// Keep pending cells for when the legacy collider becomes active again.
+			if (legacyPilePresentationSuppressed && UsesPhysicsPile) return;
 			if (!base.IsSpawned || awaitingCellSnapshotCommit || domeRenderer == null || excavationCollider == null || sparseCollisionPending.Count == 0)
 			{
 				return;
@@ -49165,7 +49289,14 @@ namespace NeedleInAHaystack.Gameplay
 			CollectStreamerLiveCargoServer();
 			var random = new System.Random((int)(NetworkTimeNow * 997.0));
 			int added = ReserveGiftHayServer(amount, random);
-			if (added > 0)
+			if (added < amount)
+            {
+                // Air drops can occupy all reserve identities while harvested ordinary hay
+                // still leaves room. Restore only eligible cleared identities at this landing.
+                streamerTouchedCells.Clear();
+                added += RestoreRecentStreamerHayServer(amount - added, false, useExtraCapacity: true);
+            }
+            if (added > 0)
 			{
 				PhysicsHay.AddPieces(landing, 1f, added);
 				fallingHayDirty = true;
@@ -49291,7 +49422,7 @@ namespace NeedleInAHaystack.Gameplay
 			return num;
 		}
 
-		private int RestoreRecentStreamerHayServer(int amount, bool legacy, Func<int, bool> includeCell = null)
+		private int RestoreRecentStreamerHayServer(int amount, bool legacy, Func<int, bool> includeCell = null, bool useExtraCapacity = false)
 		{
 			if (amount <= 0)
 			{
@@ -49319,7 +49450,9 @@ namespace NeedleInAHaystack.Gameplay
 				int num5 = num4 % cellCount;
 				int num6 = num4 / cellCount;
 				if (includeCell != null && !includeCell(num5)) continue;
-                int cellCapacity = GetCellCapacity(num5);
+                int cellCapacity = useExtraCapacity
+                    ? Math.Min(ushort.MaxValue, HayDomeRenderer.GetCellStrandCapacity(num5, cellCount, LogicalIdSpace))
+                    : GetCellCapacity(num5);
 				bool flag = IsReserveLogical(num4);
 				if ((!flag && num6 >= networkCellSurfaceCutoff[num5]) || networkCellRemaining[num5] + streamerCellAdded[num5] >= cellCapacity)
 				{
@@ -53368,7 +53501,7 @@ namespace NeedleInAHaystack.Gameplay
 				bool handPull = FarmTasksActive && giftSender == null;
                 Vector3 stroke = handPull ? outward.normalized * .62f + aim.direction * .13f : outward * .24f;
                 BlastPhysicsHayServer(start, start + stroke, (handPull ? Mathf.Max(.52f,radius) : radius) * (giftSender == null ? PlayerHarvestWidthScale : 1f),
-                    handPull ? budget * 2 : budget, loosen: handPull);
+                    handPull ? budget * 2 : budget, loosen: false);
 				common = physicsBlastCommonTaken;
 			}
 			else
@@ -54834,9 +54967,8 @@ internal int BurnHarvestPatch(Ray ray, int budget, out Vector3 contact, float ra
 					}
 				}
 			}
-			if (base.IsSpawned && base.IsServer && Time.unscaledTime >= nextLooseHayMaintenanceAt)
-			{
-				nextLooseHayMaintenanceAt = Time.unscaledTime + 0.5f;
+			if (base.IsSpawned && base.IsServer && (looseCleanupPass.Count > 0 || Time.unscaledTime >= nextLooseHayMaintenanceAt))
+            {
 				using (LooseMaintenanceMarker.Auto())
 				{
 					MaintainLooseWorldHayServer();
@@ -65283,7 +65415,7 @@ internal int BurnHarvestPatch(Ray ray, int budget, out Vector3 contact, float ra
 				AwardAchievementServer(clientId, NeedleAchievement.FowlPlay);
 			}
 			RecordFoundNeedlesServer(clientId);
-            if (ClearingFarm && !IsBonusSearchLevel && !ObjectiveIsHay && networkPhase.Value==HayRunPhase.NeedleExposed &&
+            if (!FarmNeedleChestMode && ClearingFarm && !IsBonusSearchLevel && !ObjectiveIsHay && networkPhase.Value==HayRunPhase.NeedleExposed &&
                 (IsNeedleStoredByAnyPlayerServer(networkNeedleLogicalIndex.Value) || IsNeedleActuallyHeldServer(clientId)))
             {
                 FinishClearingNeedle();
@@ -66744,7 +66876,8 @@ internal int BurnHarvestPatch(Ray ray, int budget, out Vector3 contact, float ra
 			}
 			if (flag)
 			{
-				int[] reserveCounts = null;
+				snapshot.ExpandReserveRuns();
+                int[] reserveCounts = null;
 				if (!IsCompetitive && PileMode == SearchPileMode.NeedleInHay && snapshot.logicalIdSpace > TotalHayPieces && snapshot.endlessReserveIds?.Count > 0)
 				{
 					reserveCounts = new int[cellCount];
@@ -66834,15 +66967,6 @@ internal int BurnHarvestPatch(Ray ray, int budget, out Vector3 contact, float ra
 				if (!NeedleSpawnPolicy.IsPending(snapshot) && (num3 < 0 || num3 >= TotalHayPieces))
 				{
 					num3 = HayDomeRenderer.ResolveLogicalStrandIndex(snapshot.needleCell, networkNeedleExposeAtRemaining.Value, Mathf.Max(1, CellCount), TotalHayPieces);
-				}
-				// Older farm saves could have planted the objective while still searching.
-				if (UsesFarmTasks && snapshot.phase == (int)HayRunPhase.Searching)
-				{
-					num3 = -1;
-					networkNeedleCell.Value = -1;
-					networkNeedleExposeAtRemaining.Value = 0;
-					networkNeedleVisuallyRevealed.Value = false;
-					networkNeedleSpawnThreshold.Value = 800;
 				}
 				networkNeedleLogicalIndex.Value = num3;
 				if (snapshot.buriedFinds != null && snapshot.buriedFinds.Count > 0)
@@ -71490,14 +71614,21 @@ internal int BurnHarvestPatch(Ray ray, int budget, out Vector3 contact, float ra
 			{
 				return;
 			}
-			int num = 0;
-			for (int num2 = promotedHayPiecePool.Count - 1; num2 >= 0; num2--)
-			{
-				HayPiecePickup hayPiecePickup = promotedHayPiecePool[num2];
-				if (hayPiecePickup == null)
-				{
-					promotedHayPiecePool.RemoveAt(num2);
-				}
+			if (looseCleanupPass.Count == 0)
+            {
+                nextLooseHayMaintenanceAt = Time.unscaledTime + 0.5f;
+                promotedHayPiecePool.RemoveAll(pickup => pickup == null);
+                looseCleanupPass.AddRange(promotedHayPiecePool);
+                looseCleanupsStarted = 0;
+            }
+            long start = Stopwatch.GetTimestamp();
+            long allowance = Stopwatch.Frequency / 1000;
+            while (looseCleanupPass.Count > 0)
+            {
+                int last = looseCleanupPass.Count - 1;
+                HayPiecePickup hayPiecePickup = looseCleanupPass[last];
+                looseCleanupPass.RemoveAt(last);
+                if (hayPiecePickup == null || !hayPiecePickup.IsSpawned) { }
 				else if (!IsLooseHayCleanupEligibleServer(hayPiecePickup))
 				{
 					if (hayPiecePickup.IsLooseCleanupRunning || double.IsFinite(hayPiecePickup.LooseWorldSinceServer))
@@ -71517,25 +71648,36 @@ internal int BurnHarvestPatch(Ray ray, int budget, out Vector3 contact, float ra
 						else if (hayPiecePickup.IsLooseCleanupCompleteServer)
 						{
 							hayPiecePickup.CopyLogicalStrandIndicesServer(discardedPromotedLogicalScratch);
-							foreach (int item in discardedPromotedLogicalScratch)
-							{
-								PersistHiddenStrandServer(item);
-							}
+							PersistCleanupBundle(discardedPromotedLogicalScratch);
 							networkLooseHay.Value = Mathf.Max(0, networkLooseHay.Value - hayPiecePickup.BundlePieceCount);
 							DiscardPromotedHayPieceServer(hayPiecePickup);
 							MarkRunDirty();
 							StateChanged?.Invoke();
 						}
-						else if (!hayPiecePickup.IsLooseCleanupRunning && num < 12 && hayPiecePickup.BeginLooseCleanupServer())
+						else if (!hayPiecePickup.IsLooseCleanupRunning && looseCleanupsStarted < 12 && hayPiecePickup.BeginLooseCleanupServer())
 						{
-							num++;
+							looseCleanupsStarted++;
 						}
 					}
 				}
+                if (Stopwatch.GetTimestamp() - start >= allowance) break;
 			}
 		}
 
-		private bool IsLooseHayCleanupEligibleServer(HayPiecePickup pickup)
+		private readonly List<int> cleanupReservedIds = new List<int>();
+        private void PersistCleanupBundle(List<int> ids)
+        {
+            cleanupReservedIds.Clear();
+            foreach (int id in ids)
+                if (ReserveHiddenStrandServer(id)) cleanupReservedIds.Add(id);
+            // Small histories notify individually. Match their fade when the bulk
+            // handler coalesces visibility uploads into one notification.
+            if (cleanupReservedIds.Count >= NetworkIntHistory.AtomicDeltaThreshold)
+                foreach (int id in cleanupReservedIds) PlayLogicalExcavationEdgeFade(id);
+            PublishReservedHiddenStrandsServer(cleanupReservedIds);
+        }
+
+        private bool IsLooseHayCleanupEligibleServer(HayPiecePickup pickup)
 		{
 			if (pickup != null && pickup.IsSpawned && pickup.CanExpireAsGroundHayServer && pickup.gameObject.scene.handle == base.gameObject.scene.handle && !activeShredderIntakePickups.Contains(pickup))
 			{
@@ -71724,7 +71866,7 @@ internal int BurnHarvestPatch(Ray ray, int budget, out Vector3 contact, float ra
 			{
 				if (IsReserveLogical(logicalStrandIndex))
 				{
-					return !endlessReservePresent.Contains(logicalStrandIndex);
+					return !endlessReserveByCell.TryGetValue(logicalStrandIndex % CellCount, out var ids) || !ids.Contains(logicalStrandIndex);
 				}
 				return false;
 			}
@@ -71789,7 +71931,8 @@ internal int BurnHarvestPatch(Ray ray, int budget, out Vector3 contact, float ra
 			return null;
 		}
 
-		private void DiscardPromotedHayPieceServer(HayPiecePickup pickup)
+		private readonly List<int> discardedPromotedIndices = new List<int>();
+        private void DiscardPromotedHayPieceServer(HayPiecePickup pickup)
 		{
 			if (!base.IsServer || pickup == null)
 			{
@@ -71808,16 +71951,18 @@ internal int BurnHarvestPatch(Ray ray, int budget, out Vector3 contact, float ra
 						discardedPromotedLogicalLookup.Add(num);
 					}
 				}
-				int num2 = networkPromotedStrands.Count - 1;
+				discardedPromotedIndices.Clear();
+                int num2 = networkPromotedStrands.Count - 1;
 				while (num2 >= 0 && discardedPromotedLogicalLookup.Count > 0)
 				{
 					int item = networkPromotedStrands[num2];
 					if (discardedPromotedLogicalLookup.Remove(item))
 					{
-						networkPromotedStrands.RemoveAt(num2);
+						discardedPromotedIndices.Add(num2);
 					}
 					num2--;
 				}
+                networkPromotedStrands.RemoveAtIndices(discardedPromotedIndices);
 				discardedPromotedLogicalLookup.Clear();
 			}
 			discardedPromotedLogicalScratch.Clear();
@@ -72584,6 +72729,7 @@ internal int BurnHarvestPatch(Ray ray, int budget, out Vector3 contact, float ra
 			{
 				return;
 			}
+            if (FarmNeedleChestMode || (NeedsNeedleChest() && TryLocateNeedleChest(out _))) return;
 			int value = networkNeedleLogicalIndex.Value;
 			if (value < 0 || value >= TotalHayPieces || IsNeedleStoredByAnyPlayerServer(value))
 			{

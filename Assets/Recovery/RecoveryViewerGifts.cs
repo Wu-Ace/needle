@@ -16,7 +16,55 @@ public sealed class RecoveryViewerGifts : MonoBehaviour
     public sealed class Sender
     {
         public string Id, Name, Avatar, Event;
-        public long Added, Removed;
+        private long added, removed;
+        private long creditedAdded, creditedRemoved;
+        private RecoveryGiftLeaderboard.Round leaderboardRound;
+        private RecoveryViewerGifts portraits;
+        internal bool CountsForLeaderboard;
+        internal Texture LeaderboardAvatar => portraits ? portraits.Portrait(this) : null;
+        public long Added
+        {
+            get => added;
+            set
+            {
+                added = value;
+                Credit(ref creditedAdded, value, true);
+            }
+        }
+        public long Removed
+        {
+            get => removed;
+            set
+            {
+                removed = value;
+                Credit(ref creditedRemoved, value, false);
+            }
+        }
+
+        internal void BindLeaderboard(HaystackDirector pile, RecoveryViewerGifts portraitSource)
+        {
+            if (!CountsForLeaderboard || leaderboardRound != null) return;
+            leaderboardRound = RecoveryGiftLeaderboard.For(pile);
+            portraits = portraitSource;
+        }
+
+        private void Credit(ref long credited, long value, bool addition)
+        {
+            if (value <= credited || leaderboardRound == null) return;
+            leaderboardRound.Record(this, addition, value - credited);
+            credited = value;
+        }
+
+        internal void TrackLeaderboardMeasurement(bool addition, Func<long> sample, long target)
+        {
+            leaderboardRound?.TrackMeasurement(() =>
+            {
+                long measured = sample();
+                if (addition) Added = Math.Max(Added, measured);
+                else Removed = Math.Max(Removed, measured);
+                return measured >= target;
+            });
+        }
         internal long ShownAdded;
         public Transform Model;
         internal List<Transform> Models;
@@ -163,6 +211,7 @@ public sealed class RecoveryViewerGifts : MonoBehaviour
     }
     void Update()
     {
+        RecoveryGiftLeaderboard.Sample(HaystackDirector.ActiveLocalDirector);
         if(lastDirector&&lastDirector!=HaystackDirector.ActiveLocalDirector || !lastDirector&&actors.Count>0)ClearEntities();
         if(lastDirector&&(lastDirector.IsPileResetting||lastDirector.IsVictory))ClearEntities();
         if(actors.Count<=9&&pending.Count>0 && !actors.Exists(a=>a && a.Group.Key=="PigParade"))pending.Dequeue()();

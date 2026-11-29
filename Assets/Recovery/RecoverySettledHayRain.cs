@@ -27,6 +27,9 @@ public sealed class RecoverySettledHayRain : MonoBehaviour
         public ComputeBuffer Poses;
         public RenderParams Draw;
         public int Uploaded;
+        public int Dead;
+        public Bounds Bounds;
+        public bool HasBounds;
     }
 
     readonly Dictionary<Vector2Int, List<Page>> tiles = new Dictionary<Vector2Int, List<Page>>();
@@ -106,6 +109,12 @@ public sealed class RecoverySettledHayRain : MonoBehaviour
         float size=Mathf.Lerp(1.05f,3.6f,Mathf.InverseLerp(28f,120f,distance))*(.78f+.44f*Mathf.Repeat(angle,1));
         var alignment=Quaternion.FromToRotation(Vector3.up,normal.sqrMagnitude>.5f?normal:Vector3.up);
         page.Clusters.Add(Matrix4x4.TRS(point,alignment*Quaternion.Euler(0,angle*Mathf.Rad2Deg,0),Vector3.one*size));
+        // Enclose both the strand and the complete rotated litter fan, including blade width.
+        var extent = Vector3.one * (length + size * 3f + 1f);
+        var bounds = new Bounds(point, extent * 2f);
+        if (!page.HasBounds) { page.Bounds = bounds; page.HasBounds = true; }
+        else page.Bounds.Encapsulate(bounds);
+        if (page.Poses != null) page.Draw.worldBounds = page.Bounds;
         Count++;
     }
 
@@ -156,6 +165,7 @@ public sealed class RecoverySettledHayRain : MonoBehaviour
         selected.RootLength.w = 0f;
         best.Strands[index] = selected;
         best.Clusters[index]=Matrix4x4.Scale(Vector3.zero);
+        best.Dead++;
         if (index < best.Uploaded) best.Poses.SetData(best.Strands, index, index, 1);
         Count--;
         return true;
@@ -170,7 +180,7 @@ public sealed class RecoverySettledHayRain : MonoBehaviour
             heap = pile.PhysicsHay;
             return;
         }
-        if (Count == 0) return;
+        if (Count == 0) { ReleasePages(); return; }
         if (!litter) PrepareLitter();
         if (remaining == null)
         {
@@ -180,9 +190,17 @@ public sealed class RecoverySettledHayRain : MonoBehaviour
             scorch = Buffer(new uint[1]);
         }
 
+        int compactBudget = 2;
         foreach (var pages in tiles.Values)
-            foreach (var page in pages)
+            for (int p = pages.Count - 1; p >= 0; p--)
             {
+                var page = pages[p];
+                if (page.Dead == page.Strands.Count) {
+                    page.Poses?.Release(); pages.RemoveAt(p); continue;
+                }
+                if (page.Dead >= PageSize / 4 && compactBudget > 0) {
+                    Compact(page); compactBudget--;
+                }
                 if (page.Poses == null || page.Poses.count < page.Strands.Count)
                 {
                     page.Poses?.Release();
@@ -200,6 +218,24 @@ public sealed class RecoverySettledHayRain : MonoBehaviour
             }
     }
 
+    static void Compact(Page page)
+    {
+        int write = 0;
+        for (int read = 0; read < page.Strands.Count; read++) {
+            var strand = page.Strands[read];
+            if (strand.RootLength.w <= 0f) continue;
+            // Preserve the original shader identity as well as position/color.
+            page.Strands[write] = strand;
+            page.Clusters[write] = page.Clusters[read];
+            write++;
+        }
+        page.Strands.RemoveRange(write, page.Strands.Count - write);
+        page.Clusters.RemoveRange(write, page.Clusters.Count - write);
+        page.Dead = 0;
+        page.Uploaded = 0;
+        // The existing bounds remain conservative after removing entries.
+    }
+
     void Initialize(Page page)
     {
         page.Poses = new ComputeBuffer(Mathf.NextPowerOfTwo(Mathf.Max(32, page.Strands.Count)), 64);
@@ -212,8 +248,7 @@ public sealed class RecoverySettledHayRain : MonoBehaviour
         var key = Key(page.Strands[0].Root);
         page.Draw = new RenderParams(RecoveryShaderMigration.ProceduralStrawMaterial)
         {
-            worldBounds = new Bounds(new Vector3((key.x + .5f) * TileSize, 0f, (key.y + .5f) * TileSize),
-                new Vector3(TileSize + 2f, 2000f, TileSize + 2f)),
+            worldBounds = page.Bounds,
             matProps = properties,
             shadowCastingMode = ShadowCastingMode.Off
         };

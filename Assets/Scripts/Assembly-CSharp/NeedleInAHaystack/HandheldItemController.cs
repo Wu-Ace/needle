@@ -95,6 +95,8 @@ namespace NeedleInAHaystack
 						return "E  Feed pig";
 					}
 				}
+                if (hoveredPickupItem is PigNpcItem { IsChestCarryPig: true })
+                    return GameLocalization.CurrentCode.StartsWith("zh") ? "E  扛起小猪" : "E  Carry pig";
 				if (hoveredPickupItem is PlungerFindItemBase { IsAttached: not false } plungerFindItemBase)
 				{
 					return plungerFindItemBase.GetContextPromptOwner(this);

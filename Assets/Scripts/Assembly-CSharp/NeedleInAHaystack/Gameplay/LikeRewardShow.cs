@@ -95,7 +95,7 @@ namespace NeedleInAHaystack.Gameplay
                 if(TerrainSandService.TryGetTerrainHeight(end,out float floor))end.y=floor;
                 for(float t=0;t<1;t+=Time.deltaTime/.43f){visual.position=Vector3.Lerp(contact,end,t);yield return null;}
                 if(generation==GiftPileGeneration&&!IsVictory)
-                    RuntimeNetworkSpawner.SpawnServer(prefab,end+Vector3.up*.34f,visual.rotation,actor=>actor.GetComponent<PigNpcItem>().ConfigureBeforeSpawnServer(end,Random.Range(1,int.MaxValue),false));
+                    RuntimeNetworkSpawner.SpawnServer(prefab,end+Vector3.up*.34f,visual.rotation,actor=>actor.GetComponent<PigNpcItem>().ConfigureChestCarryPigServer(end,Random.Range(1,int.MaxValue)));
             }else{
                 visual.localScale *= 10f;
                 visual.position = at;

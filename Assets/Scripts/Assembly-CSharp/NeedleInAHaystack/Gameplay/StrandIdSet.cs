@@ -117,7 +117,8 @@ namespace NeedleInAHaystack.Gameplay
 
 		private int version;
 
-		public int Count { get; private set; }
+		internal int HighestAdded { get; private set; } = -1;
+        public int Count { get; private set; }
 
 		bool ICollection<int>.IsReadOnly => false;
 
@@ -166,7 +167,8 @@ namespace NeedleInAHaystack.Gameplay
 				}
 				words[num] |= num2;
 			}
-			Count++;
+			HighestAdded = Math.Max(HighestAdded, id);
+            Count++;
 			version++;
 			return true;
 		}
@@ -204,6 +206,7 @@ namespace NeedleInAHaystack.Gameplay
 			Array.Clear(words, 0, words.Length);
 			outside?.Clear();
 			Count = 0;
+            HighestAdded = -1;
 			version++;
 		}
 

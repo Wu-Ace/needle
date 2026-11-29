@@ -59,8 +59,17 @@ namespace NeedleInAHaystack
 			}
 			if (flag3)
 			{
-				needleRunSaveData2.endlessReservePacked = Pack(needleRunSaveData.endlessReserveIds);
-				needleRunSaveData2.endlessReservePackedCount = needleRunSaveData.endlessReserveIds.Count;
+				if (needleRunSaveData.reserveRuns?.Length > 0)
+                {
+                    needleRunSaveData2.endlessReservePacked = PackRuns(needleRunSaveData, out int count);
+                    needleRunSaveData2.endlessReservePackedCount = count;
+                    needleRunSaveData2.reserveRuns = null;
+                }
+                else
+                {
+                    needleRunSaveData2.endlessReservePacked = Pack(needleRunSaveData.endlessReserveIds);
+                    needleRunSaveData2.endlessReservePackedCount = needleRunSaveData.endlessReserveIds.Count;
+                }
 				needleRunSaveData2.endlessReserveIds = new List<int>();
 			}
 			if (flag2)
@@ -180,7 +189,8 @@ namespace NeedleInAHaystack
 
 		private static bool PacksReserve(NeedleRunSaveData run)
 		{
-			if (run?.endlessReserveIds != null)
+			if (run?.reserveRuns?.Length > 0) return true;
+            if (run?.endlessReserveIds != null)
 			{
 				return run.endlessReserveIds.Count > 50000;
 			}
@@ -217,7 +227,32 @@ namespace NeedleInAHaystack
 			return false;
 		}
 
-		internal static string Pack(List<int> ids)
+		private static string PackRuns(NeedleRunSaveData data, out int count)
+        {
+            var runs = data.reserveRuns;
+            int stride = data.reserveRunStride;
+            count = 0;
+            int maximum = 0;
+            for (int i = 0; i < runs.Length; i += 2)
+            {
+                maximum = Math.Max(maximum, checked(runs[i] + (runs[i+1]-1)*stride));
+                count = checked(count + runs[i+1]);
+            }
+            int length = (maximum >> 3) + 1;
+            lock (Scratch)
+            {
+                byte[] bytes = ScratchBuffer(length);
+                Array.Clear(bytes, 0, length);
+                for (int i = 0; i < runs.Length; i += 2)
+                {
+                    int id = runs[i];
+                    for (int n=0; n<runs[i+1]; n++, id+=stride) bytes[id >> 3] |= (byte)(1 << (id & 7));
+                }
+                return "v1:" + length.ToString(CultureInfo.InvariantCulture) + ":" + Deflated(bytes, length);
+            }
+        }
+
+        internal static string Pack(List<int> ids)
 		{
 			int num = -1;
 			foreach (int id in ids)

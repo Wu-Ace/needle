@@ -1,11 +1,39 @@
 using UnityEngine;
-namespace NeedleInAHaystack {
-// Legacy adapter name retained for serialized callers; implementation has no COZY dependency.
-[DisallowMultipleComponent] internal sealed class CozyWeatherHazardBridge:MonoBehaviour {
- ParticleSystem rain;Material material;WindZone wind;float strength;Vector3 direction;
- void Ensure(){if(rain)return;var go=new GameObject("Independent Rain");go.transform.SetParent(transform,false);rain=go.AddComponent<ParticleSystem>();rain.Stop(true,ParticleSystemStopBehavior.StopEmittingAndClear);var main=rain.main;main.loop=true;main.playOnAwake=false;main.maxParticles=6500;main.startLifetime=1.3f;main.startSpeed=0;main.startSize=.025f;main.startColor=new Color(.65f,.77f,.85f,.42f);main.simulationSpace=ParticleSystemSimulationSpace.World;var shape=rain.shape;shape.shapeType=ParticleSystemShapeType.Box;shape.scale=new Vector3(32,1,32);var emission=rain.emission;emission.rateOverTime=0;var velocity=rain.velocityOverLifetime;velocity.enabled=true;velocity.space=ParticleSystemSimulationSpace.World;velocity.y=-20;var renderer=rain.GetComponent<ParticleSystemRenderer>();renderer.renderMode=ParticleSystemRenderMode.Stretch;renderer.lengthScale=7;renderer.velocityScale=.025f;var shader=Shader.Find("Universal Render Pipeline/Particles/Unlit")??Shader.Find("Particles/Standard Unlit");if(shader){material=new Material(shader);material.SetColor("_BaseColor",new Color(.65f,.77f,.85f,.42f));renderer.sharedMaterial=material;}var w=new GameObject("Independent Wind");w.transform.SetParent(transform,false);wind=w.AddComponent<WindZone>();wind.mode=WindZoneMode.Directional;wind.windMain=0;rain.Play();}
- public void Apply(WeatherHazardDirector source,float rainfall){if(!source)return;Ensure();strength=Mathf.Clamp01(rainfall);direction=source.WindDirection;float amount=WeatherHazardDirector.NormalizeWindForPresentation(source.CurrentWindStrength);var emission=rain.emission;emission.rateOverTime=Mathf.Lerp(0,4500,strength);var v=rain.velocityOverLifetime;v.x=direction.x*amount*9;v.z=direction.z*amount*9;wind.windMain=amount;wind.windTurbulence=amount*.4f;wind.windPulseMagnitude=amount*.25f;if(direction.sqrMagnitude>.001f)wind.transform.rotation=Quaternion.LookRotation(direction);Shader.SetGlobalVector("_IndependentWeatherWind",new Vector4(direction.x,direction.y,direction.z,amount));}
- void LateUpdate(){if(rain&&Camera.main)rain.transform.position=Camera.main.transform.position+Vector3.up*14;}
- public void ResetImmediately(){strength=0;if(rain){var e=rain.emission;e.rateOverTime=0;rain.Clear();}if(wind){wind.windMain=0;wind.windTurbulence=0;wind.windPulseMagnitude=0;}Shader.SetGlobalVector("_IndependentWeatherWind",Vector4.zero);}
- void OnDisable(){ResetImmediately();}void OnDestroy(){if(material)Destroy(material);}
-}}
+
+namespace NeedleInAHaystack
+{
+    public sealed class CozyWeatherHazardBridge : MonoBehaviour
+    {
+        private WindZone wind;
+
+        public void Apply(WeatherHazardDirector source, float rainfall)
+        {
+            if (!source) return;
+            if (!wind)
+            {
+                var windObject = new GameObject("Independent Wind");
+                windObject.transform.SetParent(transform, false);
+                wind = windObject.AddComponent<WindZone>();
+                wind.mode = WindZoneMode.Directional;
+            }
+            Vector3 direction = source.WindDirection;
+            float amount = WeatherHazardDirector.NormalizeWindForPresentation(source.CurrentWindStrength);
+            wind.windMain = amount;
+            wind.windTurbulence = amount * .4f;
+            wind.windPulseMagnitude = amount * .25f;
+            if (direction.sqrMagnitude > .001f) wind.transform.rotation = Quaternion.LookRotation(direction);
+            Shader.SetGlobalVector("_IndependentWeatherWind", new Vector4(direction.x, direction.y, direction.z, amount));
+        }
+
+        public void ResetImmediately()
+        {
+            if (wind)
+            {
+                wind.windMain = 0;
+                wind.windTurbulence = 0;
+                wind.windPulseMagnitude = 0;
+            }
+            Shader.SetGlobalVector("_IndependentWeatherWind", Vector4.zero);
+        }
+    }
+}

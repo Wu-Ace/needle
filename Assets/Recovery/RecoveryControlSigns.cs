@@ -65,9 +65,7 @@ public sealed class RecoveryControlSign : MonoBehaviour
         label.alignment = TextAlignmentOptions.Center;
         label.color = color;
         label.rectTransform.sizeDelta = text == "Farm hay sale" ? new Vector2(7f, 1.7f) : new Vector2(4.5f, 1.1f);
-        label.enableWordWrapping = true;
-        label.outlineWidth = .2f;
-        label.outlineColor = Color.black;
+        label.enableWordWrapping = true;
         Refresh();
     }
     void Refresh()

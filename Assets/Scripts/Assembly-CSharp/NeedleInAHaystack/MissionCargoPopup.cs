@@ -24,9 +24,7 @@ namespace NeedleInAHaystack
 			missionCargoPopup.label.alignment = TextAlignmentOptions.Center;
 			missionCargoPopup.label.fontSize = 2.4f;
 			missionCargoPopup.label.fontStyle = FontStyles.Bold;
-			missionCargoPopup.label.color = color;
-			missionCargoPopup.label.outlineColor = Color.black;
-			missionCargoPopup.label.outlineWidth = 0.24f;
+			missionCargoPopup.label.color = color;
 			Renderer component = missionCargoPopup.label.GetComponent<Renderer>();
 			if (component != null)
 			{

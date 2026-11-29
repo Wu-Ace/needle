@@ -3190,6 +3190,7 @@ namespace NeedleInAHaystack
 			bool isLocalOpen = VanWardrobeLocker.IsLocalOpen;
 			bool isLocalOpen2 = DevAdminPanel.IsLocalOpen;
 			bool flag17 = (haySearchDirector && haySearchDirector.ShowingClearingResult) || flag6 && (((((flag16 || pendingConfirmAction != null || connectionErrorModalVisible) | hasResult | flag15 | isLocalOpen | isLocalOpen2) || PlayerFeedbackForm.IsLocalOpen || CrewUpgradeMenu.IsLocalOpen || HopperSettingsMenu.IsLocalOpen) | flag7) || NeedleVictoryCinematic.BlocksGameplay || CrewTextChat.IsLocalOpen);
+			flag17 |= HaystackDirector.ActiveLocalDirector?.IsFarmOpeningPlaying == true;
 			if (flag17 != menuInputMode)
 			{
 				menuInputMode = flag17;
@@ -6495,7 +6496,12 @@ namespace NeedleInAHaystack
 			view.Bind("wheel_rule",()=>MutateDraft(draft=>draft.wheelUsesLikes=!draft.wheelUsesLikes));
             BindSlider("wheel_likes",1,100,true,(draft,value)=>draft.wheelLikeGoal=100*Mathf.RoundToInt(value));
             BindSlider("wheel_people",1,100,true,(draft,value)=>draft.wheelGifterGoal=Mathf.RoundToInt(value));
-            view.Bind("compact_more", () => { moreSettingsOpen = !moreSettingsOpen; RefreshSettings(); });
+			view.Bind("compact_more", () =>
+			{
+				moreSettingsOpen = !moreSettingsOpen;
+				RefreshSettings();
+				view.RevealMoreSettings(moreSettingsOpen);
+			});
 			view.Bind("compact_controls", () => { controlSettingsOpen = !controlSettingsOpen; RefreshSettings(); });
 			view.Bind("game_day_night", () =>
 			{
@@ -6649,7 +6655,7 @@ namespace NeedleInAHaystack
 				{
 					int[] array = new int[3] { 0, 1, 3 };
 					int num = Mathf.Max(0, Array.IndexOf(array, draft.windowMode));
-					draft.windowMode = array[Mathf.Clamp(num + direction, 0, array.Length - 1)];
+					draft.windowMode = array[(num + direction + array.Length) % array.Length];
 					draft.fullscreen = draft.windowMode != 3;
 				});
 			});
@@ -6922,7 +6928,7 @@ namespace NeedleInAHaystack
 			view.SetSettingsRow("gfx_reduced_motion", "REDUCED MOTION", OnOff(settingsDraft.reducedMotion), interactable: true, false);
 			view.SetSettingsRow("gfx_reduced_particles", "REDUCED PARTICLES", OnOff(settingsDraft.reducedParticles), interactable: true, false);
 			view.SetSettingsRow("video_resolution", "RESOLUTION", $"{settingsDraft.resolutionWidth} x {settingsDraft.resolutionHeight}", interactable: true, more);
-			view.SetSettingsRow("video_window", "WINDOW MODE", WindowModeLabel(settingsDraft.windowMode), interactable: true, more);
+			view.SetSettingsRow("video_window", "WINDOW MODE", WindowModeLabel(settingsDraft.windowMode), interactable: true, visible);
 			view.SetSettingsRow("video_vsync", "V-SYNC", OnOff(settingsDraft.vSyncCount > 0), interactable: true, false);
 			view.SetSettingsRow("video_frame_cap", "FRAME CAP", (settingsDraft.targetFrameRate < 0) ? "UNLIMITED" : settingsDraft.targetFrameRate.ToString(CultureInfo.InvariantCulture), interactable: true, more);
 			view.SetSettingsRow("video_brightness", "BRIGHTNESS", $"{settingsDraft.brightness:0.00}", interactable: true, false);
@@ -6962,13 +6968,14 @@ namespace NeedleInAHaystack
 				string id = CarouselSettingIds[i];
 				if (view.TryGetSettingsRow(id, out var row) && TryGetCarouselState(id, out var position, out var count))
 				{
+					bool wraps = id == "video_window";
 					if (row.previous != null)
 					{
-						row.previous.interactable = position > 0;
+						row.previous.interactable = wraps || position > 0;
 					}
 					if (row.next != null)
 					{
-						row.next.interactable = position < count - 1;
+						row.next.interactable = wraps || position < count - 1;
 					}
 				}
 			}

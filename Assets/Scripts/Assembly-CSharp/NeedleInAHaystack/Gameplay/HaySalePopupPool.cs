@@ -88,9 +88,7 @@ namespace NeedleInAHaystack.Gameplay
 			textMeshPro.alignment = TextAlignmentOptions.Center;
 			textMeshPro.fontSize = 3.25f;
 			textMeshPro.fontStyle = FontStyles.Bold;
-			textMeshPro.color = new Color(0.38f, 1f, 0.35f, 1f);
-			textMeshPro.outlineColor = new Color32(20, 28, 18, byte.MaxValue);
-			textMeshPro.outlineWidth = 0.22f;
+			textMeshPro.color = new Color(0.38f, 1f, 0.35f, 1f);
 			textMeshPro.enableWordWrapping = false;
 			textMeshPro.raycastTarget = false;
 			textMeshPro.sortingOrder = 240;

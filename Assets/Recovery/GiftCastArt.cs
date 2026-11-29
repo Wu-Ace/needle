@@ -14,7 +14,7 @@ internal static class GiftCastArt
     internal static string Folder => Path.Combine(RecoveryArt.PayloadPath,"GiftRevision");
     static Part LoadPart(string key)
     {
-        if (!cache.TryGetValue(key,out var part))
+        if (!cache.TryGetValue(key,out var part) || !part.Mesh || Array.Exists(part.Materials, material => !material))
         {
             using var reader = new BinaryReader(File.OpenRead(Path.Combine(Folder,key+".mesh")));
             int count = reader.ReadInt32();

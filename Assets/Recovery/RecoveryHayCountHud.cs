@@ -119,7 +119,7 @@ internal sealed class RecoveryHayCountHud : MonoBehaviour
     void OnGUI()
     {
         using var sahurUi = SahurImpactFeedback.OffsetGui();
-        if(NeedleInAHaystack.ProductionCanvasHud.CoveringFarm) return;
+        if (NeedleInAHaystack.ProductionCanvasHud.CoveringFarm || HaystackDirector.ActiveLocalDirector?.IsFarmOpeningPlaying == true) return;
         if (!director || Event.current.type != EventType.Repaint)
             return;
 
@@ -195,13 +195,6 @@ internal sealed class RecoveryHayCountHud : MonoBehaviour
         float y = top + (46f + change.Position.y - 8f * Mathf.Sin(Mathf.PI * travel)) * scale;
         var rect = new Rect(x - 240f * scale, y - 40f * scale, 480f * scale, 80f * scale);
         float alpha = 1f - Mathf.InverseLerp(.54f, 1f, t);
-        label.normal.textColor = new Color(.12f,.055f,.035f,alpha);
-        float edge = 2.5f * scale;
-        for (int i = 0; i < 4; i++) {
-            var outline = rect;
-            outline.position += new Vector2((i % 2 == 0 ? -1 : 1) * edge, (i < 2 ? -1 : 1) * edge);
-            GUI.Label(outline, change.Text, label);
-        }
         var color = Color.Lerp(Color.white, change.Increase ? Gain : Loss, Mathf.Clamp01(t / .13f));
         color.a = alpha;
         label.normal.textColor = color;

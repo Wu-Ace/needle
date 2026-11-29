@@ -290,16 +290,24 @@ internal sealed class RecoveryHayVacuum : MonoBehaviour
         node.gameObject.AddComponent<MeshFilter>().sharedMesh=hoseMesh;
         node.gameObject.AddComponent<MeshRenderer>().sharedMaterial=rubber;
     }
-    private void Load(string path)
+    private sealed class MeshPart
     {
-        using var reader = new BinaryReader(File.OpenRead(path));
-        motor=new GameObject("Vibrating motor").transform;
-        motor.SetParent(transform,false);
-        harness=Mount("Back-mounted shoulder straps");pack=Mount("Inflating canvas collector");
-        harness.localScale=Vector3.one*BagScale;
-        var windowBindings=new Dictionary<Mesh,ClothBinding[]>();
+        internal int Kind;
+        internal Color Color;
+        internal Vector3[] Vertices;
+        internal int[] Indices;
+        internal ClothBinding[] Binding;
+    }
+
+    private static MeshPart[] backpackParts;
+    private static Texture2D mouthAtlas;
+
+    private static MeshPart[] ReadBackpack(string path)
+    {
+        if (backpackParts != null) return backpackParts;
+        using var reader = new BinaryReader(new MemoryStream(File.ReadAllBytes(path), false));
         int groups = reader.ReadInt32();
-        var shader = Shader.Find("Universal Render Pipeline/Lit");
+        var decoded = new MeshPart[groups];
         for (int i = 0; i < groups; i++)
         {
             int kind=reader.ReadInt32();
@@ -313,6 +321,27 @@ internal sealed class RecoveryHayVacuum : MonoBehaviour
                 if(binding!=null)binding[j]=new ClothBinding{a=ReadPoint(reader),b=ReadPoint(reader),c=ReadPoint(reader),u=reader.ReadSingle(),v=reader.ReadSingle()};
                 indices[j] = j;
             }
+            decoded[i] = new MeshPart { Kind = kind, Color = color, Vertices = vertices, Indices = indices, Binding = binding };
+        }
+        return backpackParts = decoded;
+    }
+
+    private void Load(string path)
+    {
+
+        motor=new GameObject("Vibrating motor").transform;
+        motor.SetParent(transform,false);
+        harness=Mount("Back-mounted shoulder straps");pack=Mount("Inflating canvas collector");
+        harness.localScale=Vector3.one*BagScale;
+        var windowBindings=new Dictionary<Mesh,ClothBinding[]>();
+        var shader = Shader.Find("Universal Render Pipeline/Lit");
+        foreach (var source in ReadBackpack(path))
+        {
+            int kind = source.Kind;
+            var color = source.Color;
+            var vertices = source.Vertices;
+            var indices = source.Indices;
+            var binding = source.Binding;
             var mesh = new Mesh { vertices = vertices, triangles = indices };
             if(binding!=null)windowBindings.Add(mesh,binding);
             mesh.RecalculateNormals();
@@ -443,12 +472,15 @@ internal sealed class RecoveryHayVacuum : MonoBehaviour
     private void LoadMouthAnimation()
     {
         string path=Path.Combine(Application.streamingAssetsPath,"vacuum-mouth.png");
-        if(!File.Exists(path))return;
-        var atlas=new Texture2D(2,2,TextureFormat.RGBA32,false);
-        assets.Add(atlas);
-        if(!atlas.LoadImage(File.ReadAllBytes(path),true))return;
-        atlas.wrapMode=TextureWrapMode.Clamp;
-        var mat=new Material(Shader.Find("Sprites/Default")){mainTexture=atlas};
+        if (!mouthAtlas)
+        {
+            if (!File.Exists(path)) return;
+            var texture = new Texture2D(2,2,TextureFormat.RGBA32,false);
+            if (!texture.LoadImage(File.ReadAllBytes(path),true)) { Destroy(texture); return; }
+            texture.wrapMode = TextureWrapMode.Clamp;
+            mouthAtlas = texture;
+        }
+        var mat=new Material(Shader.Find("Sprites/Default")){mainTexture=mouthAtlas};
         assets.Add(mat);
         var mouth=new GameObject("Animated vacuum mouth");
         mouth.transform.SetParent(motor,false);

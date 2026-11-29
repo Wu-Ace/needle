@@ -79,7 +79,7 @@ namespace NeedleInAHaystack
 				anemometer?.SetWind(source.CurrentWindStrength, source.WindDirection, activeTornadoStrength);
 				atmospherePolish?.Apply(source);
 				vefectsWind?.Apply(source, (atmospherePolish != null) ? atmospherePolish.AmbientWeatherMix : 1f);
-				float rain = source.CurrentRainStrength;
+				const float rain = 0f;
                 float cloud = 0;
                 float lightning = 0;
                 var farm = Gameplay.HaystackDirector.ActiveLocalDirector;
@@ -88,10 +88,10 @@ namespace NeedleInAHaystack
                     if (lastWeatherFrame != Time.frameCount) farmWeatherTime += Time.deltaTime;
                     lastWeatherFrame = Time.frameCount;
                     float phase = Mathf.Repeat(farmWeatherTime, 115);
-                    float drizzle = WeatherEnvelope(phase,22,46);
+
                     float thunderstorm = WeatherEnvelope(phase,61,86);
                     cloud = Mathf.Max(.48f*WeatherEnvelope(phase,35,70),.87f*thunderstorm);
-                    rain = Mathf.Max(rain,.20f*drizzle,.86f*thunderstorm);
+
                     float beat = Mathf.Repeat(phase-64f,8.5f);
                     if (thunderstorm > .65f && beat < .65f)
                         lightning = .85f*(1f-Mathf.SmoothStep(0f,1f,beat/.65f));

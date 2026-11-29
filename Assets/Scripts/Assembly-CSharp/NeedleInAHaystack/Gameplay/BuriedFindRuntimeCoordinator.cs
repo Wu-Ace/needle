@@ -466,6 +466,7 @@ namespace NeedleInAHaystack.Gameplay
 			{
 				if (hotPotato)
 				{
+                    RecoveryGiftPanel.BindPotato(buriedFindItem.transform);
                     if(buriedFindItem is ExplosiveFindItemBase hotBomb) hotBomb.hotPotatoAccent=true;
 					var visual = buriedFindItem.transform.Find("Visual");
 					if (visual != null)

@@ -77,7 +77,15 @@ namespace NeedleInAHaystack
 
 		public ulong AppliedRevision => revision;
 
-		public int Count => values.Count;
+		internal int HighestTracked => highestValue;
+        private int lowerPrefix, prefixThreshold;
+        internal int FirstIndexAtLeast(int threshold)
+        {
+            if (threshold != prefixThreshold) { prefixThreshold = threshold; lowerPrefix = 0; }
+            while (lowerPrefix < values.Count && values[lowerPrefix] < threshold) lowerPrefix++;
+            return lowerPrefix;
+        }
+        public int Count => values.Count;
 
 		public int this[int index] => values[index];
 
@@ -246,7 +254,8 @@ namespace NeedleInAHaystack
 		{
 			RequireAuthority();
 			int value = values[index];
-			values.RemoveAt(index);
+			lowerPrefix = Math.Min(lowerPrefix, index);
+            values.RemoveAt(index);
 			Changed(new NetworkListEvent<int>
 			{
 				Type = NetworkListEvent<int>.EventType.RemoveAt,
@@ -286,7 +295,8 @@ namespace NeedleInAHaystack
 			{
 				return 0;
 			}
-			int num4 = num;
+			lowerPrefix = Math.Min(lowerPrefix, num);
+            int num4 = num;
 			int i;
 			for (i = 0; i < indices.Count && indices[i] < num; i++)
 			{
@@ -328,7 +338,8 @@ namespace NeedleInAHaystack
 		public void Clear()
 		{
 			RequireAuthority();
-			values.Clear();
+			lowerPrefix = 0;
+            values.Clear();
 			changes.Clear();
 			ResetBounds();
 			fullDirty = true;
@@ -393,7 +404,8 @@ namespace NeedleInAHaystack
 				addRunScratch.Clear();
 				return;
 			}
-			values.Clear();
+			lowerPrefix = 0;
+            values.Clear();
 			IntRunCodec.Read(reader, value2, values);
 			ResetBounds();
 			for (int i = 0; i < values.Count; i++)
@@ -526,7 +538,8 @@ namespace NeedleInAHaystack
 							throw new InvalidOperationException("Invalid excavation history removal.");
 						}
 						change2.Value = values[change2.Index];
-						values.RemoveAt(change2.Index);
+						lowerPrefix = Math.Min(lowerPrefix, change2.Index);
+                        values.RemoveAt(change2.Index);
 						flag2 = true;
 						Applied(change2, num4, keepDirtyDelta, flag);
 					}
@@ -594,7 +607,8 @@ namespace NeedleInAHaystack
 
 		public override void Dispose()
 		{
-			values.Clear();
+			lowerPrefix = 0;
+            values.Clear();
 			ResetBounds();
 			changes.Clear();
 			receivedChanges.Clear();

@@ -134,7 +134,8 @@ namespace RecoveryTikTok
             ["count"]=d.count,
             ["sender"]=sender
         };
-        bool accepted=panel.QueueCopies(route,payload.ToString(Newtonsoft.Json.Formatting.None),d.count);
+        bool accepted=panel.QueueCopies(route,payload.ToString(Newtonsoft.Json.Formatting.None),d.count,
+            liveGift: !RecoveryIsolation.ReviewRun);
         if(accepted) pile.RecordWheelGifter(string.IsNullOrWhiteSpace(d.trigger_encrypted_id) ?
             (string.IsNullOrWhiteSpace(d.trigger_nick_name) ? null : "name:"+d.trigger_nick_name) : "id:"+d.trigger_encrypted_id);
         complete(accepted);

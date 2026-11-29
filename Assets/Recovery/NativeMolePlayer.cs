@@ -295,9 +295,10 @@ public sealed class NativeMolePlayer : MonoBehaviour
     void OnDestroy(){if(blowerPivot)Destroy(blowerPivot.gameObject);else if(anchor)Destroy(anchor.gameObject);}
     float sweepRestoreAt;
     bool sweepForm;
-    private readonly MaterialPropertyBlock sweepPalette = new MaterialPropertyBlock();
+    private MaterialPropertyBlock sweepPalette;
     private void SetSweepFur(bool powered)
     {
+        sweepPalette ??= new MaterialPropertyBlock();
         // Change just the two shirt colors. The head, paws, skinning and rig stay on the same mesh.
         for (int stripe = 1; stripe <= 2; stripe++)
         {

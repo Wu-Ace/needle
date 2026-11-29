@@ -69,13 +69,18 @@ public sealed class RecoveryGiftPanel : MonoBehaviour
         public int Priority;
         public long Arrival; public float RetryAt;
         public bool Started;
+        public Transform Actor;
+        public bool AwaitingActor;
+        public RecoveryStreamerClones SquadOwner;
+        public bool ActiveActor => SquadOwner ? SquadOwner.ActiveCount > 0 : Actor;
         public int Remaining = 1;
         public GiftRequest TakeOne()
         {
             Remaining--;
             var copy = (GiftRequest)MemberwiseClone();
             copy.Remaining = 1;
-            copy.Sender = new RecoveryViewerGifts.Sender { Id=Sender.Id, Name=Sender.Name, Avatar=Sender.Avatar, Event=Sender.Event };
+            copy.Sender = new RecoveryViewerGifts.Sender { Id=Sender.Id, Name=Sender.Name, Avatar=Sender.Avatar, Event=Sender.Event,
+                CountsForLeaderboard=Sender.CountsForLeaderboard };
             return copy;
         }
         public bool BelongsTo(HaystackDirector pile) => pile && Pile == pile && PileGeneration == pile.GiftPileGeneration;
@@ -107,13 +112,39 @@ public sealed class RecoveryGiftPanel : MonoBehaviour
     GiftRequest fallingDrop;
     GiftRequest pendingSahur;
     SahurStrike sahur;
-    const int MaxConcurrentCouriers = 4;
+    const int MaxConcurrentCouriers = 2;
+    readonly List<GiftRequest> simultaneous = new List<GiftRequest>(7);
+
+    static int ActiveLimit(string name) => name switch
+    {
+        "HayCourier" => MaxConcurrentCouriers,
+        "StrawSahur" or "Airdrop" or "HotPotato" or "HayBlower" or "StreamerClones" => 1,
+        _ => 0
+    };
+
+    bool CanStartType(string name)
+    {
+        int limit = ActiveLimit(name);
+        if (limit == 0) return simultaneous.Count == 0;
+        int active = 0;
+        foreach (var gift in simultaneous)
+            if (gift.Name == name && ++active >= limit) return false;
+        return true;
+    }
+
+    internal static void BindPotato(Transform bomb)
+    {
+        if (OriginalGift != "HotPotato" || !instance) return;
+        foreach (var gift in instance.simultaneous)
+            if (gift.Name == "HotPotato" && gift.Sender == OriginalSender) gift.Actor = bomb;
+    }
     const float GiftStartInterval = 0.35f;
     float nextGiftStart;
     float nextCommentCourierAttempt;
     Transform effectRoot;
     internal static bool CanStartDrawPrize => !instance || (!instance.GiftPlaying && (instance.giftQueue.First == null || instance.giftQueue.First.Value.Priority < 0));
-    bool GiftPlaying => currentGift != null && currentGift.Pile && currentGift.BelongsTo(HaystackDirector.ActiveLocalDirector) &&
+    bool GiftPlaying => simultaneous.Count != 0 || ExclusiveGiftPlaying;
+    bool ExclusiveGiftPlaying => currentGift != null && currentGift.Pile && currentGift.BelongsTo(HaystackDirector.ActiveLocalDirector) &&
         (runningGifts.Count > 0 || sahur || haystackDrop || rapidPlaying || effectRoot || hayVacuum || activeRain || (activeRainGrowth && activeRainGrowth.enabled) ||
          (currentGift.Name != "StrawSahur" && viewers.NoticeCount > 0) || viewers.HasRunningActors || viewers.PendingEntities > 0 || RecoveryMeteorLasso.Active ||
          ascension.Playing || ascension.HasPending || RecoveryEngravingMark.CameraBusy || RecoveryPigSightlines.Active ||
@@ -132,14 +163,14 @@ public sealed class RecoveryGiftPanel : MonoBehaviour
     MethodInfo tick, drawGui, queue;
     string status="Loading original gift engine";
     bool open;
-    static bool PanelAvailable
+    internal static bool PanelAvailable
     {
         get
         {
-#if NEEDLE_GIFT_PANEL
+#if UNITY_EDITOR
             return true;
 #else
-            return !RecoveryIsolation.PlayerRelease;
+            return false;
 #endif
         }
     }
@@ -182,6 +213,7 @@ public sealed class RecoveryGiftPanel : MonoBehaviour
         var player = Player();
         if (!pile || !pile.IsServer || pile.IsVictory || pile.IsPileResetting || !player || !player.ViewCamera)
             return false;
+        if (name == RecoveryHayCourier.GiftName) return !pile.HasQueuedOrActivePrize;
         return giftQueue.Count == 0 && !GiftPlaying && !pile.HasQueuedOrActivePrize;
     }
     RecoveryHayVacuum hayVacuum;
@@ -309,13 +341,14 @@ public sealed class RecoveryGiftPanel : MonoBehaviour
     }    void Update()
     {
         WarmRainArt();
-        if (!RecoveryIsolation.PlayerRelease) PollGiftHotkeys();
+        if (PanelAvailable) PollGiftHotkeys();
         if (open && giftGrid && !Player()) SetOpen(false);
         if (open && giftGrid) ReadGiftPointer();
         for(int i=runningGifts.Count-1;i>=0;i--)
         {
             var running=runningGifts[i];
             if(!running.Task.IsCompleted)continue;
+            running.Request.AwaitingActor = false;
             try {
                 status=running.Task.Result;
                 bool success=false;
@@ -348,12 +381,12 @@ public sealed class RecoveryGiftPanel : MonoBehaviour
         else cloneRosterPlayer = null;
         audience.Dispatch(this, AudienceReady);
         StartNextGift();
-        if (PanelAvailable && (open || !RecoveryIsolation.PlayerRelease || Player()) &&
+        if (PanelAvailable &&
             Keyboard.current?.f8Key.wasPressedThisFrame == true) SetOpen(!open);
         if(mod==null||tick==null)return;
         try{RecoveryAirdropTrail.Dispatching=true;try{queue.Invoke(dispatcher,null);tick.Invoke(mod,null);}finally{RecoveryAirdropTrail.Dispatching=false;}RecoveryLicensedCage.Refresh(mod);RecoveryWorkerGrounding.Refresh(mod);}catch(Exception e){status=Unwrap(e).Message;Debug.LogException(Unwrap(e));tick=null;}
     }
-    public static bool ReservesNumberKeys => RecoveryIsolation.Enabled && !RecoveryIsolation.PlayerRelease;
+    public static bool ReservesNumberKeys => PanelAvailable;
     public static bool IsReservedBinding(string path)
     {
         if(!ReservesNumberKeys || string.IsNullOrEmpty(path))return false;
@@ -542,6 +575,7 @@ public sealed class RecoveryGiftPanel : MonoBehaviour
     }
     void SetOpen(bool value)
     {
+        if (!PanelAvailable) return;
         var pause = LocalPauseSettingsService.Instance;
         if (value && Player() && pause != null && pause.IsPauseMenuOpen)
             pause.SetPauseMenuOpen(false);
@@ -574,7 +608,10 @@ public sealed class RecoveryGiftPanel : MonoBehaviour
         Newtonsoft.Json.Linq.JObject json;
         try { json=Newtonsoft.Json.Linq.JObject.Parse(string.IsNullOrWhiteSpace(payload)?"{}":payload); }
         catch(Newtonsoft.Json.JsonException) { json=new Newtonsoft.Json.Linq.JObject(); }
-        var sender=RecoveryViewerGifts.Sender.Parse(json);
+        var parsedSender=RecoveryViewerGifts.Sender.Parse(json);
+        var owner = currentGift;
+        if (name == "HotPotato") owner = simultaneous.Find(gift => gift.Name == name && gift.Sender.Event == parsedSender.Event);
+        var sender = owner != null && owner.Name == name && owner.Sender.Event == parsedSender.Event ? owner.Sender : parsedSender;
         OriginalGift=name;
         OriginalSender=sender;
         try
@@ -591,7 +628,7 @@ public sealed class RecoveryGiftPanel : MonoBehaviour
             if (name == "ReleaseJail" && RecoveryLicensedCage.Remaining > 0 && RecoveryLicensedCage.AdAvailable)
                 return "The door opens when the jail timer finishes.";
             string result = name == "Yeet" ? RecoveryYeetCannon.Queue() : handler(payload);
-            if(currentGift!=null && currentGift.Name==name) currentGift.Started=true;
+            if(owner != null && owner.Name == name) owner.Started = name != "HotPotato" || owner.Actor;
             if(tracksHay)
             {
                 var target=NativeHayTarget(name,queue);
@@ -699,6 +736,8 @@ public sealed class RecoveryGiftPanel : MonoBehaviour
         if(show?.GetType().Name!=expected)yield break;
         if(name!="HayRain")sender.Model=RecoveryHoleSphere.AnchorFor(show);
         sender.JobProgress=()=>Math.Max(0,Math.Min(end,(long)done.GetValue(job))-start);
+        if (end > start)
+            sender.TrackLeaderboardMeasurement(name != "BlackHole", sender.JobProgress, end - start);
     }
     Func<string,string> externalAirdrop;
     string QueueExternalGift(string name,string payload)
@@ -713,7 +752,7 @@ public sealed class RecoveryGiftPanel : MonoBehaviour
         return Task.Run(() => route(payload));
     }
     public bool Trigger(string name,string payload) => QueueCopies(name,payload,1);
-    internal bool QueueCopies(string name,string payload,int copies,bool audienceReward=false)
+    internal bool QueueCopies(string name,string payload,int copies,bool audienceReward=false,bool liveGift=false)
     {
         
         if (string.Equals(name,"HayEngraving",StringComparison.OrdinalIgnoreCase)) name="HayEngraving";
@@ -737,6 +776,7 @@ public sealed class RecoveryGiftPanel : MonoBehaviour
         {
             var json=Newtonsoft.Json.Linq.JObject.Parse(payload);
             var sender=RecoveryViewerGifts.Sender.Parse(json);
+            sender.CountsForLeaderboard = liveGift && !audienceReward && !string.IsNullOrEmpty(sender.Event);
             if(viewers==null||!viewers.Accept(sender)){status="Duplicate gift event";return false;}
             if (copies > 1)
             {
@@ -759,9 +799,14 @@ public sealed class RecoveryGiftPanel : MonoBehaviour
     {
         if (LocalPauseSettingsService.Instance?.IsPauseMenuOpen == true) return;
         var pile = HaystackDirector.ActiveLocalDirector;
-        if (pendingSahur != null)
+        for (int i = simultaneous.Count - 1; i >= 0; i--)
         {
-            if (sahur && sahur.CanHit) return;
+            var gift = simultaneous[i];
+            if (!gift.BelongsTo(pile) || (!gift.AwaitingActor && !gift.ActiveActor && gift != pendingSahur)) simultaneous.RemoveAt(i);
+        }
+        if (pendingSahur != null && (!sahur || !sahur.CanHit))
+        {
+            simultaneous.Remove(pendingSahur);
             if (sahur) Destroy(sahur.gameObject);
             InsertPending(pendingSahur);
             queuedCopies++;
@@ -788,24 +833,35 @@ public sealed class RecoveryGiftPanel : MonoBehaviour
         }
         if (!pile || !pile.IsServer || pile.IsVictory || CampaignVanHub.ResettingGiftWorld || giftQueue.Count == 0 ||
             pile.PrizePlaying || pile.IsPileResetting || ProductionCanvasHud.CoveringFarm) return;
-        if (Time.unscaledTime < nextGiftStart || GiftPlaying) return;
+        if (Time.unscaledTime < nextGiftStart || ExclusiveGiftPlaying) return;
         var player=Player();
         if (!player || !player.ViewCamera || player.IsRagdollActive || player.IsOnRescueRope) return;
         var readyNode=giftQueue.First;
-        int highestPriority=readyNode.Value.Priority;
-        while(readyNode!=null && readyNode.Value.RetryAt>Time.unscaledTime)
-            readyNode=readyNode.Next;
-        if(readyNode==null || readyNode.Value.Priority!=highestPriority)return;
-        var request=readyNode.Value;
-        if (IsCommentCourier(request) && Time.unscaledTime < nextCommentCourierAttempt) return;
+        while (readyNode != null)
+        {
+            var candidate = readyNode.Value;
+            if (candidate.RetryAt <= Time.unscaledTime && CanStartType(candidate.Name) &&
+                (!IsCommentCourier(candidate) || Time.unscaledTime >= nextCommentCourierAttempt)) break;
+            readyNode = readyNode.Next;
+        }
+        if (readyNode == null) { nextGiftStart = Time.unscaledTime + .1f; return; }
+        var request = readyNode.Value;
         if (request.Remaining > 1) request = request.TakeOne();
         else giftQueue.Remove(readyNode);
         request.Started=false;
         request.Pile = pile;
         request.PileGeneration = pile.GiftPileGeneration;
+        request.Sender.BindLeaderboard(pile, viewers);
         queuedCopies--;
         nextGiftStart = Time.unscaledTime + GiftStartInterval;
-        currentGift=request;
+        if (ActiveLimit(request.Name) > 0)
+        {
+            currentGift = null;
+            request.Actor = null;
+            request.AwaitingActor = false;
+            simultaneous.Add(request);
+        }
+        else currentGift = request;
         effectRoot=null;
         Debug.Log("[GiftQueue] Starting "+request.Name+" at "+Time.time);
         if(request.Name==RecoveryRapidSweep.GiftName) StartCoroutine(RunRapidSweep(player,pile,request));
@@ -826,6 +882,8 @@ public sealed class RecoveryGiftPanel : MonoBehaviour
 
     void RetryUnstarted(GiftRequest request)
     {
+        simultaneous.Remove(request);
+        request.AwaitingActor = false;
         request.RetryAt=Time.unscaledTime+1f;
         Debug.Log("[GiftQueue] Retrying "+request.Name+" event="+request.Sender.Event);
         InsertPending(request);
@@ -917,6 +975,7 @@ public sealed class RecoveryGiftPanel : MonoBehaviour
             {
                 request.Started=true;
                 Debug.Log("[RecoveryGiftConcurrent] Started HayBlower");
+                request.Actor = blowerAnchor;
                 var blower = blowerAnchor.GetComponent<RecoveryHayBlower>();
                 blower.GiftSender=request.Sender;
                 viewers.Present(request.Name, request.Sender, RecoveryHayBlower.SprayDuration + RecoveryGiftSpawnSmoke.LeadTime, blower.BadgeAnchor);
@@ -927,7 +986,7 @@ public sealed class RecoveryGiftPanel : MonoBehaviour
         }
         if (request.Name == "Airdrop")
         {
-            StartCoroutine(RecoveryAirdropTrail.EnsureFlyby(HaystackDirector.ActiveLocalDirector, viewers, request.Sender, () => RetryUnstarted(request)));
+            StartCoroutine(RecoveryAirdropTrail.EnsureFlyby(HaystackDirector.ActiveLocalDirector, viewers, request.Sender, () => RetryUnstarted(request), plane => { request.Actor = plane; request.Started = true; }));
             return;
         }
         if(request.Name=="HayRain")
@@ -965,7 +1024,7 @@ public sealed class RecoveryGiftPanel : MonoBehaviour
             pendingSahur = request;
             strike.OnHit = () => { if (sahur == strike) pendingSahur = null; Debug.Log("[GiftApplied] Sahur "+request.Sender.Event); };
             strike.Begin(player);
-            effectRoot=strike.transform;
+            request.Actor=strike.transform;
             request.Started=true;
             viewers.Present(request.Name,request.Sender,2,strike.SenderAnchor);
         }
@@ -1002,7 +1061,7 @@ public sealed class RecoveryGiftPanel : MonoBehaviour
             }
             audience.ReportCourier(request.Sender.Event, true);
             courier.GiftSender=request.Sender;
-            effectRoot=courier.transform;
+            request.Actor=courier.transform;
             request.Started=true;
             viewers.Present(request.Name,request.Sender,RecoveryHayCourier.DeliveryTime+5f,courier.HeadAnchor);
         }
@@ -1017,7 +1076,7 @@ public sealed class RecoveryGiftPanel : MonoBehaviour
             }
             if (clones.PreparingRoster || clones.ActiveCount > 0)
             {
-                InsertPending(request); queuedCopies++;
+                RetryUnstarted(request);
                 return;
             }
             var leader=clones.Spawn(player,HaystackDirector.ActiveLocalDirector,request.Sender);
@@ -1026,6 +1085,8 @@ public sealed class RecoveryGiftPanel : MonoBehaviour
                 RetryUnstarted(request);
                 return;
             }
+            request.SquadOwner=clones;
+            request.Actor=leader;
             request.Started=true;
             RecoveryGiftSound.Play("clone-work", player.transform.position, player.transform, .48f);
             viewers.Present(request.Name,request.Sender,RecoveryStreamerClones.Duration,leader);
@@ -1058,6 +1119,7 @@ public sealed class RecoveryGiftPanel : MonoBehaviour
         }
         else
         {
+            request.AwaitingActor = request.Name == "HotPotato";
             var task = Task.Run(() => request.Handler(request.Payload));
             runningGifts.Add(new RunningGift{Request=request,Name=request.Name,Sender=request.Sender,Task=task});
         }
@@ -1093,7 +1155,7 @@ public sealed class RecoveryGiftPanel : MonoBehaviour
                 GUI.depth = priorDepth;
             }
         }
-        if(RecoveryIsolation.PlayerRelease || !open)return;
+        if(!PanelAvailable || !open)return;
         GUILayout.BeginArea(new Rect(Screen.width-390,10,380,Screen.height-20),GUI.skin.box);
         if(GUILayout.Button(RecoveryGiftPreviewLabels.Get(0)))SetOpen(false);
         GUILayout.Label(RecoveryGiftPreviewLabels.Get(1));

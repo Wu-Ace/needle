@@ -34,6 +34,10 @@ namespace NeedleInAHaystack.Gameplay
 		}
 
 		private const int MaxRebuildsPerFrame = 6;
+        private float[] sortDistances;
+        private static int budgetFrame = -1;
+        private static long rebuildTicks;
+        internal const double FarRebuildMilliseconds = 1.0;
 
 		internal const float FarRebuildDistance = 50f;
 
@@ -162,7 +166,9 @@ namespace NeedleInAHaystack.Gameplay
 			bool flag = maximum == 6 && players.Count > 0;
 			if (dirtyList.Count > 1 && players.Count > 0)
 			{
-				dirtyList.Sort((int a, int b) => NearestPlayerSqr(a).CompareTo(NearestPlayerSqr(b)));
+                if (sortDistances == null || sortDistances.Length != dirty.Length) sortDistances = new float[dirty.Length];
+                foreach (int chunk in dirtyList) sortDistances[chunk] = NearestPlayerSqr(chunk);
+				dirtyList.Sort((int a, int b) => sortDistances[a].CompareTo(sortDistances[b]));
 			}
 			rebuildNow.Clear();
 			for (int num = 0; num < dirtyList.Count; num++)
@@ -226,10 +232,19 @@ namespace NeedleInAHaystack.Gameplay
 
 		private void RebuildListed(bool deferFar)
 		{
+            if (budgetFrame != Time.frameCount) { budgetFrame = Time.frameCount; rebuildTicks = 0; }
+            long started = System.Diagnostics.Stopwatch.GetTimestamp();
+            long allowance = (long)(System.Diagnostics.Stopwatch.Frequency * FarRebuildMilliseconds / 1000.0);
 			bakeNow.Clear();
 			bakeLater.Clear();
 			foreach (int item in rebuildNow)
 			{
+                // Player-contact chunks remain immediate; only distant work can wait.
+                if (deferFar && NearestPlayerSqr(item) > 256f &&
+                    rebuildTicks + System.Diagnostics.Stopwatch.GetTimestamp() - started >= allowance) {
+                    dirtyList.Add(item);
+                    continue;
+                }
 				dirty[item] = false;
 				if (BuildChunk(item))
 				{
@@ -259,6 +274,7 @@ namespace NeedleInAHaystack.Gameplay
 				JobHandle.ScheduleBatchedJobs();
 				baking.AddRange(bakeLater);
 			}
+            rebuildTicks += System.Diagnostics.Stopwatch.GetTimestamp() - started;
 		}
 
 		private NativeArray<EntityId> GatherMeshes(List<int> list)

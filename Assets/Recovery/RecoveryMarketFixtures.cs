@@ -198,9 +198,7 @@ internal static class RecoveryMarketFixtures
             info.font=GameUiTypography.MainFont;
             GameUiTypography.Apply(info);
             info.fontSize=id==5?1.18f:1.65f;
-            info.alignment=left?TextAlignmentOptions.Right:TextAlignmentOptions.Left;
-            info.outlineWidth=.18f;
-            info.outlineColor=Color.black;
+            info.alignment=left?TextAlignmentOptions.Right:TextAlignmentOptions.Left;
             info.text=PrizeDescription(id,GameLocalization.CurrentCode.StartsWith("zh"));
             prizeBadges[i]=badge;
             edge+=SectorDegrees(i);
@@ -259,8 +257,7 @@ internal static class RecoveryMarketFixtures
         prompt.font=GameUiTypography.MainFont;
         GameUiTypography.Apply(prompt);
         prompt.fontSize=3;prompt.rectTransform.sizeDelta=new Vector2(9,.7f);
-        prompt.alignment=TextAlignmentOptions.Center;prompt.color=Color.white;
-        prompt.outlineWidth=.2f;prompt.outlineColor=Color.black;
+        prompt.alignment=TextAlignmentOptions.Center;prompt.color=Color.white;
         Started=float.NegativeInfinity;startAngle=spinDegrees=0;
         GameLocalization.LanguageChanged -= RefreshPromptLanguage;
         GameLocalization.LanguageChanged += RefreshPromptLanguage;

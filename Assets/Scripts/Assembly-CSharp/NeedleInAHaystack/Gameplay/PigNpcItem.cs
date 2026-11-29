@@ -586,6 +586,34 @@ namespace NeedleInAHaystack.Gameplay
 			return false;
 		}
 
+        internal bool IsChestCarryPig { get; private set; }
+        private float nextChestMeal;
+        private float shoulderLiftStarted;
+
+        internal void ConfigureChestCarryPigServer(Vector3 home, int seed)
+        {
+            ConfigureBeforeSpawnServer(home, seed, visitsDome: false);
+            IsChestCarryPig = true;
+        }
+
+        private Pose ChestShoulderPose(HandheldItemController holder)
+        {
+            var root = holder.transform;
+            float lift = Mathf.SmoothStep(0f, 1f, (Time.unscaledTime - shoulderLiftStarted) / .32f);
+            Vector3 shoulder = Vector3.Lerp(new Vector3(.23f, .92f, .5f), new Vector3(.37f, 1.48f, .04f), lift);
+            return new Pose(root.TransformPoint(shoulder), root.rotation * Quaternion.Euler(0f, 180f, -8f));
+        }
+
+        protected override bool TryGetFilmedObserverPose(HandheldItemController holder, out Pose pose)
+        {
+            if (IsChestCarryPig && holder != null)
+            {
+                pose = ChestShoulderPose(holder);
+                return true;
+            }
+            return base.TryGetFilmedObserverPose(holder, out pose);
+        }
+
 		public void ConfigureBeforeSpawnServer(Vector3 home, int seed, bool visitsDome)
 		{
 			if (base.IsSpawned)
@@ -904,6 +932,7 @@ namespace NeedleInAHaystack.Gameplay
 
 		public override Pose GetHeldPose(HandheldItemController holder, bool authoritativeServerPose)
 		{
+            if (IsChestCarryPig && holder != null) return ChestShoulderPose(holder);
 			Pose heldPose = base.GetHeldPose(holder, authoritativeServerPose);
 			float num = PigHopMotion.Smooth01(authoritativeServerPose ? ResolveServerCharge01() : ResolveOwnerCharge01()) * 0.16f;
 			heldPose.position -= heldPose.rotation * Vector3.forward * num;
@@ -962,6 +991,7 @@ namespace NeedleInAHaystack.Gameplay
 
 		protected override void OnPickedUpServer(HandheldItemController holder, HandSide hand)
 		{
+            shoulderLiftStarted = Time.unscaledTime;
 			CancelGrazingServer();
 			serverHopStartedAt = -1.0;
 			networkHopStartedAt.Value = -1.0;
@@ -1053,7 +1083,20 @@ namespace NeedleInAHaystack.Gameplay
 				return;
 			}
 			UpdateSatietyServer();
-			TryEatNearbyHayServer();
+            if (IsChestCarryPig)
+            {
+                if (!base.Body.isKinematic) RecoverDynamicBodyServer();
+                if (Time.time >= nextChestMeal && TryGetGroundSupportServer(out _) &&
+                    Mathf.Abs(base.Body.linearVelocity.y) < .65f)
+                {
+                    nextChestMeal = Time.time + HaystackDirector.NormalHandGrabInterval;
+                    var director = HaystackDirector.ActiveServerDirector;
+                    if (director && director.TryFeedChestPigServer(transform.position, transform.forward))
+                        PlayPigEatRpc();
+                }
+                return;
+            }
+            TryEatNearbyHayServer();
 			if (!base.Body.isKinematic)
 			{
 				RecoverDynamicBodyServer();

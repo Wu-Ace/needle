@@ -11,7 +11,7 @@ namespace NeedleInAHaystack.Gameplay
 				HayTool.Bazooka => "Bomb Launcher", 
 				HayTool.Megaphone => "Megaphone", 
 				HayTool.Fan => "Fan", 
-				HayTool.BaleLauncher => "Bale Launcher",
+				HayTool.BaleLauncher => "Cyclone Collector",
                 HayTool.GravityHarvester => "Gravity Harvester",
                 HayTool.Laser => "Laser", 
 				HayTool.Balloon => "Balloon", 

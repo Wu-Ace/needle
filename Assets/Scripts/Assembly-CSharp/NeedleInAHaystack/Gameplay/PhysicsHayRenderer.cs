@@ -60,6 +60,15 @@ namespace NeedleInAHaystack.Gameplay
         private readonly List<int> clippedChunks = new List<int>();
         private readonly Vector2[] clippedCells = new Vector2[1024];
         private GraphicsBuffer cameraHeights;
+        private int displayRevision, cachedRevision = -1, cachedCamera;
+        private Vector3 cachedEye;
+        private Vector4 cachedWindow;
+        private bool windowCached;
+        private Camera[] activeCameras = new Camera[8];
+        private readonly List<Plane[]> animationViews = new List<Plane[]>();
+        private int animationViewCount;
+        private PhysicsPlayerController[] interactionPlayers;
+        private float nextInteractionScan;
 
         private GraphicsBuffer SelectCameraHeights(Camera camera)
         {
@@ -72,6 +81,11 @@ namespace NeedleInAHaystack.Gameplay
             float lengthSquared = arm.sqrMagnitude;
             if (lengthSquared < .04f || lengthSquared > 900f) return heights;
             float radius = Mathf.Min(window.w, 3f);
+            if (windowCached && cachedCamera == camera.GetInstanceID() && cachedRevision == displayRevision &&
+                cachedEye.Equals(eye) && cachedWindow.Equals(window)) return broadcastHeights;
+            windowCached = true;
+            cachedCamera = camera.GetInstanceID(); cachedRevision = displayRevision;
+            cachedEye = eye; cachedWindow = window;
             Vector3 margin = new Vector3(radius,0,radius);
             field.TryCellAt(Vector3.Min(eye,subject)-margin,out int left,out int bottom);
             field.TryCellAt(Vector3.Max(eye,subject)+margin,out int right,out int top);
@@ -87,6 +101,7 @@ namespace NeedleInAHaystack.Gameplay
                 bool changed=false;
                 System.Array.Copy(shown,chunk*1024,clippedCells,0,1024);
                 for(int cell=0;cell<1024;cell++) {
+                    if (clippedCells[cell].x <= 0f) continue;
                     Vector3 point=field.CellCenter(cx*32+cell%32,cz*32+cell/32);
                     Vector2 delta=new Vector2(point.x,point.z)-start;
                     float t=Vector2.Dot(delta,arm)/lengthSquared;
@@ -127,6 +142,9 @@ namespace NeedleInAHaystack.Gameplay
 		private bool[] chunkHasHay;
 
 		private bool[] chunkMoving;
+        private ushort[] movingCellOffsets;
+        private int[] movingCellCounts;
+        private float[] settledCellTop;
 
 		private float[] chunkTop;
 
@@ -210,6 +228,9 @@ namespace NeedleInAHaystack.Gameplay
 				shown = new Vector2[cellCount];
 				chunkHasHay = new bool[num];
 				chunkMoving = new bool[num];
+                movingCellOffsets = new ushort[cellCount];
+                movingCellCounts = new int[num];
+                settledCellTop = new float[num];
 				chunkTop = new float[num];
 				movingChunks.Clear();
 				chunkGroundLow = new float[num];
@@ -240,6 +261,7 @@ namespace NeedleInAHaystack.Gameplay
 
 		public void UploadChunks(List<int> dirtyChunks)
 		{
+            displayRevision++;
 			if (field == null || heights == null)
 			{
 				return;
@@ -285,6 +307,7 @@ namespace NeedleInAHaystack.Gameplay
 
 		private void UploadGround()
 		{
+            displayRevision++;
 			uploadedGroundVersion = field.GroundVersion;
 			int num = 32;
 			int chunksPerSide = field.ChunksPerSide;
@@ -324,10 +347,15 @@ namespace NeedleInAHaystack.Gameplay
 			float[] array = target;
 			Vector2[] array2 = shown;
 			float num3 = 0f;
-			for (int i = num; i < num2; i++)
+            int movingCount = 0;
+            float fixedTop = 0f;
+            for (int i = num; i < num2; i++)
 			{
 				float num4 = array[i];
 				float x = array2[i].x;
+                if (x != num4 || array2[i].y != 0f)
+                    movingCellOffsets[num + movingCount++] = (ushort)(i - num);
+                else if (x > fixedTop) fixedTop = x;
 				if (x > num4)
 				{
 					num4 = x;
@@ -337,7 +365,9 @@ namespace NeedleInAHaystack.Gameplay
 					num3 = num4;
 				}
 			}
-			chunkHasHay[chunk] = num3 > 0f;
+			movingCellCounts[chunk] = movingCount;
+            settledCellTop[chunk] = fixedTop;
+            chunkHasHay[chunk] = num3 > 0f;
 			chunkTop[chunk] = num3;
 		}
 
@@ -387,6 +417,8 @@ namespace NeedleInAHaystack.Gameplay
 				return;
 			}
 			float num = 1f - Mathf.Exp((0f - deltaTime) / 0.08f);
+            PrepareAnimationViews();
+            displayRevision++;
 			float num2 = 1f - Mathf.Exp((0f - deltaTime) / 0.22f);
 			float b = 0.25f * deltaTime;
 			float num3 = Mathf.Exp((0f - deltaTime) / 0.4f);
@@ -394,7 +426,7 @@ namespace NeedleInAHaystack.Gameplay
 			{
 				int num5 = movingChunks[num4];
 				int num6 = num5 * 1024;
-				if (animationEyeKnown && ChunkDistanceSqr(num5, animationEye) > 1600f)
+				if ((animationEyeKnown && ChunkDistanceSqr(num5, animationEye) > 1600f) || CanFinishHiddenAnimation(num5))
 				{
 					for (int i = num6; i < num6 + 1024; i++)
 					{
@@ -407,10 +439,13 @@ namespace NeedleInAHaystack.Gameplay
 				}
 				else
 				{
-					bool flag = false;
-					float num7 = 0f;
-					for (int j = num6; j < num6 + 1024; j++)
-					{
+					int survivors = 0;
+                    float num7 = settledCellTop[num5];
+                    int movingCount = movingCellCounts[num5];
+                    for (int n = 0; n < movingCount; n++)
+                    {
+                        ushort offset = movingCellOffsets[num6 + n];
+                        int j = num6 + offset;
 						Vector2 vector = shown[j];
 						float num8 = target[j] - vector.x;
 						if (num8 != 0f)
@@ -428,7 +463,9 @@ namespace NeedleInAHaystack.Gameplay
 						{
 							vector.y = 0f;
 						}
-						flag |= vector.x != target[j] || vector.y > 0f;
+						if (vector.x != target[j] || vector.y > 0f)
+                            movingCellOffsets[num6 + survivors++] = offset;
+                        else if (vector.x > settledCellTop[num5]) settledCellTop[num5] = vector.x;
 						shown[j] = vector;
 						float num9 = ((target[j] > vector.x) ? target[j] : vector.x);
 						if (num9 > num7)
@@ -439,7 +476,8 @@ namespace NeedleInAHaystack.Gameplay
 					heights.SetData(shown, num6, num6, 1024); broadcastHeights?.SetData(shown,num6,num6,1024);
 					chunkHasHay[num5] = num7 > 0f;
 					chunkTop[num5] = num7;
-					if (!flag)
+					movingCellCounts[num5] = survivors;
+                    if (survivors == 0)
 					{
 						chunkMoving[num5] = false;
 						movingChunks.RemoveAt(num4);
@@ -447,6 +485,46 @@ namespace NeedleInAHaystack.Gameplay
 				}
 			}
 		}
+
+        private void PrepareAnimationViews()
+        {
+            int count = Camera.allCamerasCount;
+            if (activeCameras.Length < count) activeCameras = new Camera[count];
+            count = Camera.GetAllCameras(activeCameras);
+            animationViewCount = 0;
+            for (int i = 0; i < count; i++) {
+                var camera = activeCameras[i];
+                if (!camera || !camera.isActiveAndEnabled || (camera.cullingMask & (1 << gameObject.layer)) == 0) continue;
+                if (animationViews.Count <= animationViewCount) animationViews.Add(new Plane[6]);
+                GeometryUtility.CalculateFrustumPlanes(camera, animationViews[animationViewCount++]);
+            }
+            if (interactionPlayers == null || Time.unscaledTime >= nextInteractionScan) {
+                interactionPlayers = Object.FindObjectsByType<PhysicsPlayerController>(FindObjectsSortMode.None);
+                nextInteractionScan = Time.unscaledTime + .25f;
+            }
+        }
+
+        private bool CanFinishHiddenAnimation(int chunk)
+        {
+            // HeightOrZero is also used for interaction: never snap near a player.
+            if (animationViewCount == 0 || interactionPlayers == null || interactionPlayers.Length == 0) return false;
+            foreach (var player in interactionPlayers)
+                if (player && ChunkDistanceSqr(chunk, player.transform.position) < 256f) return false;
+            float size = 6.4f;
+            var corner = field.Origin + new Vector3(chunk % field.ChunksPerSide * size,
+                chunkGroundLow[chunk], chunk / field.ChunksPerSide * size);
+            float top = chunkTop[chunk] + chunkGroundHigh[chunk] - chunkGroundLow[chunk];
+            var bounds = new Bounds(corner + new Vector3(size * .5f, top * .5f, size * .5f),
+                new Vector3(size + 2f, top + 2f, size + 2f));
+            for (int i = 0; i < animationViewCount; i++)
+                if (GeometryUtility.TestPlanesAABB(animationViews[i], bounds)) return false;
+            // Queries use shown heights too. Only discard the purely visual motion tail;
+            // do not accelerate a hidden height transition and change gift sampling.
+            int start = chunk * 1024;
+            for (int i = start; i < start + 1024; i++)
+                if (shown[i].x != target[i]) return false;
+            return true;
+        }
 
 		private void DrawForCamera(ScriptableRenderContext context, Camera camera)
 		{
@@ -633,6 +711,7 @@ namespace NeedleInAHaystack.Gameplay
 
 		private void Release()
 		{
+            windowCached = false; cachedRevision = -1;
 			broadcastHeights?.Dispose(); broadcastHeights=null; clippedChunks.Clear();
             heights?.Dispose();
 			heights = null;

@@ -195,6 +195,13 @@ internal sealed class RecoveryDrawPrize : MonoBehaviour
             orbitYaw=Mathf.Repeat(orbitYaw+delta.x*.16f,360f);
             orbitPitch=Mathf.Clamp(orbitPitch-delta.y*.16f,-22f,82f);
         }
+        if (kind == 4 && (!input || Cursor.lockState != CursorLockMode.Locked))
+        {
+            start += Time.deltaTime;
+            next += Time.deltaTime;
+            marker.gameObject.SetActive(false);
+            return;
+        }
         bool firing=input && Mouse.current.leftButton.isPressed;
         if(!model){Build();model.gameObject.SetActive(kind==1 || kind==4);}
         if(kind==1 || kind==4){

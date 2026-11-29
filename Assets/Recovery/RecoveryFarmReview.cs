@@ -600,11 +600,16 @@ public sealed class RecoveryFarmReview : MonoBehaviour
                 int beforeDraw = HaystackDirector.Clearing.likesPerDraw - 1;
                 if (beforeDraw > 0)
                     pass &= panel.ReceiveAudience("like-wheel","before","AudienceLike",beforeDraw,null,"First viewer",null);
+                // ReceiveAudience queues likes for the next game update.
+                float beforeDeadline = Time.realtimeSinceStartup + 4f;
+                while (pile.LikeRemainder != beforeDraw && Time.realtimeSinceStartup < beforeDeadline) yield return null;
                 pass &= pile.DrawCredits == initial && !pile.RunningToWheel && pile.LikeRemainder == beforeDraw;
                 yield return new WaitForEndOfFrame();
                 ScreenCapture.CaptureScreenshot(Path.Combine(output,"before-draw.png"));
                 yield return null;
                 pass &= panel.ReceiveAudience("like-wheel","threshold","AudienceLike",1,null,"Chestnut",null);
+                float awardDeadline = Time.realtimeSinceStartup + 4f;
+                while (pile.DrawCredits == initial && Time.realtimeSinceStartup < awardDeadline) yield return null;
                 pass &= pile.DrawCredits == initial+1 && pile.RunningToWheel && Time.unscaledTime < pile.LikeToastUntil && pile.LikeRemainder == 0;
             }
             File.AppendAllText(Path.Combine(output,"run.txt"),$"threshold={pass} initialDistance={distance:F2} stand={stand}\n");
@@ -834,8 +839,11 @@ public sealed class RecoveryFarmReview : MonoBehaviour
                 yield return new WaitForSecondsRealtime(.8f);
                 var tool=pile.GetEquippedTool(host.OwnerClientId);
                 var expected=new[]{HayTool.Hands,HayTool.Bucket,HayTool.Shovel,HayTool.Blower,HayTool.Laser}[tier];
-                var model=GameObject.Find("Equipped "+expected+" Presentation ["+host.OwnerClientId+"]/Workshop model");
-                bool ok=tool==expected && (timedTool || gift=="BucketBalance" || tier==0 || model);
+                var model=host.transform.Find("Held workshop "+expected+"/Workshop model");
+                bool visible=model && Array.Exists(model.GetComponentsInChildren<MeshRenderer>(), renderer =>
+                    renderer.enabled && !renderer.forceRenderingOff && renderer.isVisible &&
+                    renderer.TryGetComponent<MeshFilter>(out var filter) && filter.sharedMesh);
+                bool ok=tool==expected && (timedTool || gift=="BucketBalance" || tier==0 || visible);
                 passed &= ok;
                 File.AppendAllText(Path.Combine(output,"run.txt"),tier+" "+tool+" score="+pile.ClearingScore+" model="+(bool)model+" pass="+ok+"\n");
                 var edge=pile.DomeCenterWorld+Vector3.back*(pile.DomeRadius*.75f);
