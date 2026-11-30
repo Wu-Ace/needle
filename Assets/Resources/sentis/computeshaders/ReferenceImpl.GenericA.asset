@@ -1,0 +1,196 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!72 &7200000
+ComputeShader:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_Name: ReferenceImpl.GenericA
+  variants:
+  - serializedVersion: 2
+    targetRenderer: 2
+    targetLevel: 0
+    kernels:
+    - serializedVersion: 3
+      name: Transpose
+      uniqueVariants:
+      - serializedVersion: 2
+        cbVariantIndices: 00000000
+        cbs:
+        - name: $Globals
+          generatedName:
+          bindPoint: 0
+          samplerBindPoint: -1
+          texDimension: -1
+          resType: 0
+        textures: []
+        builtinSamplers: []
+        inBuffers:
+        - name: Xptr
+          generatedName:
+          bindPoint: 0
+          samplerBindPoint: -1
+          texDimension: -1
+          resType: 0
+        outBuffers:
+        - name: Optr
+          generatedName:
+          bindPoint: 0
+          samplerBindPoint: -1
+          texDimension: -1
+          resType: 0
+        code: 44584243d51e4e5f4df4b3ac1fc7c16d3b03649c0100000088030000030000002c0000003c0000004c0000004953474e0800000000000000080000004f53474e080000000000000008000000534845583403000050000500cd0000006a08000159080004468e20000000000019000000a20000040070100000000000040000009e00000400e0110000000000040000005f0000023200020068000002020000009b0000044000000001000000010000002300000812001000000000001a80200000000000170000001a0002000a0002004f00000822001000000000000a001000000000002a80200000000000170000001f0004031a001000000000001e00000822001000000000000a802000000000001800000001400000ffffffff1e00000942001000000000000a8020804100000000000000180000000140000008000000360000058200100000000000014000000000000036000005120010000100000001400000010000003600000522001000010000001a001000000000003000000121000007420010000100000001400000000000001a00100001000000030004032a001000010000001e00000a42001000010000002a001000000000000a80200600000000100000001a001000010000004e00000b820010000100000000d000000a001000000000000a80200600000000080000002a001000010000004e00000a00d0000082001000010000003a001000010000000a802004000000002a001000010000002300000982001000000000000a001000010000003a001000010000003a001000000000002600000a00d0000012001000010000000a001000010000000a802004000000002a001000010000001e00000722001000010000001a0010000100000001400000ffffffff160000011e00000a22001000000000002a001000000000000a80200600000000100000001a001000010000004e00000b420010000000000000d000000a001000000000000a80200600000000080000001a001000000000004e00000a00d0000022001000000000002a001000000000000a802004000000001a001000000000002300000922001000000000000a001000010000001a001000000000003a00100000000000a700008b022300808399190012001000000000000a0010000000000001400000000000000670100000000000a800000912e01100000000001a0010000000000001400000000000000a00100000000000150000013e000001
+        threadGroupSize: 400000000100000001000000
+        requirements: 50241
+        keywords: []
+        isCompiled: 0
+      variantIndices:
+      - : 0
+      globalKeywords: []
+      localKeywords: []
+      dynamicKeywords: []
+    - serializedVersion: 3
+      name: InstanceNormalizationTail
+      uniqueVariants:
+      - serializedVersion: 2
+        cbVariantIndices: 01000000
+        cbs:
+        - name: $Globals
+          generatedName:
+          bindPoint: 0
+          samplerBindPoint: -1
+          texDimension: -1
+          resType: 0
+        textures: []
+        builtinSamplers: []
+        inBuffers:
+        - name: Xptr
+          generatedName:
+          bindPoint: 0
+          samplerBindPoint: -1
+          texDimension: -1
+          resType: 0
+        - name: Sptr
+          generatedName:
+          bindPoint: 1
+          samplerBindPoint: -1
+          texDimension: -1
+          resType: 0
+        - name: Bptr
+          generatedName:
+          bindPoint: 2
+          samplerBindPoint: -1
+          texDimension: -1
+          resType: 0
+        - name: Wptr
+          generatedName:
+          bindPoint: 3
+          samplerBindPoint: -1
+          texDimension: -1
+          resType: 0
+        outBuffers:
+        - name: Optr
+          generatedName:
+          bindPoint: 0
+          samplerBindPoint: -1
+          texDimension: -1
+          resType: 0
+        code: 445842431c023cbf822b6b19b96988ff38ee9f87010000008c030000030000002c0000003c0000004c0000004953474e0800000000000000080000004f53474e080000000000000008000000534845583803000050000500ce0000006a08000159000004468e20000000000019000000a2000004007010000000000004000000a2000004007010000100000004000000a2000004007010000200000004000000a20000040070100003000000040000009e00000400e0110000000000040000005f0000023200020068000002020000009b0000044000000001000000010000002300000812001000000000001a80200000000000170000001a0002000a0002005000000822001000000000000a001000000000002a80200000000000170000001f0004031a001000000000003e000001150000014e000009220010000000000000d000000a001000000000002a80200000000000180000004e00000900d0000042001000000000001a001000000000001a80200000000000180000002900000782001000000000001a001000000000000140000001000000a700008b022300808399190082001000000000003a00100000000000014000000000000006701000030000008c00000b2200100000000000014000001f00000001400000010000001a001000000000000140000001000000a700008b022300808399190022001000000000001a0010000000000001400000000000000670100003000000a700008b022300808399190012001000010000002a0010000000000001400000000000000670100001000000a700008b022300808399190042001000000000002a00100000000000014000000000000006701000020000000000000822001000000000001a001000000000003a80200000000000170000004b00000522001000000000001a001000000000000e00000a2200100000000000024000000000803f0000803f0000803f0000803f1a00100000000000a700008b022300808399190022001000010000000a00100000000000014000000000000006701000000000003800000782001000000000001a001000000000003a001000000000003200000a22001000000000001a001000010000001a001000000000003a00108041000000000000003200000922001000000000001a001000000000000a001000010000002a00100000000000a800000912e01100000000000a0010000000000001400000000000001a001000000000003e000001
+        threadGroupSize: 400000000100000001000000
+        requirements: 50241
+        keywords: []
+        isCompiled: 0
+      variantIndices:
+      - : 0
+      globalKeywords: []
+      localKeywords: []
+      dynamicKeywords: []
+    constantBuffers:
+    - name: $Globals
+      byteSize: 400
+      params:
+      - name: shapeX
+        type: 1
+        offset: 0
+        arraySize: 8
+        rowCount: 1
+        colCount: 1
+      - name: stridesX
+        type: 1
+        offset: 128
+        arraySize: 8
+        rowCount: 1
+        colCount: 1
+      - name: permutations
+        type: 1
+        offset: 256
+        arraySize: 8
+        rowCount: 1
+        colCount: 1
+      - name: unrolledDispatchArgs
+        type: 5
+        offset: 372
+        arraySize: 0
+        rowCount: 1
+        colCount: 2
+      - name: rank
+        type: 1
+        offset: 384
+        arraySize: 0
+        rowCount: 1
+        colCount: 1
+    - name: $Globals
+      byteSize: 400
+      params:
+      - name: unrolledDispatchArgs
+        type: 5
+        offset: 372
+        arraySize: 0
+        rowCount: 1
+        colCount: 2
+      - name: epsilon
+        type: 0
+        offset: 380
+        arraySize: 0
+        rowCount: 1
+        colCount: 1
+      - name: channels
+        type: 1
+        offset: 388
+        arraySize: 0
+        rowCount: 1
+        colCount: 1
+      - name: spatialDims
+        type: 1
+        offset: 392
+        arraySize: 0
+        rowCount: 1
+        colCount: 1
+    resourcesResolved: 1
+    compilerPlatform: 0
+    needsReflectionData: 0
+  m_CompilationContext:
+    serializedVersion: 2
+    buildTarget:
+      platform: 0
+      subTarget: 0
+      extendedPlatform: 0
+      isEditor: 0
+    platformGroup: 0
+    sourceFileName:
+    source:
+    sourceFile:
+    kernels: []
+    kernelMacros: []
+    prunedKeywords: []
+    compilationFlags: 0
+    supportedAPIs: 0
+    useDxcAPIs: 0
+    neverUseDxcAPIs: 0
+    includeHash0: 0
+    includeHash1: 0
+    includeHash2: 0
+    includeHash3: 0
+    buildTargetAPIMask: 0
+  errors: []

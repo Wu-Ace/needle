@@ -1,0 +1,26 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: -573501442, guid: 8f993e388647b00c10f1158f9ac33d4b, type: 3}
+  m_Name: Particle Based Clouds
+  m_EditorClassIdentifier:
+  minTime: 0.125
+  maxTime: 0.33333334
+  chance:
+    baseChance: 1
+    chanceEffectors: []
+  forecastNext:
+  - {fileID: 11400000, guid: 9a0d56387adb6bd44a46cb572df2e05f, type: 2}
+  - {fileID: 11400000, guid: 5c0692645a424df44890ccd1d554cdf4, type: 2}
+  - {fileID: 11400000, guid: 5a6a40381972bde4eb72785a7acbe456, type: 2}
+  forecastModifierMethod: 0
+  FX:
+  - {fileID: 11400000, guid: 8d856785f4a455b4ead24fc6ea455db2, type: 2}

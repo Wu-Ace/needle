@@ -1,0 +1,97 @@
+"In Game Actions"
+{
+    "major_revision"                    "1"
+    "minor_revision"                    "1"
+    "major_revision_affects_xinput"     "0"
+    "major_revision_affects_mousekb"    "0"
+    "actions"
+    {
+        "Gameplay"
+        {
+            "title"                     "#Set_Gameplay"
+            "StickPadGyro"
+            {
+                "Move"
+                {
+                    "title"             "#Action_Move"
+                    "input_mode"        "joystick_move"
+                }
+                "Camera"
+                {
+                    "title"             "#Action_Camera"
+                    "input_mode"        "absolute_mouse"
+                }
+            }
+            "Button"
+            {
+                "Sprint"                "#Action_Sprint"
+                "Jump"                  "#Action_Jump"
+                "Crouch"                "#Action_Crouch"
+                "Interact"              "#Action_Interact"
+                "Configure"             "#Action_Configure"
+                "LeftGrab"              "#Action_LeftGrab"
+                "RightGrab"             "#Action_RightGrab"
+                "RotateHeldObject"       "#Action_RotateHeldObject"
+                "ReachIn"               "#Action_ReachIn"
+                "ReachOut"              "#Action_ReachOut"
+                "PushToTalk"            "#Action_PushToTalk"
+                "Reset"                 "#Action_Reset"
+                "Pause"                 "#Action_Pause"
+                "HotbarPrevious"        "#Action_HotbarPrevious"
+                "HotbarNext"            "#Action_HotbarNext"
+                "DropItem"              "#Action_DropItem"
+            }
+        }
+        "Menu"
+        {
+            "title"                     "#Set_Menu"
+            "StickPadGyro"
+            {
+                "MenuNavigate"
+                {
+                    "title"             "#Action_MenuNavigate"
+                    "input_mode"        "joystick_move"
+                }
+            }
+            "Button"
+            {
+                "MenuSelect"            "#Action_MenuSelect"
+                "MenuBack"              "#Action_MenuBack"
+                "MenuPause"             "#Action_Pause"
+                "MenuTabPrevious"       "#Action_MenuTabPrevious"
+                "MenuTabNext"           "#Action_MenuTabNext"
+            }
+        }
+    }
+    "localization"
+    {
+        "english"
+        {
+            "Set_Gameplay"              "Gameplay"
+            "Set_Menu"                  "Menus"
+            "Action_Move"               "Move"
+            "Action_Camera"             "Camera"
+            "Action_Sprint"             "Sprint"
+            "Action_Jump"               "Jump"
+            "Action_Crouch"             "Crouch"
+            "Action_Interact"           "Interact"
+            "Action_Configure"          "Configure"
+            "Action_LeftGrab"           "Grab With Left Hand"
+            "Action_RightGrab"          "Grab With Right Hand"
+            "Action_RotateHeldObject"   "Rotate Held Object"
+            "Action_ReachIn"            "Pull Held Object In"
+            "Action_ReachOut"           "Push Held Object Out"
+            "Action_PushToTalk"         "Push To Talk"
+            "Action_Reset"              "Reset Current Job"
+            "Action_Pause"              "Pause"
+            "Action_MenuNavigate"        "Navigate Menu"
+            "Action_MenuSelect"          "Select"
+            "Action_MenuBack"            "Back"
+            "Action_HotbarPrevious"      "Previous Hotbar Slot"
+            "Action_HotbarNext"          "Next Hotbar Slot"
+            "Action_DropItem"            "Drop Item"
+            "Action_MenuTabPrevious"     "Previous Tab"
+            "Action_MenuTabNext"         "Next Tab"
+        }
+    }
+}

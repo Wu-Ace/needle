@@ -1,0 +1,315 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!72 &7200000
+ComputeShader:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_Name: IndexingOps
+  variants:
+  - serializedVersion: 2
+    targetRenderer: 2
+    targetLevel: 0
+    kernels:
+    - serializedVersion: 3
+      name: OneHot
+      uniqueVariants:
+      - serializedVersion: 2
+        cbVariantIndices: 00000000
+        cbs:
+        - name: $Globals
+          generatedName:
+          bindPoint: 0
+          samplerBindPoint: -1
+          texDimension: -1
+          resType: 0
+        textures: []
+        builtinSamplers: []
+        inBuffers:
+        - name: Xptr
+          generatedName:
+          bindPoint: 0
+          samplerBindPoint: -1
+          texDimension: -1
+          resType: 0
+        outBuffers:
+        - name: Optr
+          generatedName:
+          bindPoint: 0
+          samplerBindPoint: -1
+          texDimension: -1
+          resType: 0
+        code: 44584243ee57685cca74f7755b3414183fd0ee5c010000001c020000030000002c0000003c0000004c0000004953474e0800000000000000080000004f53474e08000000000000000800000053484558c801000050000500720000006a08000159000004468e20000000000032000000a20000040070100000000000040000009e00000400e0110000000000040000005f0000021200020068000002030000009b0000044000000001000000010000004e000009120010000000000012001000010000000a0002000a80200000000000310000004e00000a120010000000000012001000020000000a001000000000001a80200000000000310000002300000a12001000000000000a001000000000000a80200000000000310000000a00100001000000a700008b022300808399190012001000000000000a00100000000000014000000000000006701000000000002200000722001000000000000a0010000000000001400000000000001e00000842001000000000000a001000000000002a80200000000000310000003700000912001000000000001a001000000000002a001000000000000a001000000000002000000712001000000000000a001000000000000a001000020000003700000b12001000000000000a001000000000002a80200000000000300000003a8020000000000030000000a800000812e01100000000000a00020001400000000000000a001000000000003e000001
+        threadGroupSize: 400000000100000001000000
+        requirements: 50241
+        keywords: []
+        isCompiled: 0
+      variantIndices:
+      - : 0
+      globalKeywords: []
+      localKeywords: []
+      dynamicKeywords: []
+    - serializedVersion: 3
+      name: GatherND
+      uniqueVariants:
+      - serializedVersion: 2
+        cbVariantIndices: 01000000
+        cbs:
+        - name: $Globals
+          generatedName:
+          bindPoint: 0
+          samplerBindPoint: -1
+          texDimension: -1
+          resType: 0
+        textures: []
+        builtinSamplers: []
+        inBuffers:
+        - name: Xptr
+          generatedName:
+          bindPoint: 0
+          samplerBindPoint: -1
+          texDimension: -1
+          resType: 0
+        - name: Bptr
+          generatedName:
+          bindPoint: 1
+          samplerBindPoint: -1
+          texDimension: -1
+          resType: 0
+        outBuffers:
+        - name: Optr
+          generatedName:
+          bindPoint: 0
+          samplerBindPoint: -1
+          texDimension: -1
+          resType: 0
+        code: 44584243202da56e572621b72d0c6cb8453987110100000054060000030000002c0000003c0000004c0000004953474e0800000000000000080000004f53474e080000000000000008000000534845580006000050000500800100006a08000159080004468e20000000000033000000a2000004007010000000000004000000a20000040070100001000000040000009e00000400e0110000000000040000005f0000023200020068000002030000009b0000044000000001000000010000002300000812001000000000001a802000000000002f0000001a0002000a0002004f00000822001000000000000a001000000000002a802000000000002f0000001f0004031a001000000000001e00000a6200100000000000f68f2000000000002f0000005684208041000000000000003000000036000008320010000100000002400000000000000000000000000000000000003600000642001000010000003a8020000000000031000000300000015000000882001000000000002a001000010000001a8020000000000032000000030004033a001000000000004e00000b820010000000000000d000000a001000000000000a80200600000000100000002a001000010000004e00000b00d0000082001000000000003a001000000000000a80200600000000080000002a001000010000001e00000732001000020000009605100000000000a60a1000010000002300000b12001000010000003a001000000000000a802004000000000a001000020000000a001000010000002300000c22001000010000003a001000000000000a80200600000000200000001a001000020000001a001000010000001e00000742001000010000002a001000010000000140000001000000160000013600000542001000000000000a001000010000003600000682001000000000001a8020000000000032000000300000015000000842001000010000003a001000000000000a8020000000000032000000030004032a001000010000004e00000b420010000100000000d000000a001000000000000a80200600000000100000003a001000000000004e00000b00d0000042001000010000002a001000010000000a80200600000000080000003a001000000000001e00000782001000010000003a001000000000001a001000000000002300000b42001000000000002a001000010000000a802004000000003a001000010000002a001000000000001e00000782001000000000003a001000000000000140000001000000160000011e00000922001000000000002a001000000000002a8020804100000000000000320000003600000542001000000000001a001000010000003600000682001000000000002a8020000000000032000000300000015000000812001000010000003a001000000000003a8020000000000032000000030004030a001000010000001e00000712001000010000003a001000000000001a00100000000000a700008b022300808399190012001000010000000a00100001000000014000000000000006701000010000002200000742001000010000000a0010000100000001400000000000001f0004032a001000010000001e00000a12001000010000000a001000010000000a80200600000000180000003a00100000000000150000012300000c42001000000000000a001000010000000a80200600000000200000003a001000000000002a001000000000001e00000782001000000000003a00100000000000014000000100000016000001360000053200100001000000e60a100000000000300000015000000722001000000000001a001000010000000140000008000000030004031a001000000000004e00000b220010000000000000d000000a001000000000000a80200600000000100000001a001000010000004e00000b00d0000022001000000000001a001000000000000a80200600000000080000001a001000010000002300000c12001000010000001a001000000000000a80200600000000200000001a001000010000000a001000010000001e00000722001000010000001a00100001000000014000000100000016000001a700008b022300808399190022001000000000000a0010000100000001400000000000000670100000000000a800000912e01100000000000a0010000000000001400000000000001a00100000000000150000013e000001
+        threadGroupSize: 400000000100000001000000
+        requirements: 50241
+        keywords: []
+        isCompiled: 0
+      variantIndices:
+      - : 0
+      globalKeywords: []
+      localKeywords: []
+      dynamicKeywords: []
+    - serializedVersion: 3
+      name: SliceSet
+      uniqueVariants:
+      - serializedVersion: 2
+        cbVariantIndices: 02000000
+        cbs:
+        - name: $Globals
+          generatedName:
+          bindPoint: 0
+          samplerBindPoint: -1
+          texDimension: -1
+          resType: 0
+        textures: []
+        builtinSamplers: []
+        inBuffers:
+        - name: Xptr
+          generatedName:
+          bindPoint: 0
+          samplerBindPoint: -1
+          texDimension: -1
+          resType: 0
+        outBuffers:
+        - name: Optr
+          generatedName:
+          bindPoint: 0
+          samplerBindPoint: -1
+          texDimension: -1
+          resType: 0
+        code: 4458424377b18ce611026b16d5d3059eff074b0f0100000048020000030000002c0000003c0000004c0000004953474e0800000000000000080000004f53474e08000000000000000800000053484558f4010000500005007d0000006a08000159080004468e20000000000043000000a20000040070100000000000040000009e00000400e0110000000000040000005f0000023200020068000002030000009b0000044000000001000000010000002300000812001000000000001a802000000000002f0000001a0002000a0002005000000822001000000000000a001000000000002a802000000000002f0000001f0004031a001000000000003e000001150000013600000622001000000000001a802000000000004200000036000005420010000000000001400000000000003600000512001000010000000a00100000000000300000012100000882001000000000002a001000000000002a8020000000000042000000030004033a001000000000004e00000c120010000100000012001000020000000a001000010000000a80200600000000330000002a001000000000002300000c22001000000000000a001000020000000a802006000000003b0000002a001000000000001a001000000000001e00000742001000000000002a00100000000000014000000100000016000001a700008b022300808399190012001000000000000a0010000000000001400000000000000670100000000000a800000912e01100000000001a0010000000000001400000000000000a001000000000003e000001
+        threadGroupSize: 400000000100000001000000
+        requirements: 50241
+        keywords: []
+        isCompiled: 0
+      variantIndices:
+      - : 0
+      globalKeywords: []
+      localKeywords: []
+      dynamicKeywords: []
+    constantBuffers:
+    - name: $Globals
+      byteSize: 1072
+      params:
+      - name: onValue
+        type: 1
+        offset: 776
+        arraySize: 0
+        rowCount: 1
+        colCount: 1
+      - name: offValue
+        type: 1
+        offset: 780
+        arraySize: 0
+        rowCount: 1
+        colCount: 1
+      - name: stridesToAxis
+        type: 5
+        offset: 784
+        arraySize: 0
+        rowCount: 1
+        colCount: 1
+      - name: axisDim
+        type: 5
+        offset: 788
+        arraySize: 0
+        rowCount: 1
+        colCount: 1
+      - name: negativeIndexOffset
+        type: 1
+        offset: 792
+        arraySize: 0
+        rowCount: 1
+        colCount: 1
+    - name: $Globals
+      byteSize: 1072
+      params:
+      - name: stridesIndices
+        type: 1
+        offset: 0
+        arraySize: 8
+        rowCount: 1
+        colCount: 1
+      - name: shapeO
+        type: 1
+        offset: 128
+        arraySize: 8
+        rowCount: 1
+        colCount: 1
+      - name: stridesO
+        type: 1
+        offset: 256
+        arraySize: 8
+        rowCount: 1
+        colCount: 1
+      - name: shapeX
+        type: 1
+        offset: 384
+        arraySize: 8
+        rowCount: 1
+        colCount: 1
+      - name: stridesX
+        type: 1
+        offset: 512
+        arraySize: 8
+        rowCount: 1
+        colCount: 1
+      - name: unrolledDispatchArgs
+        type: 5
+        offset: 756
+        arraySize: 0
+        rowCount: 1
+        colCount: 2
+      - name: rankO
+        type: 5
+        offset: 764
+        arraySize: 0
+        rowCount: 1
+        colCount: 1
+      - name: rankX
+        type: 5
+        offset: 768
+        arraySize: 0
+        rowCount: 1
+        colCount: 1
+      - name: rankIndices
+        type: 5
+        offset: 772
+        arraySize: 0
+        rowCount: 1
+        colCount: 1
+      - name: iStart
+        type: 5
+        offset: 796
+        arraySize: 0
+        rowCount: 1
+        colCount: 1
+      - name: iEndIndices
+        type: 5
+        offset: 800
+        arraySize: 0
+        rowCount: 1
+        colCount: 1
+      - name: iEndX
+        type: 5
+        offset: 804
+        arraySize: 0
+        rowCount: 1
+        colCount: 1
+      - name: iStartB
+        type: 5
+        offset: 808
+        arraySize: 0
+        rowCount: 1
+        colCount: 1
+      - name: iEndB
+        type: 5
+        offset: 812
+        arraySize: 0
+        rowCount: 1
+        colCount: 1
+    - name: $Globals
+      byteSize: 1072
+      params:
+      - name: unrolledDispatchArgs
+        type: 5
+        offset: 756
+        arraySize: 0
+        rowCount: 1
+        colCount: 2
+      - name: size
+        type: 1
+        offset: 816
+        arraySize: 8
+        rowCount: 1
+        colCount: 1
+      - name: stride
+        type: 1
+        offset: 944
+        arraySize: 8
+        rowCount: 1
+        colCount: 1
+      - name: offset
+        type: 1
+        offset: 1060
+        arraySize: 0
+        rowCount: 1
+        colCount: 1
+      - name: rank
+        type: 1
+        offset: 1064
+        arraySize: 0
+        rowCount: 1
+        colCount: 1
+    resourcesResolved: 1
+    compilerPlatform: 0
+    needsReflectionData: 0
+  m_CompilationContext:
+    serializedVersion: 2
+    buildTarget:
+      platform: 0
+      subTarget: 0
+      extendedPlatform: 0
+      isEditor: 0
+    platformGroup: 0
+    sourceFileName:
+    source:
+    sourceFile:
+    kernels: []
+    kernelMacros: []
+    prunedKeywords: []
+    compilationFlags: 0
+    supportedAPIs: 0
+    useDxcAPIs: 0
+    neverUseDxcAPIs: 0
+    includeHash0: 0
+    includeHash1: 0
+    includeHash2: 0
+    includeHash3: 0
+    buildTargetAPIMask: 0
+  errors: []

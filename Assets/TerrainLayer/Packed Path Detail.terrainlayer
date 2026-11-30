@@ -1,0 +1,23 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!1953259897 &1953259897
+TerrainLayer:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_Name: Packed Path Detail
+  m_DiffuseTexture: {fileID: 2800000, guid: 74befac69c191b5498d74558a7a82b84, type: 3}
+  m_NormalMapTexture: {fileID: 2800000, guid: ceaae748f1f5a5444a63ec3d5e1bed71, type: 3}
+  m_MaskMapTexture: {fileID: 0}
+  m_TileSize: {x: 10.5, y: 10.5}
+  m_TileOffset: {x: 0, y: 0}
+  m_Specular: {r: 0, g: 0, b: 0, a: 0}
+  m_Metallic: 0
+  m_Smoothness: 0
+  m_NormalScale: 0.48
+  m_DiffuseRemapMin: {x: 0.035, y: 0.025, z: 0.015, w: 0}
+  m_DiffuseRemapMax: {x: 0.76, y: 0.61, z: 0.39, w: 1}
+  m_MaskMapRemapMin: {x: 0, y: 0, z: 0, w: 0}
+  m_MaskMapRemapMax: {x: 0, y: 1, z: 1, w: 0}
+  m_SmoothnessSource: 1

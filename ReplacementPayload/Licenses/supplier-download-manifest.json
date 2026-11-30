@@ -1,0 +1,47 @@
+[
+  {
+    "provider_page": "https://vefects.itch.io/free-fire-vfx-unity-urp",
+    "file": "Vefects_VFX_Free_Fire_URP_Final_01.unitypackage",
+    "bytes": 4891411,
+    "sha256": "874d1518b5e5827bade17fe0b7cc8793bb24317b64c6662f047a69ce59ec5c2b",
+    "downloaded_utc": "2026-11-18T11:37:19.674295+00:00",
+    "method": "author public zero-price download",
+    "upload_id": "12182592"
+  },
+  {
+    "provider_page": "https://vefects.itch.io/wind-vfx-unity-urp",
+    "file": "Vefects_Wind_VFX_6000_URP.unitypackage",
+    "bytes": 55331283,
+    "sha256": "3ff2f1f94c439d400db68c332347d6a0d751ca916df060fafa8747c1f69dd178",
+    "downloaded_utc": "2026-11-18T11:37:37.152876+00:00",
+    "method": "author public zero-price download",
+    "upload_id": "19255136"
+  },
+  {
+    "provider_page": "https://justcreate3d.itch.io/low-poly-simple-nature-pack",
+    "file": "SimpleNaturePack_2020.3_SRP_v1.24.unitypackage",
+    "bytes": 2068574,
+    "sha256": "50409005956682bcb5c3bfe242ec9aa0f2959ee1620ba003b0d55afab738658b",
+    "downloaded_utc": "2026-11-18T11:39:29.532023+00:00",
+    "method": "author public zero-price download",
+    "upload_id": "8827883"
+  },
+  {
+    "provider_page": "https://justcreate3d.itch.io/low-poly-simple-nature-pack",
+    "file": "LowPolySimpleNature_FBX.zip",
+    "bytes": 429115,
+    "sha256": "4ab314d6f08ad786c18c353f12a76dc4a772d95cd19cc0fdc3918599743b88fb",
+    "downloaded_utc": "2026-11-18T11:39:32.158249+00:00",
+    "method": "author public zero-price download",
+    "upload_id": "8827884"
+  },
+  {
+    "provider_page": "https://www.patreon.com/GabrielAguiarProd/posts/free-quick-vol-1-117366219",
+    "download_url": "https://www.patreon.com/file?h=117366219&m=387797095",
+    "file": "FreeQuickEffectsVol1_2022_URP_v1.0.unitypackage",
+    "bytes": 6956418,
+    "sha256": "ba76c3648d717f4e01bd34229c98e166df351ebf54144d163f8f2f2637a01d90",
+    "downloaded_utc": "2026-11-19T06:45:39.282262+00:00",
+    "method": "author public attachment; user Unity entitlement recorded separately"
+  }
+]

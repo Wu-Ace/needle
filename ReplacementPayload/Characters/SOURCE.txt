@@ -1,0 +1,4 @@
+Derived from simple 3d rigged character with animation by interglactic
+https://opengameart.org/content/simple-3d-rigged-character-with-animation
+Source declares CC0: https://creativecommons.org/publicdomain/zero/1.0/
+Changes: removed hat/belt/collar; closed torso; recolored; reshaped head/body/limbs and rebound to runtime anatomical joints. Original animation curves not included.

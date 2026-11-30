@@ -1,0 +1,34 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: -573501442, guid: 8f993e388647b00c10f1158f9ac33d4b, type: 3}
+  m_Name: Heavy Snow
+  m_EditorClassIdentifier:
+  minTime: 0.125
+  maxTime: 0.33333334
+  chance:
+    baseChance: 1
+    chanceEffectors: []
+  forecastNext:
+  - {fileID: 11400000, guid: 955fc15ad10136844a65122dd7ff0872, type: 2}
+  - {fileID: 11400000, guid: 998f3342846e71e44bfee7e5c31fa992, type: 2}
+  - {fileID: 11400000, guid: 8e5a72500f0cf6948b06e69bdacf441f, type: 2}
+  forecastModifierMethod: 0
+  FX:
+  - {fileID: 11400000, guid: 03d9eeac8a46a314697d6675e14eb9e7, type: 2}
+  - {fileID: 11400000, guid: 8db5d52f2868fb444be503eb679da314, type: 2}
+  - {fileID: 11400000, guid: cc3b13cc7a47a734cb6e75dc6710e4c3, type: 2}
+  - {fileID: 11400000, guid: 0077f0595d2ea8340a4eeebdb36bbe77, type: 2}
+  - {fileID: 11400000, guid: 564b352c5b9d32f488ee6d9842db4407, type: 2}
+  - {fileID: 11400000, guid: efffe26e4a3b356489d6168f094049f0, type: 2}
+  - {fileID: 11400000, guid: 2563ebb2bb0c0144bab137c34bc81e1b, type: 2}
+  - {fileID: 11400000, guid: d8983504d2f424644a8119055d13efa0, type: 2}
+  - {fileID: 11400000, guid: cdad3bb88a2e6044ea86e603a2d777b8, type: 2}

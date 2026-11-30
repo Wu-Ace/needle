@@ -1,0 +1,62 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: -573501442, guid: 8f993e388647b00c10f1158f9ac33d4b, type: 3}
+  m_Name: High Altitude Clouds
+  m_EditorClassIdentifier:
+  minTime: 0.125
+  maxTime: 0.33333334
+  chance:
+    baseChance: 1
+    chanceEffectors:
+    - limitType: 0
+      curve:
+        serializedVersion: 2
+        m_Curve:
+        - serializedVersion: 3
+          time: 0
+          value: 1
+          inSlope: -2.6390707
+          outSlope: -2.6390707
+          tangentMode: 0
+          weightedMode: 0
+          inWeight: 0
+          outWeight: 0.022342063
+        - serializedVersion: 3
+          time: 0.47537753
+          value: 0.17817213
+          inSlope: -0.9373062
+          outSlope: -0.9373062
+          tangentMode: 0
+          weightedMode: 0
+          inWeight: 0.33333334
+          outWeight: 0.33333334
+        - serializedVersion: 3
+          time: 1
+          value: 0.99960744
+          inSlope: 7.2897506
+          outSlope: 7.2897506
+          tangentMode: 0
+          weightedMode: 0
+          inWeight: 0.0893911
+          outWeight: 0
+        m_PreInfinity: 2
+        m_PostInfinity: 2
+        m_RotationOrder: 0
+      customChanceEffector: {fileID: 0}
+  forecastNext:
+  - {fileID: 11400000, guid: 5c0692645a424df44890ccd1d554cdf4, type: 2}
+  - {fileID: 11400000, guid: 9a0d56387adb6bd44a46cb572df2e05f, type: 2}
+  - {fileID: 11400000, guid: 5a6a40381972bde4eb72785a7acbe456, type: 2}
+  forecastModifierMethod: 0
+  FX:
+  - {fileID: 11400000, guid: 8fe8b167312d14a49a8eb9dc6951e0a5, type: 2}
+  - {fileID: 11400000, guid: 8d856785f4a455b4ead24fc6ea455db2, type: 2}

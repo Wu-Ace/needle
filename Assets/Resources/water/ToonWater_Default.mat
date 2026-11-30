@@ -1,0 +1,57 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!21 &2100000
+Material:
+  serializedVersion: 8
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_Name: ToonWater_Default
+  m_Shader: {fileID: 4800000, guid: 16cb72e14b489224fa79ab4e2e1e3e19, type: 3}
+  m_Parent: {fileID: 0}
+  m_ModifiedSerializedProperties: 0
+  m_ValidKeywords: []
+  m_InvalidKeywords: []
+  m_LightmapFlags: 4
+  m_EnableInstancingVariants: 1
+  m_DoubleSidedGI: 0
+  m_CustomRenderQueue: 3000
+  stringTagMap:
+    RenderType: Transparent
+  disabledShaderPasses: []
+  m_LockedProperties:
+  m_SavedProperties:
+    serializedVersion: 3
+    m_TexEnvs: {}
+    m_Ints: {}
+    m_Floats:
+      _ClearShallows: 0
+      _DepthFadeDistance: 1.4
+      _FoamOpacity: 1
+      _LightResponse: 0
+      _Opacity: 0.46
+      _RefractionStrength: 0.008
+      _ShallowOpacity: 1
+      _ShoreDistance: 0.025
+      _ShoreSoftness: 0.025
+      _SkyReflection: 0
+      _SpeckDensity: 0.24
+      _SpeckScale: 2.5
+      _SpeckSize: 0.105
+      _SpeckSpeed: 0.22
+      _SpeckStrength: 0
+      _VertexShoreStart: 0.87
+      _VertexShoreStrength: 0
+      _WaveBanding: 1
+      _WaveHeight: 0.008
+      _WaveScale: 1.15
+      _WaveStrength: 0.11
+    m_Colors:
+      _BaseColor: {r: 1, g: 1, b: 1, a: 1}
+      _DeepColor: {r: 0.46, g: 0.64, b: 0.8, a: 1}
+      _FoamColor: {r: 1, g: 1, b: 1, a: 1}
+      _ShallowColor: {r: 0.6, g: 0.78, b: 0.93, a: 1}
+      _WaveSpeed: {r: 0.55, g: 0.38, b: -0.31, a: 0.44}
+  m_BuildTextureStacks: []
+  m_AllowLocking: 0

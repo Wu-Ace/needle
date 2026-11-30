@@ -1,0 +1,8 @@
+{
+  "Start a new game? Your current progress will be replaced.": "新しいゲームを始めますか？現在の進行状況は上書きされます。",
+  "Could not start a new campaign. Existing progress has been kept.": "新しいキャンペーンを開始できませんでした。これまでの進行状況は保持されています。",
+  "{0:0}s": "{0:0}秒",
+  "{0:0}m {1:00}s": "{0:0}分{1:00}秒",
+  "{0:0}h {1:0}m {2:00}s": "{0:0}時間{1:0}分{2:00}秒",
+  "{0:0}d {1:0}h {2:0}m {3:00}s": "{0:0}日{1:0}時間{2:0}分{3:00}秒"
+}

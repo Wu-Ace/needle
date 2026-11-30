@@ -1,0 +1,26 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: -573501442, guid: 8f993e388647b00c10f1158f9ac33d4b, type: 3}
+  m_Name: Approaching Storm
+  m_EditorClassIdentifier:
+  minTime: 0.041666668
+  maxTime: 0.125
+  chance:
+    baseChance: 1
+    chanceEffectors: []
+  forecastNext:
+  - {fileID: 11400000, guid: 761e3f584c50cf64dbfb391632ed8a71, type: 2}
+  forecastModifierMethod: 0
+  FX:
+  - {fileID: 11400000, guid: 1a89d2ff494e2554dba594af59f04237, type: 2}
+  - {fileID: 11400000, guid: 689f4e26366577a4188caf135cd7f144, type: 2}
+  - {fileID: 11400000, guid: 5b1c322db4a4d5d4e8bee8d9d5e24f29, type: 2}

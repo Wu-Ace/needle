@@ -1,0 +1,31 @@
+Needle in a Haystack - Third-Party Asset Notices
+================================================
+
+The following 3D models are licensed under the Creative Commons
+Attribution 4.0 International license (CC BY 4.0):
+https://creativecommons.org/licenses/by/4.0/
+
+Snake [Low Poly]
+Author: endbored (https://sketchfab.com/endbored)
+Source: https://sketchfab.com/3d-models/snake-low-poly-f9c8ea5d88b44854b7dfafcdcfe1b906
+License: CC BY 4.0
+
+Little Explosives - Dynamite
+Author: AJVFX (https://sketchfab.com/ajvisualeffects)
+Source: https://sketchfab.com/3d-models/little-explosives-dynamite-c623a183ad03445fb7703e3803ae6d43
+License: CC BY 4.0
+
+Simple Bomb
+Author: Blender3D (https://sketchfab.com/Blender3D)
+Source: https://sketchfab.com/3d-models/simple-bomb-49ab3dbdfa6347dfb6e2b633c9c7f1c2
+License: CC BY 4.0
+
+yellow-rubber-duck
+Author: Glitchtanium (https://sketchfab.com/Glitchtanium)
+Source: https://sketchfab.com/3d-models/yellow-rubber-duck-40f1feff2cd046a5af8fe7718b62f557
+License: CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/)
+Adaptations: scale normalization, reduced-detail meshes, and a white body variant.
+
+The versions used in Needle in a Haystack may be scaled, re-rigged,
+re-materialed, retextured, or otherwise adapted to match the game's style
+and gameplay requirements.

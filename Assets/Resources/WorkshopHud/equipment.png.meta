@@ -1,0 +1,13 @@
+fileFormatVersion: 2
+guid: adb3d9659707cdc4e9358a984e542288
+TextureImporter:
+  serializedVersion: 13
+  mipmaps:
+    enableMipMap: 0
+    sRGBTexture: 1
+  alphaIsTransparency: 1
+  nPOTScale: 0
+  maxTextureSize: 2048
+  textureSettings:
+    wrapU: 1
+    wrapV: 1

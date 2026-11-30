@@ -1,0 +1,2815 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 769da70073595d7fa2ffe66fd86b47dc, type: 3}
+  m_Name: HeldItemPoseLibrary
+  m_EditorClassIdentifier:
+  entries:
+  - item: 0
+    firstPersonPosition: {x: 0.22, y: -0.297, z: 0.88}
+    firstPersonEuler: {x: -8, y: 1.6165578E-07, z: -4}
+    firstPersonScale: 0.7
+    thirdPersonPosition: {x: 0.22725062, y: 1.1596359, z: 0.6991484}
+    thirdPersonEuler: {x: -4.9522095, y: -0.6907654, z: 2.9509263}
+    thirdPersonScale: 1
+    rightHandGrip: {x: 0.065, y: 0.002, z: -0.214}
+    leftHandGrip: {x: -1.3113329E-08, y: 1.8403111E-07, z: 6.48674E-08}
+    rightWristEuler: {x: -8.956604, y: -81.954285, z: -117.69534}
+    leftWristEuler: {x: 22.522676, y: -149.55055, z: -103.53839}
+    firstPersonRightHandGrip: {x: -0.253, y: -0.32, z: -0.861}
+    firstPersonLeftHandGrip: {x: -1.3113329E-08, y: 1.8403111E-07, z: 6.48674E-08}
+    firstPersonRightWristEuler: {x: -34.240723, y: -106.19324, z: -58.754303}
+    firstPersonLeftWristEuler: {x: 43.835728, y: 163.43623, z: -119.74768}
+    separatedViewHandPoseVersion: 1
+    firstPersonWristOrientationVersion: 1
+    thirdPersonWristOrientationVersion: 1
+    firstPersonItemOffsetPosition: {x: -0.060190775, y: -0.11770034, z: -1.2820001}
+    firstPersonItemOffsetEuler: {x: 0, y: 2.1321922E-07, z: 5.2521105}
+    thirdPersonItemOffsetPosition: {x: 0, y: 0, z: 0}
+    thirdPersonItemOffsetEuler: {x: 0, y: 0, z: 0}
+    firstPersonBodyPosition: {x: 0, y: 0, z: 0}
+    firstPersonBodyEuler: {x: 0, y: 0, z: 0}
+    thirdPersonBodyPosition: {x: 0, y: 0, z: 0}
+    thirdPersonBodyEuler: {x: 0, y: 0, z: 0}
+    ridingLeftFoot: {x: 0, y: 0, z: 0}
+    ridingRightFoot: {x: 0, y: 0, z: 0}
+    ridingLeftKnee: {x: 0, y: 0, z: 0}
+    ridingRightKnee: {x: 0, y: 0, z: 0}
+    ridingPoseVersion: 0
+    firstPersonItemOffsetScale: 1.8309
+    thirdPersonItemOffsetScale: 1
+    usesLeftHand: 0
+    firstPersonUsesLeftHand: 0
+    separatedViewLeftHandUsageVersion: 1
+    usesLooseHayLeftPrimaryPose: 0
+    looseHayLeftPrimaryPoseVersion: 0
+    looseHayLeftFirstPersonPosition: {x: 0, y: 0, z: 0}
+    looseHayLeftFirstPersonEuler: {x: 0, y: 0, z: 0}
+    looseHayLeftFirstPersonScale: 0
+    looseHayLeftThirdPersonPosition: {x: 0, y: 0, z: 0}
+    looseHayLeftThirdPersonEuler: {x: 0, y: 0, z: 0}
+    looseHayLeftThirdPersonScale: 0
+    looseHayLeftFirstPersonGrip: {x: 0, y: 0, z: 0}
+    looseHayLeftThirdPersonGrip: {x: 0, y: 0, z: 0}
+    looseHayLeftFirstPersonWristEuler: {x: 0, y: 0, z: 0}
+    looseHayLeftThirdPersonWristEuler: {x: 0, y: 0, z: 0}
+    looseHayLeftFirstPersonWristOrientationVersion: 0
+    looseHayLeftThirdPersonWristOrientationVersion: 0
+    looseHayLeftFirstPersonItemOffsetPosition: {x: 0, y: 0, z: 0}
+    looseHayLeftFirstPersonItemOffsetEuler: {x: 0, y: 0, z: 0}
+    looseHayLeftFirstPersonItemOffsetScale: 0
+    looseHayLeftThirdPersonItemOffsetPosition: {x: 0, y: 0, z: 0}
+    looseHayLeftThirdPersonItemOffsetEuler: {x: 0, y: 0, z: 0}
+    looseHayLeftThirdPersonItemOffsetScale: 0
+  - item: 1
+    firstPersonPosition: {x: 0.3, y: -0.545, z: 1.095}
+    firstPersonEuler: {x: -88.413666, y: -0.00012207031, z: -4.999878}
+    firstPersonScale: 0.72
+    thirdPersonPosition: {x: 0.121, y: 1.423333, z: 1.2494936}
+    thirdPersonEuler: {x: -79.30417, y: 6.44027E-05, z: -9.000061}
+    thirdPersonScale: 0.7
+    rightHandGrip: {x: -0.053, y: 1.29, z: -0.472}
+    leftHandGrip: {x: 0, y: 0, z: 0}
+    rightWristEuler: {x: -4.2615967, y: -133.42334, z: 170.12361}
+    leftWristEuler: {x: -41.240875, y: 83.59226, z: 92.18518}
+    firstPersonRightHandGrip: {x: 0.083, y: 1.202, z: 0.069}
+    firstPersonLeftHandGrip: {x: 0, y: 0, z: 0}
+    firstPersonRightWristEuler: {x: 2.7011962, y: -57.549683, z: 100.6566}
+    firstPersonLeftWristEuler: {x: -58.17746, y: 125.221245, z: 87.4771}
+    separatedViewHandPoseVersion: 1
+    firstPersonWristOrientationVersion: 1
+    thirdPersonWristOrientationVersion: 1
+    firstPersonItemOffsetPosition: {x: 0, y: 0, z: 0}
+    firstPersonItemOffsetEuler: {x: 0, y: 0, z: 0}
+    thirdPersonItemOffsetPosition: {x: -0.171, y: 0.464, z: -0.339}
+    thirdPersonItemOffsetEuler: {x: 0, y: 0, z: 0}
+    firstPersonBodyPosition: {x: 0, y: 0, z: 0}
+    firstPersonBodyEuler: {x: 0, y: 0, z: 0}
+    thirdPersonBodyPosition: {x: 0, y: 0, z: 0}
+    thirdPersonBodyEuler: {x: 0, y: 0, z: 0}
+    ridingLeftFoot: {x: 0, y: 0, z: 0}
+    ridingRightFoot: {x: 0, y: 0, z: 0}
+    ridingLeftKnee: {x: 0, y: 0, z: 0}
+    ridingRightKnee: {x: 0, y: 0, z: 0}
+    ridingPoseVersion: 0
+    firstPersonItemOffsetScale: 1
+    thirdPersonItemOffsetScale: 1
+    usesLeftHand: 0
+    firstPersonUsesLeftHand: 0
+    separatedViewLeftHandUsageVersion: 1
+    usesLooseHayLeftPrimaryPose: 0
+    looseHayLeftPrimaryPoseVersion: 0
+    looseHayLeftFirstPersonPosition: {x: 0, y: 0, z: 0}
+    looseHayLeftFirstPersonEuler: {x: 0, y: 0, z: 0}
+    looseHayLeftFirstPersonScale: 0
+    looseHayLeftThirdPersonPosition: {x: 0, y: 0, z: 0}
+    looseHayLeftThirdPersonEuler: {x: 0, y: 0, z: 0}
+    looseHayLeftThirdPersonScale: 0
+    looseHayLeftFirstPersonGrip: {x: 0, y: 0, z: 0}
+    looseHayLeftThirdPersonGrip: {x: 0, y: 0, z: 0}
+    looseHayLeftFirstPersonWristEuler: {x: 0, y: 0, z: 0}
+    looseHayLeftThirdPersonWristEuler: {x: 0, y: 0, z: 0}
+    looseHayLeftFirstPersonWristOrientationVersion: 0
+    looseHayLeftThirdPersonWristOrientationVersion: 0
+    looseHayLeftFirstPersonItemOffsetPosition: {x: 0, y: 0, z: 0}
+    looseHayLeftFirstPersonItemOffsetEuler: {x: 0, y: 0, z: 0}
+    looseHayLeftFirstPersonItemOffsetScale: 0
+    looseHayLeftThirdPersonItemOffsetPosition: {x: 0, y: 0, z: 0}
+    looseHayLeftThirdPersonItemOffsetEuler: {x: 0, y: 0, z: 0}
+    looseHayLeftThirdPersonItemOffsetScale: 0
+  - item: 2
+    firstPersonPosition: {x: 0.25, y: -0.48, z: 0.7}
+    firstPersonEuler: {x: -5, y: -2, z: -4}
+    firstPersonScale: 0.72
+    thirdPersonPosition: {x: 0.26, y: 0.78, z: 0.28}
+    thirdPersonEuler: {x: -8, y: 0, z: -7}
+    thirdPersonScale: 0.76
+    rightHandGrip: {x: -0.18, y: 0.36, z: -0.12}
+    leftHandGrip: {x: 0, y: 0, z: 0}
+    rightWristEuler: {x: 1.0471886, y: 142.75781, z: -125.138214}
+    leftWristEuler: {x: -72.31641, y: 52.60907, z: 173.09128}
+    firstPersonRightHandGrip: {x: -0.18, y: 0.36, z: -0.12}
+    firstPersonLeftHandGrip: {x: 0, y: 0, z: 0}
+    firstPersonRightWristEuler: {x: 23.41817, y: -63.235657, z: 74.14723}
+    firstPersonLeftWristEuler: {x: -62.963074, y: -174.93985, z: -44.97708}
+    separatedViewHandPoseVersion: 1
+    firstPersonWristOrientationVersion: 1
+    thirdPersonWristOrientationVersion: 1
+    firstPersonItemOffsetPosition: {x: 0, y: 0, z: 0}
+    firstPersonItemOffsetEuler: {x: 0, y: 0, z: 0}
+    thirdPersonItemOffsetPosition: {x: 0, y: 0, z: 0}
+    thirdPersonItemOffsetEuler: {x: 0, y: 0, z: 0}
+    firstPersonBodyPosition: {x: 0, y: 0, z: 0}
+    firstPersonBodyEuler: {x: 0, y: 0, z: 0}
+    thirdPersonBodyPosition: {x: 0, y: 0, z: 0}
+    thirdPersonBodyEuler: {x: 0, y: 0, z: 0}
+    ridingLeftFoot: {x: 0, y: 0, z: 0}
+    ridingRightFoot: {x: 0, y: 0, z: 0}
+    ridingLeftKnee: {x: 0, y: 0, z: 0}
+    ridingRightKnee: {x: 0, y: 0, z: 0}
+    ridingPoseVersion: 0
+    firstPersonItemOffsetScale: 1
+    thirdPersonItemOffsetScale: 1
+    usesLeftHand: 0
+    firstPersonUsesLeftHand: 0
+    separatedViewLeftHandUsageVersion: 1
+    usesLooseHayLeftPrimaryPose: 0
+    looseHayLeftPrimaryPoseVersion: 0
+    looseHayLeftFirstPersonPosition: {x: 0, y: 0, z: 0}
+    looseHayLeftFirstPersonEuler: {x: 0, y: 0, z: 0}
+    looseHayLeftFirstPersonScale: 0
+    looseHayLeftThirdPersonPosition: {x: 0, y: 0, z: 0}
+    looseHayLeftThirdPersonEuler: {x: 0, y: 0, z: 0}
+    looseHayLeftThirdPersonScale: 0
+    looseHayLeftFirstPersonGrip: {x: 0, y: 0, z: 0}
+    looseHayLeftThirdPersonGrip: {x: 0, y: 0, z: 0}
+    looseHayLeftFirstPersonWristEuler: {x: 0, y: 0, z: 0}
+    looseHayLeftThirdPersonWristEuler: {x: 0, y: 0, z: 0}
+    looseHayLeftFirstPersonWristOrientationVersion: 0
+    looseHayLeftThirdPersonWristOrientationVersion: 0
+    looseHayLeftFirstPersonItemOffsetPosition: {x: 0, y: 0, z: 0}
+    looseHayLeftFirstPersonItemOffsetEuler: {x: 0, y: 0, z: 0}
+    looseHayLeftFirstPersonItemOffsetScale: 0
+    looseHayLeftThirdPersonItemOffsetPosition: {x: 0, y: 0, z: 0}
+    looseHayLeftThirdPersonItemOffsetEuler: {x: 0, y: 0, z: 0}
+    looseHayLeftThirdPersonItemOffsetScale: 0
+  - item: 3
+    firstPersonPosition: {x: 0.28, y: -0.60600007, z: 0.476}
+    firstPersonEuler: {x: 0, y: -59.295166, z: 0}
+    firstPersonScale: 0.7
+    thirdPersonPosition: {x: 0.23840936, y: 0.95, z: 0.78101087}
+    thirdPersonEuler: {x: 0, y: -64.54907, z: 0}
+    thirdPersonScale: 0.72
+    rightHandGrip: {x: -0.34700373, y: 0.1299993, z: -0.34200278}
+    leftHandGrip: {x: 0, y: 0, z: 0}
+    rightWristEuler: {x: -7.611511, y: -26.434326, z: -103.444885}
+    leftWristEuler: {x: -85.3309, y: 112.66782, z: 106.55941}
+    firstPersonRightHandGrip: {x: -0.629, y: 0.177, z: -0.051}
+    firstPersonLeftHandGrip: {x: 0, y: 0, z: 0}
+    firstPersonRightWristEuler: {x: 8.289926, y: -14.897583, z: -101.078766}
+    firstPersonLeftWristEuler: {x: -49.573395, y: -104.90187, z: -27.466248}
+    separatedViewHandPoseVersion: 1
+    firstPersonWristOrientationVersion: 1
+    thirdPersonWristOrientationVersion: 1
+    firstPersonItemOffsetPosition: {x: 0, y: 0, z: 0}
+    firstPersonItemOffsetEuler: {x: 0, y: 0, z: 0}
+    thirdPersonItemOffsetPosition: {x: 0, y: 0, z: 0}
+    thirdPersonItemOffsetEuler: {x: 0, y: 0, z: 0}
+    firstPersonBodyPosition: {x: 0, y: 0, z: 0}
+    firstPersonBodyEuler: {x: 0, y: 0, z: 0}
+    thirdPersonBodyPosition: {x: 0, y: 0, z: 0}
+    thirdPersonBodyEuler: {x: 0, y: 0, z: 0}
+    ridingLeftFoot: {x: 0, y: 0, z: 0}
+    ridingRightFoot: {x: 0, y: 0, z: 0}
+    ridingLeftKnee: {x: 0, y: 0, z: 0}
+    ridingRightKnee: {x: 0, y: 0, z: 0}
+    ridingPoseVersion: 0
+    firstPersonItemOffsetScale: 1
+    thirdPersonItemOffsetScale: 1
+    usesLeftHand: 0
+    firstPersonUsesLeftHand: 0
+    separatedViewLeftHandUsageVersion: 1
+    usesLooseHayLeftPrimaryPose: 0
+    looseHayLeftPrimaryPoseVersion: 0
+    looseHayLeftFirstPersonPosition: {x: 0, y: 0, z: 0}
+    looseHayLeftFirstPersonEuler: {x: 0, y: 0, z: 0}
+    looseHayLeftFirstPersonScale: 0
+    looseHayLeftThirdPersonPosition: {x: 0, y: 0, z: 0}
+    looseHayLeftThirdPersonEuler: {x: 0, y: 0, z: 0}
+    looseHayLeftThirdPersonScale: 0
+    looseHayLeftFirstPersonGrip: {x: 0, y: 0, z: 0}
+    looseHayLeftThirdPersonGrip: {x: 0, y: 0, z: 0}
+    looseHayLeftFirstPersonWristEuler: {x: 0, y: 0, z: 0}
+    looseHayLeftThirdPersonWristEuler: {x: 0, y: 0, z: 0}
+    looseHayLeftFirstPersonWristOrientationVersion: 0
+    looseHayLeftThirdPersonWristOrientationVersion: 0
+    looseHayLeftFirstPersonItemOffsetPosition: {x: 0, y: 0, z: 0}
+    looseHayLeftFirstPersonItemOffsetEuler: {x: 0, y: 0, z: 0}
+    looseHayLeftFirstPersonItemOffsetScale: 0
+    looseHayLeftThirdPersonItemOffsetPosition: {x: 0, y: 0, z: 0}
+    looseHayLeftThirdPersonItemOffsetEuler: {x: 0, y: 0, z: 0}
+    looseHayLeftThirdPersonItemOffsetScale: 0
+  - item: 4
+    firstPersonPosition: {x: 0.3, y: -0.52, z: 0.7}
+    firstPersonEuler: {x: -62.806915, y: 15.072518, z: -9.28717}
+    firstPersonScale: 0.76
+    thirdPersonPosition: {x: 0.3, y: 0.72, z: 0.38}
+    thirdPersonEuler: {x: 55.000023, y: 0, z: -8}
+    thirdPersonScale: 0.78
+    rightHandGrip: {x: -0.27, y: 0.176, z: -0.558}
+    leftHandGrip: {x: 0, y: 0, z: 0}
+    rightWristEuler: {x: 12.439749, y: -82.82019, z: -25.67157}
+    leftWristEuler: {x: -26.346405, y: 156.41484, z: 50.722435}
+    firstPersonRightHandGrip: {x: -0.033, y: 0.518, z: -0.046}
+    firstPersonLeftHandGrip: {x: 0, y: 0, z: 0}
+    firstPersonRightWristEuler: {x: -15.63855, y: -85.827576, z: -158.09387}
+    firstPersonLeftWristEuler: {x: -10.924561, y: -156.22197, z: -65.984955}
+    separatedViewHandPoseVersion: 1
+    firstPersonWristOrientationVersion: 1
+    thirdPersonWristOrientationVersion: 1
+    firstPersonItemOffsetPosition: {x: -0.054, y: -0.448, z: 0.812}
+    firstPersonItemOffsetEuler: {x: 8.537737E-06, y: 84.68852, z: -37.303894}
+    thirdPersonItemOffsetPosition: {x: -0.548, y: 1.68, z: 0.435}
+    thirdPersonItemOffsetEuler: {x: -8.481384, y: 87.97079, z: -136.87733}
+    firstPersonBodyPosition: {x: 0, y: 0, z: 0}
+    firstPersonBodyEuler: {x: 0, y: 0, z: 0}
+    thirdPersonBodyPosition: {x: 0, y: 0, z: 0}
+    thirdPersonBodyEuler: {x: 0, y: 0, z: 0}
+    ridingLeftFoot: {x: 0, y: 0, z: 0}
+    ridingRightFoot: {x: 0, y: 0, z: 0}
+    ridingLeftKnee: {x: 0, y: 0, z: 0}
+    ridingRightKnee: {x: 0, y: 0, z: 0}
+    ridingPoseVersion: 0
+    firstPersonItemOffsetScale: 1.9327906
+    thirdPersonItemOffsetScale: 1.2828
+    usesLeftHand: 0
+    firstPersonUsesLeftHand: 0
+    separatedViewLeftHandUsageVersion: 1
+    usesLooseHayLeftPrimaryPose: 0
+    looseHayLeftPrimaryPoseVersion: 0
+    looseHayLeftFirstPersonPosition: {x: 0, y: 0, z: 0}
+    looseHayLeftFirstPersonEuler: {x: 0, y: 0, z: 0}
+    looseHayLeftFirstPersonScale: 0
+    looseHayLeftThirdPersonPosition: {x: 0, y: 0, z: 0}
+    looseHayLeftThirdPersonEuler: {x: 0, y: 0, z: 0}
+    looseHayLeftThirdPersonScale: 0
+    looseHayLeftFirstPersonGrip: {x: 0, y: 0, z: 0}
+    looseHayLeftThirdPersonGrip: {x: 0, y: 0, z: 0}
+    looseHayLeftFirstPersonWristEuler: {x: 0, y: 0, z: 0}
+    looseHayLeftThirdPersonWristEuler: {x: 0, y: 0, z: 0}
+    looseHayLeftFirstPersonWristOrientationVersion: 0
+    looseHayLeftThirdPersonWristOrientationVersion: 0
+    looseHayLeftFirstPersonItemOffsetPosition: {x: 0, y: 0, z: 0}
+    looseHayLeftFirstPersonItemOffsetEuler: {x: 0, y: 0, z: 0}
+    looseHayLeftFirstPersonItemOffsetScale: 0
+    looseHayLeftThirdPersonItemOffsetPosition: {x: 0, y: 0, z: 0}
+    looseHayLeftThirdPersonItemOffsetEuler: {x: 0, y: 0, z: 0}
+    looseHayLeftThirdPersonItemOffsetScale: 0
+  - item: 5
+    firstPersonPosition: {x: 0.019, y: -1.0242988, z: 0.7706637}
+    firstPersonEuler: {x: 9.53832, y: 0, z: 0}
+    firstPersonScale: 1
+    thirdPersonPosition: {x: 0, y: 0.48, z: 0.65}
+    thirdPersonEuler: {x: 0, y: 0, z: 0}
+    thirdPersonScale: 1
+    rightHandGrip: {x: 0.451, y: 0.474, z: -0.089}
+    leftHandGrip: {x: -0.43, y: 0.558, z: 0.01}
+    rightWristEuler: {x: -4.848694, y: -95.86899, z: -85.90115}
+    leftWristEuler: {x: -8.338501, y: 94.33714, z: 112.11278}
+    firstPersonRightHandGrip: {x: 0.341, y: 0.525, z: -0.051}
+    firstPersonLeftHandGrip: {x: -0.283, y: 0.541, z: -0.045}
+    firstPersonRightWristEuler: {x: -24.332672, y: -92.41821, z: -85.66046}
+    firstPersonLeftWristEuler: {x: -22.022064, y: 75.871994, z: 89.1145}
+    separatedViewHandPoseVersion: 1
+    firstPersonWristOrientationVersion: 1
+    thirdPersonWristOrientationVersion: 1
+    firstPersonItemOffsetPosition: {x: 0, y: 0, z: 0}
+    firstPersonItemOffsetEuler: {x: 0, y: 0, z: 0}
+    thirdPersonItemOffsetPosition: {x: 0, y: 0, z: 0}
+    thirdPersonItemOffsetEuler: {x: 0, y: 0, z: 0}
+    firstPersonBodyPosition: {x: 0, y: 0, z: 0}
+    firstPersonBodyEuler: {x: 0, y: 0, z: 0}
+    thirdPersonBodyPosition: {x: 0, y: 0, z: 0}
+    thirdPersonBodyEuler: {x: 0, y: 0, z: 0}
+    ridingLeftFoot: {x: 0, y: 0, z: 0}
+    ridingRightFoot: {x: 0, y: 0, z: 0}
+    ridingLeftKnee: {x: 0, y: 0, z: 0}
+    ridingRightKnee: {x: 0, y: 0, z: 0}
+    ridingPoseVersion: 0
+    firstPersonItemOffsetScale: 1
+    thirdPersonItemOffsetScale: 1
+    usesLeftHand: 1
+    firstPersonUsesLeftHand: 1
+    separatedViewLeftHandUsageVersion: 1
+    usesLooseHayLeftPrimaryPose: 0
+    looseHayLeftPrimaryPoseVersion: 0
+    looseHayLeftFirstPersonPosition: {x: 0, y: 0, z: 0}
+    looseHayLeftFirstPersonEuler: {x: 0, y: 0, z: 0}
+    looseHayLeftFirstPersonScale: 0
+    looseHayLeftThirdPersonPosition: {x: 0, y: 0, z: 0}
+    looseHayLeftThirdPersonEuler: {x: 0, y: 0, z: 0}
+    looseHayLeftThirdPersonScale: 0
+    looseHayLeftFirstPersonGrip: {x: 0, y: 0, z: 0}
+    looseHayLeftThirdPersonGrip: {x: 0, y: 0, z: 0}
+    looseHayLeftFirstPersonWristEuler: {x: 0, y: 0, z: 0}
+    looseHayLeftThirdPersonWristEuler: {x: 0, y: 0, z: 0}
+    looseHayLeftFirstPersonWristOrientationVersion: 0
+    looseHayLeftThirdPersonWristOrientationVersion: 0
+    looseHayLeftFirstPersonItemOffsetPosition: {x: 0, y: 0, z: 0}
+    looseHayLeftFirstPersonItemOffsetEuler: {x: 0, y: 0, z: 0}
+    looseHayLeftFirstPersonItemOffsetScale: 0
+    looseHayLeftThirdPersonItemOffsetPosition: {x: 0, y: 0, z: 0}
+    looseHayLeftThirdPersonItemOffsetEuler: {x: 0, y: 0, z: 0}
+    looseHayLeftThirdPersonItemOffsetScale: 0
+  - item: 6
+    firstPersonPosition: {x: 0.006, y: -0.543, z: 0.754}
+    firstPersonEuler: {x: 0, y: 0, z: 0}
+    firstPersonScale: 1
+    thirdPersonPosition: {x: 0, y: 0.86, z: 0.48}
+    thirdPersonEuler: {x: 0, y: 0, z: 0}
+    thirdPersonScale: 1
+    rightHandGrip: {x: 0.24, y: 0.09799999, z: -0.08000001}
+    leftHandGrip: {x: -0.23, y: 0.088, z: -0.077}
+    rightWristEuler: {x: 0.95865834, y: -93.27289, z: -112.60443}
+    leftWristEuler: {x: -4.2092896, y: 88.93318, z: 113.210526}
+    firstPersonRightHandGrip: {x: 0.188, y: 0.097, z: -0.041}
+    firstPersonLeftHandGrip: {x: -0.152, y: 0.053, z: 0.002}
+    firstPersonRightWristEuler: {x: -8.800842, y: -104.49834, z: -84.70242}
+    firstPersonLeftWristEuler: {x: -12.004547, y: 93.23079, z: 75.19972}
+    separatedViewHandPoseVersion: 1
+    firstPersonWristOrientationVersion: 1
+    thirdPersonWristOrientationVersion: 1
+    firstPersonItemOffsetPosition: {x: 0, y: 0, z: 0}
+    firstPersonItemOffsetEuler: {x: 0, y: 180, z: 0}
+    thirdPersonItemOffsetPosition: {x: 9.451432E-08, y: 0, z: 0}
+    thirdPersonItemOffsetEuler: {x: 0, y: 180, z: 0}
+    firstPersonBodyPosition: {x: 0, y: 0, z: 0}
+    firstPersonBodyEuler: {x: 0, y: 0, z: 0}
+    thirdPersonBodyPosition: {x: 0, y: 0, z: 0}
+    thirdPersonBodyEuler: {x: 0, y: 0, z: 0}
+    ridingLeftFoot: {x: 0, y: 0, z: 0}
+    ridingRightFoot: {x: 0, y: 0, z: 0}
+    ridingLeftKnee: {x: 0, y: 0, z: 0}
+    ridingRightKnee: {x: 0, y: 0, z: 0}
+    ridingPoseVersion: 0
+    firstPersonItemOffsetScale: 1
+    thirdPersonItemOffsetScale: 1
+    usesLeftHand: 1
+    firstPersonUsesLeftHand: 1
+    separatedViewLeftHandUsageVersion: 1
+    usesLooseHayLeftPrimaryPose: 0
+    looseHayLeftPrimaryPoseVersion: 0
+    looseHayLeftFirstPersonPosition: {x: 0, y: 0, z: 0}
+    looseHayLeftFirstPersonEuler: {x: 0, y: 0, z: 0}
+    looseHayLeftFirstPersonScale: 0
+    looseHayLeftThirdPersonPosition: {x: 0, y: 0, z: 0}
+    looseHayLeftThirdPersonEuler: {x: 0, y: 0, z: 0}
+    looseHayLeftThirdPersonScale: 0
+    looseHayLeftFirstPersonGrip: {x: 0, y: 0, z: 0}
+    looseHayLeftThirdPersonGrip: {x: 0, y: 0, z: 0}
+    looseHayLeftFirstPersonWristEuler: {x: 0, y: 0, z: 0}
+    looseHayLeftThirdPersonWristEuler: {x: 0, y: 0, z: 0}
+    looseHayLeftFirstPersonWristOrientationVersion: 0
+    looseHayLeftThirdPersonWristOrientationVersion: 0
+    looseHayLeftFirstPersonItemOffsetPosition: {x: 0, y: 0, z: 0}
+    looseHayLeftFirstPersonItemOffsetEuler: {x: 0, y: 0, z: 0}
+    looseHayLeftFirstPersonItemOffsetScale: 0
+    looseHayLeftThirdPersonItemOffsetPosition: {x: 0, y: 0, z: 0}
+    looseHayLeftThirdPersonItemOffsetEuler: {x: 0, y: 0, z: 0}
+    looseHayLeftThirdPersonItemOffsetScale: 0
+  - item: 7
+    firstPersonPosition: {x: 0.33, y: -0.24, z: 0.72}
+    firstPersonEuler: {x: -6, y: 1, z: 2.0000002}
+    firstPersonScale: 1
+    thirdPersonPosition: {x: 0.29, y: 1.423, z: 0.443}
+    thirdPersonEuler: {x: 74.68445, y: 76.33955, z: -170.7289}
+    thirdPersonScale: 1
+    rightHandGrip: {x: -0.013, y: -0.013, z: -0.084}
+    leftHandGrip: {x: 0, y: 0, z: 0}
+    rightWristEuler: {x: -50.251007, y: 165.62105, z: 96.76004}
+    leftWristEuler: {x: -83.12009, y: -96.40622, z: -9.720764}
+    firstPersonRightHandGrip: {x: -0.075, y: -0.213, z: -0.076}
+    firstPersonLeftHandGrip: {x: 0, y: 0, z: 0}
+    firstPersonRightWristEuler: {x: -40.502747, y: -89.02179, z: -89.25156}
+    firstPersonLeftWristEuler: {x: -75.14105, y: -162.44794, z: -112.39969}
+    separatedViewHandPoseVersion: 1
+    firstPersonWristOrientationVersion: 1
+    thirdPersonWristOrientationVersion: 1
+    firstPersonItemOffsetPosition: {x: 0.0094, y: -0.1227, z: -0.0071}
+    firstPersonItemOffsetEuler: {x: -26.790558, y: 42.88924, z: -2.9589233}
+    thirdPersonItemOffsetPosition: {x: 0.04, y: 0.065, z: -0.125}
+    thirdPersonItemOffsetEuler: {x: -43.47226, y: -41.834473, z: 31.628553}
+    firstPersonBodyPosition: {x: 0, y: 0, z: 0}
+    firstPersonBodyEuler: {x: 0, y: 0, z: 0}
+    thirdPersonBodyPosition: {x: 0, y: 0, z: 0}
+    thirdPersonBodyEuler: {x: 0, y: 0, z: 0}
+    ridingLeftFoot: {x: 0, y: 0, z: 0}
+    ridingRightFoot: {x: 0, y: 0, z: 0}
+    ridingLeftKnee: {x: 0, y: 0, z: 0}
+    ridingRightKnee: {x: 0, y: 0, z: 0}
+    ridingPoseVersion: 0
+    firstPersonItemOffsetScale: 1.2821112
+    thirdPersonItemOffsetScale: 1
+    usesLeftHand: 0
+    firstPersonUsesLeftHand: 0
+    separatedViewLeftHandUsageVersion: 1
+    usesLooseHayLeftPrimaryPose: 0
+    looseHayLeftPrimaryPoseVersion: 1
+    looseHayLeftFirstPersonPosition: {x: -0.33, y: -0.24, z: 0.72}
+    looseHayLeftFirstPersonEuler: {x: -6, y: -1, z: -2}
+    looseHayLeftFirstPersonScale: 1
+    looseHayLeftThirdPersonPosition: {x: -0.29, y: 1.423, z: 0.443}
+    looseHayLeftThirdPersonEuler: {x: 74.6845, y: -76.33954, z: 170.72887}
+    looseHayLeftThirdPersonScale: 1
+    looseHayLeftFirstPersonGrip: {x: 0.075, y: -0.213, z: -0.076}
+    looseHayLeftThirdPersonGrip: {x: 0.013, y: -0.013, z: -0.084}
+    looseHayLeftFirstPersonWristEuler: {x: -40.502747, y: 89.02178, z: 89.251564}
+    looseHayLeftThirdPersonWristEuler: {x: -50.251007, y: -165.62106, z: -96.76004}
+    looseHayLeftFirstPersonWristOrientationVersion: 1
+    looseHayLeftThirdPersonWristOrientationVersion: 1
+    looseHayLeftFirstPersonItemOffsetPosition: {x: -0.0086, y: -0.1293, z: -0.0102}
+    looseHayLeftFirstPersonItemOffsetEuler: {x: -29.76233, y: -23.607513, z: 23.865562}
+    looseHayLeftFirstPersonItemOffsetScale: 1.2821112
+    looseHayLeftThirdPersonItemOffsetPosition: {x: -0.0139, y: 0.0656, z: -0.1353}
+    looseHayLeftThirdPersonItemOffsetEuler: {x: -46.055725, y: 35.371555, z: -27.073853}
+    looseHayLeftThirdPersonItemOffsetScale: 1
+  - item: 8
+    firstPersonPosition: {x: 0.013, y: -0.6, z: 0.965}
+    firstPersonEuler: {x: -4, y: 0, z: 0}
+    firstPersonScale: 0.72
+    thirdPersonPosition: {x: 0, y: 0.9, z: 0.65}
+    thirdPersonEuler: {x: -4, y: 0, z: 0}
+    thirdPersonScale: 0.72
+    rightHandGrip: {x: 0.737, y: 0.121, z: 0.016}
+    leftHandGrip: {x: -0.688, y: 0.05, z: -0.032}
+    rightWristEuler: {x: -12.069824, y: -94.54959, z: -119.193665}
+    leftWristEuler: {x: -3.9010315, y: 91.1644, z: 97.52215}
+    firstPersonRightHandGrip: {x: 0.737, y: 0.064, z: -0.02}
+    firstPersonLeftHandGrip: {x: -0.731, y: 0.066, z: -0.033}
+    firstPersonRightWristEuler: {x: -18.548096, y: -104.48471, z: -90.05267}
+    firstPersonLeftWristEuler: {x: 3.7535646, y: 97.600624, z: 83.68018}
+    separatedViewHandPoseVersion: 1
+    firstPersonWristOrientationVersion: 1
+    thirdPersonWristOrientationVersion: 1
+    firstPersonItemOffsetPosition: {x: -2.587E-09, y: 0.123, z: -0}
+    firstPersonItemOffsetEuler: {x: 0, y: 0, z: 0}
+    thirdPersonItemOffsetPosition: {x: 0, y: 0, z: 0}
+    thirdPersonItemOffsetEuler: {x: 0, y: 0, z: 0}
+    firstPersonBodyPosition: {x: 0, y: 0, z: 0}
+    firstPersonBodyEuler: {x: 0, y: 0, z: 0}
+    thirdPersonBodyPosition: {x: 0, y: 0, z: 0}
+    thirdPersonBodyEuler: {x: 0, y: 0, z: 0}
+    ridingLeftFoot: {x: 0, y: 0, z: 0}
+    ridingRightFoot: {x: 0, y: 0, z: 0}
+    ridingLeftKnee: {x: 0, y: 0, z: 0}
+    ridingRightKnee: {x: 0, y: 0, z: 0}
+    ridingPoseVersion: 0
+    firstPersonItemOffsetScale: 1.1679
+    thirdPersonItemOffsetScale: 1
+    usesLeftHand: 1
+    firstPersonUsesLeftHand: 1
+    separatedViewLeftHandUsageVersion: 1
+    usesLooseHayLeftPrimaryPose: 0
+    looseHayLeftPrimaryPoseVersion: 0
+    looseHayLeftFirstPersonPosition: {x: 0, y: 0, z: 0}
+    looseHayLeftFirstPersonEuler: {x: 0, y: 0, z: 0}
+    looseHayLeftFirstPersonScale: 0
+    looseHayLeftThirdPersonPosition: {x: 0, y: 0, z: 0}
+    looseHayLeftThirdPersonEuler: {x: 0, y: 0, z: 0}
+    looseHayLeftThirdPersonScale: 0
+    looseHayLeftFirstPersonGrip: {x: 0, y: 0, z: 0}
+    looseHayLeftThirdPersonGrip: {x: 0, y: 0, z: 0}
+    looseHayLeftFirstPersonWristEuler: {x: 0, y: 0, z: 0}
+    looseHayLeftThirdPersonWristEuler: {x: 0, y: 0, z: 0}
+    looseHayLeftFirstPersonWristOrientationVersion: 0
+    looseHayLeftThirdPersonWristOrientationVersion: 0
+    looseHayLeftFirstPersonItemOffsetPosition: {x: 0, y: 0, z: 0}
+    looseHayLeftFirstPersonItemOffsetEuler: {x: 0, y: 0, z: 0}
+    looseHayLeftFirstPersonItemOffsetScale: 0
+    looseHayLeftThirdPersonItemOffsetPosition: {x: 0, y: 0, z: 0}
+    looseHayLeftThirdPersonItemOffsetEuler: {x: 0, y: 0, z: 0}
+    looseHayLeftThirdPersonItemOffsetScale: 0
+  - item: 9
+    firstPersonPosition: {x: 0.038, y: -0.48, z: 0.629}
+    firstPersonEuler: {x: -57.29886, y: -0.71499634, z: 0.31425112}
+    firstPersonScale: 0.82
+    thirdPersonPosition: {x: 0.008, y: 1.226, z: 0.3}
+    thirdPersonEuler: {x: -23.728455, y: 0.08268256, z: -0.5488281}
+    thirdPersonScale: 1
+    rightHandGrip: {x: 0.424, y: -0.146, z: 0.04}
+    leftHandGrip: {x: -0.424, y: -0.146, z: 0.04}
+    rightWristEuler: {x: -69.403625, y: -70.08719, z: -121.430115}
+    leftWristEuler: {x: -69.403625, y: 70.087166, z: 121.43012}
+    firstPersonRightHandGrip: {x: 0.451, y: -0.203, z: -0.058}
+    firstPersonLeftHandGrip: {x: -0.451, y: -0.203, z: -0.058}
+    firstPersonRightWristEuler: {x: -46.437775, y: -107.730896, z: -130.93741}
+    firstPersonLeftWristEuler: {x: -46.437775, y: 107.73089, z: 130.93742}
+    separatedViewHandPoseVersion: 1
+    firstPersonWristOrientationVersion: 1
+    thirdPersonWristOrientationVersion: 1
+    firstPersonItemOffsetPosition: {x: 0, y: 0, z: 0}
+    firstPersonItemOffsetEuler: {x: 0, y: 0, z: 0}
+    thirdPersonItemOffsetPosition: {x: 0, y: -0.007, z: 0.132}
+    thirdPersonItemOffsetEuler: {x: 0, y: 0, z: 0}
+    firstPersonBodyPosition: {x: 0, y: 0, z: 0}
+    firstPersonBodyEuler: {x: 0, y: 0, z: 0}
+    thirdPersonBodyPosition: {x: 0, y: 0, z: 0}
+    thirdPersonBodyEuler: {x: 0, y: 0, z: 0}
+    ridingLeftFoot: {x: 0, y: 0, z: 0}
+    ridingRightFoot: {x: 0, y: 0, z: 0}
+    ridingLeftKnee: {x: 0, y: 0, z: 0}
+    ridingRightKnee: {x: 0, y: 0, z: 0}
+    ridingPoseVersion: 0
+    firstPersonItemOffsetScale: 1
+    thirdPersonItemOffsetScale: 1
+    usesLeftHand: 1
+    firstPersonUsesLeftHand: 1
+    separatedViewLeftHandUsageVersion: 1
+    usesLooseHayLeftPrimaryPose: 0
+    looseHayLeftPrimaryPoseVersion: 0
+    looseHayLeftFirstPersonPosition: {x: 0, y: 0, z: 0}
+    looseHayLeftFirstPersonEuler: {x: 0, y: 0, z: 0}
+    looseHayLeftFirstPersonScale: 0
+    looseHayLeftThirdPersonPosition: {x: 0, y: 0, z: 0}
+    looseHayLeftThirdPersonEuler: {x: 0, y: 0, z: 0}
+    looseHayLeftThirdPersonScale: 0
+    looseHayLeftFirstPersonGrip: {x: 0, y: 0, z: 0}
+    looseHayLeftThirdPersonGrip: {x: 0, y: 0, z: 0}
+    looseHayLeftFirstPersonWristEuler: {x: 0, y: 0, z: 0}
+    looseHayLeftThirdPersonWristEuler: {x: 0, y: 0, z: 0}
+    looseHayLeftFirstPersonWristOrientationVersion: 0
+    looseHayLeftThirdPersonWristOrientationVersion: 0
+    looseHayLeftFirstPersonItemOffsetPosition: {x: 0, y: 0, z: 0}
+    looseHayLeftFirstPersonItemOffsetEuler: {x: 0, y: 0, z: 0}
+    looseHayLeftFirstPersonItemOffsetScale: 0
+    looseHayLeftThirdPersonItemOffsetPosition: {x: 0, y: 0, z: 0}
+    looseHayLeftThirdPersonItemOffsetEuler: {x: 0, y: 0, z: 0}
+    looseHayLeftThirdPersonItemOffsetScale: 0
+  - item: 10
+    firstPersonPosition: {x: 0.016, y: -0.419, z: 0.321}
+    firstPersonEuler: {x: 89.83929, y: 180, z: 180}
+    firstPersonScale: 0.74
+    thirdPersonPosition: {x: -0.012, y: 1.632, z: 0.605}
+    thirdPersonEuler: {x: 88.26991, y: 0, z: 0}
+    thirdPersonScale: 0.45596457
+    rightHandGrip: {x: 0.518, y: -0.258, z: 0.347}
+    leftHandGrip: {x: -0.518, y: -0.258, z: 0.347}
+    rightWristEuler: {x: -9.921356, y: -85.7944, z: 10.792343}
+    leftWristEuler: {x: -9.921356, y: 85.79441, z: -10.792358}
+    firstPersonRightHandGrip: {x: 0.282, y: 0.331, z: -0.048}
+    firstPersonLeftHandGrip: {x: -0.282, y: 0.331, z: -0.048}
+    firstPersonRightWristEuler: {x: -25.032898, y: -104.54701, z: -8.925232}
+    firstPersonLeftWristEuler: {x: -25.032898, y: 104.54701, z: 8.925237}
+    separatedViewHandPoseVersion: 1
+    firstPersonWristOrientationVersion: 1
+    thirdPersonWristOrientationVersion: 1
+    firstPersonItemOffsetPosition: {x: 0, y: 0, z: 0}
+    firstPersonItemOffsetEuler: {x: 0, y: 0, z: 0}
+    thirdPersonItemOffsetPosition: {x: 0, y: -0.626, z: 0.232}
+    thirdPersonItemOffsetEuler: {x: 0, y: 0, z: 0}
+    firstPersonBodyPosition: {x: 0, y: 0, z: 0}
+    firstPersonBodyEuler: {x: 0, y: 0, z: 0}
+    thirdPersonBodyPosition: {x: 0, y: 0, z: 0}
+    thirdPersonBodyEuler: {x: 0, y: 0, z: 0}
+    ridingLeftFoot: {x: 0, y: 0, z: 0}
+    ridingRightFoot: {x: 0, y: 0, z: 0}
+    ridingLeftKnee: {x: 0, y: 0, z: 0}
+    ridingRightKnee: {x: 0, y: 0, z: 0}
+    ridingPoseVersion: 0
+    firstPersonItemOffsetScale: 1
+    thirdPersonItemOffsetScale: 1
+    usesLeftHand: 1
+    firstPersonUsesLeftHand: 1
+    separatedViewLeftHandUsageVersion: 1
+    usesLooseHayLeftPrimaryPose: 0
+    looseHayLeftPrimaryPoseVersion: 0
+    looseHayLeftFirstPersonPosition: {x: 0, y: 0, z: 0}
+    looseHayLeftFirstPersonEuler: {x: 0, y: 0, z: 0}
+    looseHayLeftFirstPersonScale: 0
+    looseHayLeftThirdPersonPosition: {x: 0, y: 0, z: 0}
+    looseHayLeftThirdPersonEuler: {x: 0, y: 0, z: 0}
+    looseHayLeftThirdPersonScale: 0
+    looseHayLeftFirstPersonGrip: {x: 0, y: 0, z: 0}
+    looseHayLeftThirdPersonGrip: {x: 0, y: 0, z: 0}
+    looseHayLeftFirstPersonWristEuler: {x: 0, y: 0, z: 0}
+    looseHayLeftThirdPersonWristEuler: {x: 0, y: 0, z: 0}
+    looseHayLeftFirstPersonWristOrientationVersion: 0
+    looseHayLeftThirdPersonWristOrientationVersion: 0
+    looseHayLeftFirstPersonItemOffsetPosition: {x: 0, y: 0, z: 0}
+    looseHayLeftFirstPersonItemOffsetEuler: {x: 0, y: 0, z: 0}
+    looseHayLeftFirstPersonItemOffsetScale: 0
+    looseHayLeftThirdPersonItemOffsetPosition: {x: 0, y: 0, z: 0}
+    looseHayLeftThirdPersonItemOffsetEuler: {x: 0, y: 0, z: 0}
+    looseHayLeftThirdPersonItemOffsetScale: 0
+  - item: 11
+    firstPersonPosition: {x: 0.271, y: -0.25, z: 0.712}
+    firstPersonEuler: {x: -7, y: 2.6880793E-08, z: 3.999999}
+    firstPersonScale: 1.22
+    thirdPersonPosition: {x: 0.28, y: 0.94, z: 0.34}
+    thirdPersonEuler: {x: -7, y: 0, z: -5}
+    thirdPersonScale: 1.15
+    rightHandGrip: {x: -0.0598, y: 0.298, z: 0.3089}
+    leftHandGrip: {x: 0, y: 0, z: 0}
+    rightWristEuler: {x: -14.516083, y: -99.29913, z: -87.60123}
+    leftWristEuler: {x: -35.65924, y: -159.9067, z: -24.536926}
+    firstPersonRightHandGrip: {x: -0.0052, y: -0.0763, z: -0.2758}
+    firstPersonLeftHandGrip: {x: 0, y: 0, z: 0}
+    firstPersonRightWristEuler: {x: -11.980804, y: -102.05139, z: -89.33435}
+    firstPersonLeftWristEuler: {x: -76.18677, y: -170.42616, z: -103.13425}
+    separatedViewHandPoseVersion: 1
+    firstPersonWristOrientationVersion: 1
+    thirdPersonWristOrientationVersion: 1
+    firstPersonItemOffsetPosition: {x: 0.033, y: 0.0063, z: -0.2201}
+    firstPersonItemOffsetEuler: {x: 70.196465, y: -32.897705, z: -31.325378}
+    thirdPersonItemOffsetPosition: {x: -0.1171, y: 0.409, z: 0.3557}
+    thirdPersonItemOffsetEuler: {x: 78.801094, y: -59.160187, z: -58.673157}
+    firstPersonBodyPosition: {x: 0, y: 0, z: 0}
+    firstPersonBodyEuler: {x: 0, y: 0, z: 0}
+    thirdPersonBodyPosition: {x: 0, y: 0, z: 0}
+    thirdPersonBodyEuler: {x: 0, y: 0, z: 0}
+    ridingLeftFoot: {x: 0, y: 0, z: 0}
+    ridingRightFoot: {x: 0, y: 0, z: 0}
+    ridingLeftKnee: {x: 0, y: 0, z: 0}
+    ridingRightKnee: {x: 0, y: 0, z: 0}
+    ridingPoseVersion: 0
+    firstPersonItemOffsetScale: 1.1061
+    thirdPersonItemOffsetScale: 1
+    usesLeftHand: 0
+    firstPersonUsesLeftHand: 0
+    separatedViewLeftHandUsageVersion: 1
+    usesLooseHayLeftPrimaryPose: 0
+    looseHayLeftPrimaryPoseVersion: 0
+    looseHayLeftFirstPersonPosition: {x: 0, y: 0, z: 0}
+    looseHayLeftFirstPersonEuler: {x: 0, y: 0, z: 0}
+    looseHayLeftFirstPersonScale: 0
+    looseHayLeftThirdPersonPosition: {x: 0, y: 0, z: 0}
+    looseHayLeftThirdPersonEuler: {x: 0, y: 0, z: 0}
+    looseHayLeftThirdPersonScale: 0
+    looseHayLeftFirstPersonGrip: {x: 0, y: 0, z: 0}
+    looseHayLeftThirdPersonGrip: {x: 0, y: 0, z: 0}
+    looseHayLeftFirstPersonWristEuler: {x: 0, y: 0, z: 0}
+    looseHayLeftThirdPersonWristEuler: {x: 0, y: 0, z: 0}
+    looseHayLeftFirstPersonWristOrientationVersion: 0
+    looseHayLeftThirdPersonWristOrientationVersion: 0
+    looseHayLeftFirstPersonItemOffsetPosition: {x: 0, y: 0, z: 0}
+    looseHayLeftFirstPersonItemOffsetEuler: {x: 0, y: 0, z: 0}
+    looseHayLeftFirstPersonItemOffsetScale: 0
+    looseHayLeftThirdPersonItemOffsetPosition: {x: 0, y: 0, z: 0}
+    looseHayLeftThirdPersonItemOffsetEuler: {x: 0, y: 0, z: 0}
+    looseHayLeftThirdPersonItemOffsetScale: 0
+  - item: 12
+    firstPersonPosition: {x: 0.291, y: -0.275, z: 0.646}
+    firstPersonEuler: {x: -8, y: 14, z: -7}
+    firstPersonScale: 1
+    thirdPersonPosition: {x: 0.446, y: 1.364, z: 0.801}
+    thirdPersonEuler: {x: 0, y: 0, z: 0}
+    thirdPersonScale: 1
+    rightHandGrip: {x: -0.212, y: -0.27, z: -0.252}
+    leftHandGrip: {x: 0, y: 0, z: 0}
+    rightWristEuler: {x: -60.80481, y: -77.6452, z: -110.895996}
+    leftWristEuler: {x: -37.861053, y: -172.29141, z: -26.70224}
+    firstPersonRightHandGrip: {x: 0.211, y: -0.071, z: -0.131}
+    firstPersonLeftHandGrip: {x: 0, y: 0, z: 0}
+    firstPersonRightWristEuler: {x: -5.4550476, y: -97.27484, z: -89.724915}
+    firstPersonLeftWristEuler: {x: -73.58563, y: -157.70882, z: -130.54108}
+    separatedViewHandPoseVersion: 1
+    firstPersonWristOrientationVersion: 1
+    thirdPersonWristOrientationVersion: 1
+    firstPersonItemOffsetPosition: {x: 0, y: 0, z: 0}
+    firstPersonItemOffsetEuler: {x: 0, y: 0, z: 0}
+    thirdPersonItemOffsetPosition: {x: -0.443, y: 0, z: -0.022}
+    thirdPersonItemOffsetEuler: {x: 0, y: 0, z: 0}
+    firstPersonBodyPosition: {x: 0, y: 0, z: 0}
+    firstPersonBodyEuler: {x: 0, y: 0, z: 0}
+    thirdPersonBodyPosition: {x: 0, y: 0, z: 0}
+    thirdPersonBodyEuler: {x: 0, y: 0, z: 0}
+    ridingLeftFoot: {x: 0, y: 0, z: 0}
+    ridingRightFoot: {x: 0, y: 0, z: 0}
+    ridingLeftKnee: {x: 0, y: 0, z: 0}
+    ridingRightKnee: {x: 0, y: 0, z: 0}
+    ridingPoseVersion: 0
+    firstPersonItemOffsetScale: 1
+    thirdPersonItemOffsetScale: 1
+    usesLeftHand: 0
+    firstPersonUsesLeftHand: 0
+    separatedViewLeftHandUsageVersion: 1
+    usesLooseHayLeftPrimaryPose: 0
+    looseHayLeftPrimaryPoseVersion: 0
+    looseHayLeftFirstPersonPosition: {x: 0, y: 0, z: 0}
+    looseHayLeftFirstPersonEuler: {x: 0, y: 0, z: 0}
+    looseHayLeftFirstPersonScale: 0
+    looseHayLeftThirdPersonPosition: {x: 0, y: 0, z: 0}
+    looseHayLeftThirdPersonEuler: {x: 0, y: 0, z: 0}
+    looseHayLeftThirdPersonScale: 0
+    looseHayLeftFirstPersonGrip: {x: 0, y: 0, z: 0}
+    looseHayLeftThirdPersonGrip: {x: 0, y: 0, z: 0}
+    looseHayLeftFirstPersonWristEuler: {x: 0, y: 0, z: 0}
+    looseHayLeftThirdPersonWristEuler: {x: 0, y: 0, z: 0}
+    looseHayLeftFirstPersonWristOrientationVersion: 0
+    looseHayLeftThirdPersonWristOrientationVersion: 0
+    looseHayLeftFirstPersonItemOffsetPosition: {x: 0, y: 0, z: 0}
+    looseHayLeftFirstPersonItemOffsetEuler: {x: 0, y: 0, z: 0}
+    looseHayLeftFirstPersonItemOffsetScale: 0
+    looseHayLeftThirdPersonItemOffsetPosition: {x: 0, y: 0, z: 0}
+    looseHayLeftThirdPersonItemOffsetEuler: {x: 0, y: 0, z: 0}
+    looseHayLeftThirdPersonItemOffsetScale: 0
+  - item: 13
+    firstPersonPosition: {x: 0.229, y: -0.225, z: 0.184}
+    firstPersonEuler: {x: -83.74707, y: 59.806583, z: -52.58258}
+    firstPersonScale: 1
+    thirdPersonPosition: {x: 0.167, y: 1.339, z: 0.377}
+    thirdPersonEuler: {x: -82.374725, y: 72.67532, z: -65.72391}
+    thirdPersonScale: 1
+    rightHandGrip: {x: 0.162, y: -0.184, z: 0.105}
+    leftHandGrip: {x: 0, y: 0, z: 0}
+    rightWristEuler: {x: -10.921234, y: -62.516907, z: -168.455}
+    leftWristEuler: {x: -36.9386, y: -166.03786, z: -25.274841}
+    firstPersonRightHandGrip: {x: 0.073, y: -0.09, z: -0.074}
+    firstPersonLeftHandGrip: {x: 0, y: 0, z: 0}
+    firstPersonRightWristEuler: {x: -37.159393, y: -69.79407, z: -163.29723}
+    firstPersonLeftWristEuler: {x: -71.51312, y: -170.53387, z: -110.57181}
+    separatedViewHandPoseVersion: 1
+    firstPersonWristOrientationVersion: 1
+    thirdPersonWristOrientationVersion: 1
+    firstPersonItemOffsetPosition: {x: 0, y: 0, z: 0}
+    firstPersonItemOffsetEuler: {x: 0, y: 0, z: 0}
+    thirdPersonItemOffsetPosition: {x: 0, y: -0.0538, z: 0.1791}
+    thirdPersonItemOffsetEuler: {x: 0, y: 0, z: 0}
+    firstPersonBodyPosition: {x: 0, y: 0, z: 0}
+    firstPersonBodyEuler: {x: 0, y: 0, z: 0}
+    thirdPersonBodyPosition: {x: 0, y: 0, z: 0}
+    thirdPersonBodyEuler: {x: 0, y: 0, z: 0}
+    ridingLeftFoot: {x: 0, y: 0, z: 0}
+    ridingRightFoot: {x: 0, y: 0, z: 0}
+    ridingLeftKnee: {x: 0, y: 0, z: 0}
+    ridingRightKnee: {x: 0, y: 0, z: 0}
+    ridingPoseVersion: 0
+    firstPersonItemOffsetScale: 1
+    thirdPersonItemOffsetScale: 1
+    usesLeftHand: 0
+    firstPersonUsesLeftHand: 0
+    separatedViewLeftHandUsageVersion: 1
+    usesLooseHayLeftPrimaryPose: 0
+    looseHayLeftPrimaryPoseVersion: 0
+    looseHayLeftFirstPersonPosition: {x: 0, y: 0, z: 0}
+    looseHayLeftFirstPersonEuler: {x: 0, y: 0, z: 0}
+    looseHayLeftFirstPersonScale: 0
+    looseHayLeftThirdPersonPosition: {x: 0, y: 0, z: 0}
+    looseHayLeftThirdPersonEuler: {x: 0, y: 0, z: 0}
+    looseHayLeftThirdPersonScale: 0
+    looseHayLeftFirstPersonGrip: {x: 0, y: 0, z: 0}
+    looseHayLeftThirdPersonGrip: {x: 0, y: 0, z: 0}
+    looseHayLeftFirstPersonWristEuler: {x: 0, y: 0, z: 0}
+    looseHayLeftThirdPersonWristEuler: {x: 0, y: 0, z: 0}
+    looseHayLeftFirstPersonWristOrientationVersion: 0
+    looseHayLeftThirdPersonWristOrientationVersion: 0
+    looseHayLeftFirstPersonItemOffsetPosition: {x: 0, y: 0, z: 0}
+    looseHayLeftFirstPersonItemOffsetEuler: {x: 0, y: 0, z: 0}
+    looseHayLeftFirstPersonItemOffsetScale: 0
+    looseHayLeftThirdPersonItemOffsetPosition: {x: 0, y: 0, z: 0}
+    looseHayLeftThirdPersonItemOffsetEuler: {x: 0, y: 0, z: 0}
+    looseHayLeftThirdPersonItemOffsetScale: 0
+  - item: 15
+    firstPersonPosition: {x: 0.29, y: -0.32, z: 0.72}
+    firstPersonEuler: {x: -77.11084, y: 29.68905, z: -22.817932}
+    firstPersonScale: 2
+    thirdPersonPosition: {x: 0, y: 1.366, z: 0.642}
+    thirdPersonEuler: {x: 0, y: 0, z: 0}
+    thirdPersonScale: 1
+    rightHandGrip: {x: 0.006, y: -0.075, z: -0.032}
+    leftHandGrip: {x: -0.006, y: -0.075, z: -0.032}
+    rightWristEuler: {x: -80.87866, y: -121.50546, z: -49.794983}
+    leftWristEuler: {x: -80.87866, y: 121.50547, z: 49.79497}
+    firstPersonRightHandGrip: {x: -0.0194, y: 0.0535, z: -0.1414}
+    firstPersonLeftHandGrip: {x: 0, y: 0, z: 0}
+    firstPersonRightWristEuler: {x: -6.915222, y: -31.240662, z: 173.22128}
+    firstPersonLeftWristEuler: {x: -71.51315, y: -170.5339, z: -110.57178}
+    separatedViewHandPoseVersion: 1
+    firstPersonWristOrientationVersion: 1
+    thirdPersonWristOrientationVersion: 1
+    firstPersonItemOffsetPosition: {x: 6.2880043E-09, y: -1.4945469E-08, z: -7.0857084E-08}
+    firstPersonItemOffsetEuler: {x: -0.2060852, y: -4.3930054, z: 177.31966}
+    thirdPersonItemOffsetPosition: {x: 0, y: 0.123, z: 0.004}
+    thirdPersonItemOffsetEuler: {x: -83.644196, y: 0, z: 0}
+    firstPersonBodyPosition: {x: 0, y: 0, z: 0}
+    firstPersonBodyEuler: {x: 0, y: 0, z: 0}
+    thirdPersonBodyPosition: {x: 0, y: 0, z: 0}
+    thirdPersonBodyEuler: {x: 0, y: 0, z: 0}
+    ridingLeftFoot: {x: 0, y: 0, z: 0}
+    ridingRightFoot: {x: 0, y: 0, z: 0}
+    ridingLeftKnee: {x: 0, y: 0, z: 0}
+    ridingRightKnee: {x: 0, y: 0, z: 0}
+    ridingPoseVersion: 0
+    firstPersonItemOffsetScale: 1
+    thirdPersonItemOffsetScale: 1
+    usesLeftHand: 1
+    firstPersonUsesLeftHand: 0
+    separatedViewLeftHandUsageVersion: 1
+    usesLooseHayLeftPrimaryPose: 0
+    looseHayLeftPrimaryPoseVersion: 0
+    looseHayLeftFirstPersonPosition: {x: 0, y: 0, z: 0}
+    looseHayLeftFirstPersonEuler: {x: 0, y: 0, z: 0}
+    looseHayLeftFirstPersonScale: 0
+    looseHayLeftThirdPersonPosition: {x: 0, y: 0, z: 0}
+    looseHayLeftThirdPersonEuler: {x: 0, y: 0, z: 0}
+    looseHayLeftThirdPersonScale: 0
+    looseHayLeftFirstPersonGrip: {x: 0, y: 0, z: 0}
+    looseHayLeftThirdPersonGrip: {x: 0, y: 0, z: 0}
+    looseHayLeftFirstPersonWristEuler: {x: 0, y: 0, z: 0}
+    looseHayLeftThirdPersonWristEuler: {x: 0, y: 0, z: 0}
+    looseHayLeftFirstPersonWristOrientationVersion: 0
+    looseHayLeftThirdPersonWristOrientationVersion: 0
+    looseHayLeftFirstPersonItemOffsetPosition: {x: 0, y: 0, z: 0}
+    looseHayLeftFirstPersonItemOffsetEuler: {x: 0, y: 0, z: 0}
+    looseHayLeftFirstPersonItemOffsetScale: 0
+    looseHayLeftThirdPersonItemOffsetPosition: {x: 0, y: 0, z: 0}
+    looseHayLeftThirdPersonItemOffsetEuler: {x: 0, y: 0, z: 0}
+    looseHayLeftThirdPersonItemOffsetScale: 0
+  - item: 18
+    firstPersonPosition: {x: 0.255, y: -0.351, z: 0.473}
+    firstPersonEuler: {x: -82.46039, y: 48.38791, z: -41.24527}
+    firstPersonScale: 0.82
+    thirdPersonPosition: {x: 0.175, y: 1.375, z: 0.627}
+    thirdPersonEuler: {x: -7, y: 7.999999, z: -7}
+    thirdPersonScale: 0.86
+    rightHandGrip: {x: 0, y: 0, z: 0}
+    leftHandGrip: {x: 0, y: 0, z: 0}
+    rightWristEuler: {x: -34.006042, y: -114.59, z: -100.963776}
+    leftWristEuler: {x: -36.9386, y: -166.03786, z: -25.274841}
+    firstPersonRightHandGrip: {x: 0, y: 0, z: 0}
+    firstPersonLeftHandGrip: {x: 0, y: 0, z: 0}
+    firstPersonRightWristEuler: {x: -29.67215, y: -120.24362, z: 171.04865}
+    firstPersonLeftWristEuler: {x: -71.51312, y: -170.53387, z: -110.57182}
+    separatedViewHandPoseVersion: 1
+    firstPersonWristOrientationVersion: 1
+    thirdPersonWristOrientationVersion: 1
+    firstPersonItemOffsetPosition: {x: 0, y: 0, z: 0.0421}
+    firstPersonItemOffsetEuler: {x: 0, y: 0, z: 0}
+    thirdPersonItemOffsetPosition: {x: -0.105, y: 0.0822, z: 0.0097}
+    thirdPersonItemOffsetEuler: {x: -23.975555, y: 8.776277E-07, z: 0}
+    firstPersonBodyPosition: {x: 0, y: 0, z: 0}
+    firstPersonBodyEuler: {x: 0, y: 0, z: 0}
+    thirdPersonBodyPosition: {x: 0, y: 0, z: 0}
+    thirdPersonBodyEuler: {x: 0, y: 0, z: 0}
+    ridingLeftFoot: {x: 0, y: 0, z: 0}
+    ridingRightFoot: {x: 0, y: 0, z: 0}
+    ridingLeftKnee: {x: 0, y: 0, z: 0}
+    ridingRightKnee: {x: 0, y: 0, z: 0}
+    ridingPoseVersion: 0
+    firstPersonItemOffsetScale: 1
+    thirdPersonItemOffsetScale: 1
+    usesLeftHand: 0
+    firstPersonUsesLeftHand: 0
+    separatedViewLeftHandUsageVersion: 1
+    usesLooseHayLeftPrimaryPose: 0
+    looseHayLeftPrimaryPoseVersion: 0
+    looseHayLeftFirstPersonPosition: {x: 0, y: 0, z: 0}
+    looseHayLeftFirstPersonEuler: {x: 0, y: 0, z: 0}
+    looseHayLeftFirstPersonScale: 0
+    looseHayLeftThirdPersonPosition: {x: 0, y: 0, z: 0}
+    looseHayLeftThirdPersonEuler: {x: 0, y: 0, z: 0}
+    looseHayLeftThirdPersonScale: 0
+    looseHayLeftFirstPersonGrip: {x: 0, y: 0, z: 0}
+    looseHayLeftThirdPersonGrip: {x: 0, y: 0, z: 0}
+    looseHayLeftFirstPersonWristEuler: {x: 0, y: 0, z: 0}
+    looseHayLeftThirdPersonWristEuler: {x: 0, y: 0, z: 0}
+    looseHayLeftFirstPersonWristOrientationVersion: 0
+    looseHayLeftThirdPersonWristOrientationVersion: 0
+    looseHayLeftFirstPersonItemOffsetPosition: {x: 0, y: 0, z: 0}
+    looseHayLeftFirstPersonItemOffsetEuler: {x: 0, y: 0, z: 0}
+    looseHayLeftFirstPersonItemOffsetScale: 0
+    looseHayLeftThirdPersonItemOffsetPosition: {x: 0, y: 0, z: 0}
+    looseHayLeftThirdPersonItemOffsetEuler: {x: 0, y: 0, z: 0}
+    looseHayLeftThirdPersonItemOffsetScale: 0
+  - item: 17
+    firstPersonPosition: {x: 0.238, y: -0.371, z: 0.353}
+    firstPersonEuler: {x: -0.78637695, y: 7.457411, z: -4.9631042}
+    firstPersonScale: 1
+    thirdPersonPosition: {x: 0.339, y: 1.169, z: 0.565}
+    thirdPersonEuler: {x: -7, y: 7.999999, z: -7}
+    thirdPersonScale: 1
+    rightHandGrip: {x: 0.006, y: 0.012, z: -0.096}
+    leftHandGrip: {x: 0, y: 0, z: 0}
+    rightWristEuler: {x: -8.835236, y: -100.49402, z: -107.93895}
+    leftWristEuler: {x: -36.9386, y: -166.03786, z: -25.274841}
+    firstPersonRightHandGrip: {x: -0.0787, y: -0.1013, z: -0.1068}
+    firstPersonLeftHandGrip: {x: 0, y: 0, z: 0}
+    firstPersonRightWristEuler: {x: -6.4222717, y: -101.32141, z: -80.4516}
+    firstPersonLeftWristEuler: {x: -71.51312, y: -170.53389, z: -110.57179}
+    separatedViewHandPoseVersion: 1
+    firstPersonWristOrientationVersion: 1
+    thirdPersonWristOrientationVersion: 1
+    firstPersonItemOffsetPosition: {x: -0.003, y: 0.037, z: -0}
+    firstPersonItemOffsetEuler: {x: 0, y: 0, z: -175.49684}
+    thirdPersonItemOffsetPosition: {x: -0.08, y: 0.177, z: 0.002}
+    thirdPersonItemOffsetEuler: {x: -7.812378, y: 180, z: -168.66783}
+    firstPersonBodyPosition: {x: 0, y: 0, z: 0}
+    firstPersonBodyEuler: {x: 0, y: 0, z: 0}
+    thirdPersonBodyPosition: {x: 0, y: 0, z: 0}
+    thirdPersonBodyEuler: {x: 0, y: 0, z: 0}
+    ridingLeftFoot: {x: 0, y: 0, z: 0}
+    ridingRightFoot: {x: 0, y: 0, z: 0}
+    ridingLeftKnee: {x: 0, y: 0, z: 0}
+    ridingRightKnee: {x: 0, y: 0, z: 0}
+    ridingPoseVersion: 0
+    firstPersonItemOffsetScale: 1
+    thirdPersonItemOffsetScale: 1
+    usesLeftHand: 0
+    firstPersonUsesLeftHand: 0
+    separatedViewLeftHandUsageVersion: 1
+    usesLooseHayLeftPrimaryPose: 0
+    looseHayLeftPrimaryPoseVersion: 0
+    looseHayLeftFirstPersonPosition: {x: 0, y: 0, z: 0}
+    looseHayLeftFirstPersonEuler: {x: 0, y: 0, z: 0}
+    looseHayLeftFirstPersonScale: 0
+    looseHayLeftThirdPersonPosition: {x: 0, y: 0, z: 0}
+    looseHayLeftThirdPersonEuler: {x: 0, y: 0, z: 0}
+    looseHayLeftThirdPersonScale: 0
+    looseHayLeftFirstPersonGrip: {x: 0, y: 0, z: 0}
+    looseHayLeftThirdPersonGrip: {x: 0, y: 0, z: 0}
+    looseHayLeftFirstPersonWristEuler: {x: 0, y: 0, z: 0}
+    looseHayLeftThirdPersonWristEuler: {x: 0, y: 0, z: 0}
+    looseHayLeftFirstPersonWristOrientationVersion: 0
+    looseHayLeftThirdPersonWristOrientationVersion: 0
+    looseHayLeftFirstPersonItemOffsetPosition: {x: 0, y: 0, z: 0}
+    looseHayLeftFirstPersonItemOffsetEuler: {x: 0, y: 0, z: 0}
+    looseHayLeftFirstPersonItemOffsetScale: 0
+    looseHayLeftThirdPersonItemOffsetPosition: {x: 0, y: 0, z: 0}
+    looseHayLeftThirdPersonItemOffsetEuler: {x: 0, y: 0, z: 0}
+    looseHayLeftThirdPersonItemOffsetScale: 0
+  - item: 14
+    firstPersonPosition: {x: 0.52, y: -0.509, z: 0.855}
+    firstPersonEuler: {x: -7, y: 7.999998, z: -5}
+    firstPersonScale: 0.82
+    thirdPersonPosition: {x: -0.228, y: 0.993, z: 0.638}
+    thirdPersonEuler: {x: 0, y: 0, z: 0}
+    thirdPersonScale: 0.86
+    rightHandGrip: {x: 0.4, y: 0.095, z: -0.286}
+    leftHandGrip: {x: -0.586, y: 0.219, z: -0.405}
+    rightWristEuler: {x: -65.02405, y: -88.95465, z: -83.77368}
+    leftWristEuler: {x: -15.474213, y: 84.03382, z: 87.27646}
+    firstPersonRightHandGrip: {x: 0.238, y: -0.382, z: -0.159}
+    firstPersonLeftHandGrip: {x: 0, y: 0, z: 0}
+    firstPersonRightWristEuler: {x: -47.407745, y: -133.11427, z: -66.5918}
+    firstPersonLeftWristEuler: {x: -71.51312, y: -170.53386, z: -110.57181}
+    separatedViewHandPoseVersion: 1
+    firstPersonWristOrientationVersion: 1
+    thirdPersonWristOrientationVersion: 1
+    firstPersonItemOffsetPosition: {x: 0, y: 0, z: 0}
+    firstPersonItemOffsetEuler: {x: 0, y: 0, z: 0}
+    thirdPersonItemOffsetPosition: {x: 0.267, y: 0.403, z: -0.134}
+    thirdPersonItemOffsetEuler: {x: 0, y: 0, z: 0}
+    firstPersonBodyPosition: {x: 0, y: 0, z: 0}
+    firstPersonBodyEuler: {x: 0, y: 0, z: 0}
+    thirdPersonBodyPosition: {x: 0, y: 0, z: 0}
+    thirdPersonBodyEuler: {x: 0, y: 0, z: 0}
+    ridingLeftFoot: {x: 0, y: 0, z: 0}
+    ridingRightFoot: {x: 0, y: 0, z: 0}
+    ridingLeftKnee: {x: 0, y: 0, z: 0}
+    ridingRightKnee: {x: 0, y: 0, z: 0}
+    ridingPoseVersion: 0
+    firstPersonItemOffsetScale: 1
+    thirdPersonItemOffsetScale: 1
+    usesLeftHand: 0
+    firstPersonUsesLeftHand: 0
+    separatedViewLeftHandUsageVersion: 1
+    usesLooseHayLeftPrimaryPose: 0
+    looseHayLeftPrimaryPoseVersion: 0
+    looseHayLeftFirstPersonPosition: {x: 0, y: 0, z: 0}
+    looseHayLeftFirstPersonEuler: {x: 0, y: 0, z: 0}
+    looseHayLeftFirstPersonScale: 0
+    looseHayLeftThirdPersonPosition: {x: 0, y: 0, z: 0}
+    looseHayLeftThirdPersonEuler: {x: 0, y: 0, z: 0}
+    looseHayLeftThirdPersonScale: 0
+    looseHayLeftFirstPersonGrip: {x: 0, y: 0, z: 0}
+    looseHayLeftThirdPersonGrip: {x: 0, y: 0, z: 0}
+    looseHayLeftFirstPersonWristEuler: {x: 0, y: 0, z: 0}
+    looseHayLeftThirdPersonWristEuler: {x: 0, y: 0, z: 0}
+    looseHayLeftFirstPersonWristOrientationVersion: 0
+    looseHayLeftThirdPersonWristOrientationVersion: 0
+    looseHayLeftFirstPersonItemOffsetPosition: {x: 0, y: 0, z: 0}
+    looseHayLeftFirstPersonItemOffsetEuler: {x: 0, y: 0, z: 0}
+    looseHayLeftFirstPersonItemOffsetScale: 0
+    looseHayLeftThirdPersonItemOffsetPosition: {x: 0, y: 0, z: 0}
+    looseHayLeftThirdPersonItemOffsetEuler: {x: 0, y: 0, z: 0}
+    looseHayLeftThirdPersonItemOffsetScale: 0
+  - item: 16
+    firstPersonPosition: {x: 0.29, y: -0.32, z: 0.72}
+    firstPersonEuler: {x: -7, y: 7.999998, z: -5}
+    firstPersonScale: 0.82
+    thirdPersonPosition: {x: 0.399, y: 1.526, z: 0.695}
+    thirdPersonEuler: {x: -7, y: 7.999998, z: -7}
+    thirdPersonScale: 0.86
+    rightHandGrip: {x: 0.027, y: -0.263, z: -0.418}
+    leftHandGrip: {x: 0, y: 0, z: 0}
+    rightWristEuler: {x: -62.544373, y: -85.65546, z: -124.93448}
+    leftWristEuler: {x: -36.9386, y: -166.03786, z: -25.274841}
+    firstPersonRightHandGrip: {x: 0.155, y: -0.278, z: -0.108}
+    firstPersonLeftHandGrip: {x: 0, y: 0, z: 0}
+    firstPersonRightWristEuler: {x: -41.79596, y: -124.176056, z: -52.267395}
+    firstPersonLeftWristEuler: {x: -71.51312, y: -170.53386, z: -110.57181}
+    separatedViewHandPoseVersion: 1
+    firstPersonWristOrientationVersion: 1
+    thirdPersonWristOrientationVersion: 1
+    firstPersonItemOffsetPosition: {x: 0.016, y: 0.016, z: -0.099}
+    firstPersonItemOffsetEuler: {x: -71.836334, y: -7.2177734, z: 110.19745}
+    thirdPersonItemOffsetPosition: {x: -0.233, y: -0.076, z: -0.379}
+    thirdPersonItemOffsetEuler: {x: -32.17743, y: -33.498352, z: 126.0815}
+    firstPersonBodyPosition: {x: 0, y: 0, z: 0}
+    firstPersonBodyEuler: {x: 0, y: 0, z: 0}
+    thirdPersonBodyPosition: {x: 0, y: 0, z: 0}
+    thirdPersonBodyEuler: {x: 0, y: 0, z: 0}
+    ridingLeftFoot: {x: 0, y: 0, z: 0}
+    ridingRightFoot: {x: 0, y: 0, z: 0}
+    ridingLeftKnee: {x: 0, y: 0, z: 0}
+    ridingRightKnee: {x: 0, y: 0, z: 0}
+    ridingPoseVersion: 0
+    firstPersonItemOffsetScale: 1.4596
+    thirdPersonItemOffsetScale: 1
+    usesLeftHand: 0
+    firstPersonUsesLeftHand: 0
+    separatedViewLeftHandUsageVersion: 1
+    usesLooseHayLeftPrimaryPose: 0
+    looseHayLeftPrimaryPoseVersion: 0
+    looseHayLeftFirstPersonPosition: {x: 0, y: 0, z: 0}
+    looseHayLeftFirstPersonEuler: {x: 0, y: 0, z: 0}
+    looseHayLeftFirstPersonScale: 0
+    looseHayLeftThirdPersonPosition: {x: 0, y: 0, z: 0}
+    looseHayLeftThirdPersonEuler: {x: 0, y: 0, z: 0}
+    looseHayLeftThirdPersonScale: 0
+    looseHayLeftFirstPersonGrip: {x: 0, y: 0, z: 0}
+    looseHayLeftThirdPersonGrip: {x: 0, y: 0, z: 0}
+    looseHayLeftFirstPersonWristEuler: {x: 0, y: 0, z: 0}
+    looseHayLeftThirdPersonWristEuler: {x: 0, y: 0, z: 0}
+    looseHayLeftFirstPersonWristOrientationVersion: 0
+    looseHayLeftThirdPersonWristOrientationVersion: 0
+    looseHayLeftFirstPersonItemOffsetPosition: {x: 0, y: 0, z: 0}
+    looseHayLeftFirstPersonItemOffsetEuler: {x: 0, y: 0, z: 0}
+    looseHayLeftFirstPersonItemOffsetScale: 0
+    looseHayLeftThirdPersonItemOffsetPosition: {x: 0, y: 0, z: 0}
+    looseHayLeftThirdPersonItemOffsetEuler: {x: 0, y: 0, z: 0}
+    looseHayLeftThirdPersonItemOffsetScale: 0
+  - item: 19
+    firstPersonPosition: {x: 0.18, y: -0.13, z: 0.34}
+    firstPersonEuler: {x: -44.718597, y: 144.61235, z: -76.16138}
+    firstPersonScale: 1
+    thirdPersonPosition: {x: 0.187, y: 1.478, z: 0.608}
+    thirdPersonEuler: {x: 2, y: 72, z: -5}
+    thirdPersonScale: 1
+    rightHandGrip: {x: 0.091, y: -0.195, z: 0.043}
+    leftHandGrip: {x: 0, y: 0, z: 0}
+    rightWristEuler: {x: -82.99127, y: 153.79703, z: -48.535706}
+    leftWristEuler: {x: -39.976807, y: 118.536964, z: -18.762482}
+    firstPersonRightHandGrip: {x: 0.132, y: -0.221, z: -0.192}
+    firstPersonLeftHandGrip: {x: 0, y: 0, z: 0}
+    firstPersonRightWristEuler: {x: -82.94089, y: -174.5026, z: -98.64615}
+    firstPersonLeftWristEuler: {x: -71.69043, y: 175.02429, z: -161.5254}
+    separatedViewHandPoseVersion: 1
+    firstPersonWristOrientationVersion: 1
+    thirdPersonWristOrientationVersion: 1
+    firstPersonItemOffsetPosition: {x: -3.9172655E-06, y: 2.4650877E-05, z: -5.0516965E-06}
+    firstPersonItemOffsetEuler: {x: -9.558594, y: -41.79312, z: -172.2675}
+    thirdPersonItemOffsetPosition: {x: 2.8169978E-08, y: -2.8564637E-08, z: -8.851782E-07}
+    thirdPersonItemOffsetEuler: {x: -77.52649, y: -64.68707, z: -129.1023}
+    firstPersonBodyPosition: {x: 0, y: 0, z: 0}
+    firstPersonBodyEuler: {x: 0, y: 0, z: 0}
+    thirdPersonBodyPosition: {x: 0, y: 0, z: 0}
+    thirdPersonBodyEuler: {x: 0, y: 0, z: 0}
+    ridingLeftFoot: {x: 0, y: 0, z: 0}
+    ridingRightFoot: {x: 0, y: 0, z: 0}
+    ridingLeftKnee: {x: 0, y: 0, z: 0}
+    ridingRightKnee: {x: 0, y: 0, z: 0}
+    ridingPoseVersion: 0
+    firstPersonItemOffsetScale: 1
+    thirdPersonItemOffsetScale: 1
+    usesLeftHand: 0
+    firstPersonUsesLeftHand: 0
+    separatedViewLeftHandUsageVersion: 1
+    usesLooseHayLeftPrimaryPose: 0
+    looseHayLeftPrimaryPoseVersion: 0
+    looseHayLeftFirstPersonPosition: {x: 0, y: 0, z: 0}
+    looseHayLeftFirstPersonEuler: {x: 0, y: 0, z: 0}
+    looseHayLeftFirstPersonScale: 0
+    looseHayLeftThirdPersonPosition: {x: 0, y: 0, z: 0}
+    looseHayLeftThirdPersonEuler: {x: 0, y: 0, z: 0}
+    looseHayLeftThirdPersonScale: 0
+    looseHayLeftFirstPersonGrip: {x: 0, y: 0, z: 0}
+    looseHayLeftThirdPersonGrip: {x: 0, y: 0, z: 0}
+    looseHayLeftFirstPersonWristEuler: {x: 0, y: 0, z: 0}
+    looseHayLeftThirdPersonWristEuler: {x: 0, y: 0, z: 0}
+    looseHayLeftFirstPersonWristOrientationVersion: 0
+    looseHayLeftThirdPersonWristOrientationVersion: 0
+    looseHayLeftFirstPersonItemOffsetPosition: {x: 0, y: 0, z: 0}
+    looseHayLeftFirstPersonItemOffsetEuler: {x: 0, y: 0, z: 0}
+    looseHayLeftFirstPersonItemOffsetScale: 0
+    looseHayLeftThirdPersonItemOffsetPosition: {x: 0, y: 0, z: 0}
+    looseHayLeftThirdPersonItemOffsetEuler: {x: 0, y: 0, z: 0}
+    looseHayLeftThirdPersonItemOffsetScale: 0
+  - item: 20
+    firstPersonPosition: {x: 0.326, y: -0.433, z: 0.885}
+    firstPersonEuler: {x: -25.03656, y: -159.14543, z: -7.249634}
+    firstPersonScale: 0.72
+    thirdPersonPosition: {x: 0.347, y: 1.755, z: 0.31}
+    thirdPersonEuler: {x: -4.9068604, y: -1.4929199, z: 4.113827}
+    thirdPersonScale: 0.78
+    rightHandGrip: {x: 0, y: -0.1, z: -0.08}
+    leftHandGrip: {x: 0, y: 0, z: 0}
+    rightWristEuler: {x: -42.34674, y: -39.753998, z: -71.74231}
+    leftWristEuler: {x: -37.99469, y: 98.01754, z: -12.57605}
+    firstPersonRightHandGrip: {x: -0.512, y: -0.365, z: 0.969}
+    firstPersonLeftHandGrip: {x: 0, y: 0, z: 0}
+    firstPersonRightWristEuler: {x: 31.626802, y: 90.004036, z: 5.953914}
+    firstPersonLeftWristEuler: {x: -68.50372, y: 81.25152, z: -82.4147}
+    separatedViewHandPoseVersion: 1
+    firstPersonWristOrientationVersion: 1
+    thirdPersonWristOrientationVersion: 1
+    firstPersonItemOffsetPosition: {x: -0.428, y: -0.115, z: 0.938}
+    firstPersonItemOffsetEuler: {x: -20.721588, y: 144.39388, z: 4.379864}
+    thirdPersonItemOffsetPosition: {x: 0, y: 0, z: 0}
+    thirdPersonItemOffsetEuler: {x: 0, y: 0, z: 0}
+    firstPersonBodyPosition: {x: 0, y: 0, z: 0}
+    firstPersonBodyEuler: {x: 0, y: 0, z: 0}
+    thirdPersonBodyPosition: {x: 0, y: 0, z: 0}
+    thirdPersonBodyEuler: {x: 0, y: 0, z: 0}
+    ridingLeftFoot: {x: 0, y: 0, z: 0}
+    ridingRightFoot: {x: 0, y: 0, z: 0}
+    ridingLeftKnee: {x: 0, y: 0, z: 0}
+    ridingRightKnee: {x: 0, y: 0, z: 0}
+    ridingPoseVersion: 0
+    firstPersonItemOffsetScale: 1
+    thirdPersonItemOffsetScale: 1
+    usesLeftHand: 0
+    firstPersonUsesLeftHand: 0
+    separatedViewLeftHandUsageVersion: 1
+    usesLooseHayLeftPrimaryPose: 0
+    looseHayLeftPrimaryPoseVersion: 0
+    looseHayLeftFirstPersonPosition: {x: 0, y: 0, z: 0}
+    looseHayLeftFirstPersonEuler: {x: 0, y: 0, z: 0}
+    looseHayLeftFirstPersonScale: 0
+    looseHayLeftThirdPersonPosition: {x: 0, y: 0, z: 0}
+    looseHayLeftThirdPersonEuler: {x: 0, y: 0, z: 0}
+    looseHayLeftThirdPersonScale: 0
+    looseHayLeftFirstPersonGrip: {x: 0, y: 0, z: 0}
+    looseHayLeftThirdPersonGrip: {x: 0, y: 0, z: 0}
+    looseHayLeftFirstPersonWristEuler: {x: 0, y: 0, z: 0}
+    looseHayLeftThirdPersonWristEuler: {x: 0, y: 0, z: 0}
+    looseHayLeftFirstPersonWristOrientationVersion: 0
+    looseHayLeftThirdPersonWristOrientationVersion: 0
+    looseHayLeftFirstPersonItemOffsetPosition: {x: 0, y: 0, z: 0}
+    looseHayLeftFirstPersonItemOffsetEuler: {x: 0, y: 0, z: 0}
+    looseHayLeftFirstPersonItemOffsetScale: 0
+    looseHayLeftThirdPersonItemOffsetPosition: {x: 0, y: 0, z: 0}
+    looseHayLeftThirdPersonItemOffsetEuler: {x: 0, y: 0, z: 0}
+    looseHayLeftThirdPersonItemOffsetScale: 0
+  - item: 21
+    firstPersonPosition: {x: 0.002, y: -0.291, z: 0.546}
+    firstPersonEuler: {x: -89.28018, y: 0, z: 0}
+    firstPersonScale: 0.82
+    thirdPersonPosition: {x: 0, y: 1.328, z: 0.44}
+    thirdPersonEuler: {x: -87.04501, y: 180, z: 180}
+    thirdPersonScale: 0.86
+    rightHandGrip: {x: 0.26, y: 0.088, z: -0.247}
+    leftHandGrip: {x: -0.26, y: 0.088, z: -0.247}
+    rightWristEuler: {x: -0.2156372, y: -74.99649, z: 171.27333}
+    leftWristEuler: {x: -0.2156372, y: 74.9965, z: -171.27333}
+    firstPersonRightHandGrip: {x: 0.171, y: -0.003, z: -0.229}
+    firstPersonLeftHandGrip: {x: -0.171, y: -0.003, z: -0.229}
+    firstPersonRightWristEuler: {x: -9.258606, y: -78.48508, z: 173.08461}
+    firstPersonLeftWristEuler: {x: -9.258606, y: 78.48508, z: -173.08461}
+    separatedViewHandPoseVersion: 1
+    firstPersonWristOrientationVersion: 1
+    thirdPersonWristOrientationVersion: 1
+    firstPersonItemOffsetPosition: {x: 0, y: 0, z: 0}
+    firstPersonItemOffsetEuler: {x: 0, y: 0, z: 0}
+    thirdPersonItemOffsetPosition: {x: 0, y: 0, z: 0}
+    thirdPersonItemOffsetEuler: {x: 0, y: 0, z: 0}
+    firstPersonBodyPosition: {x: 0, y: 0, z: 0}
+    firstPersonBodyEuler: {x: 0, y: 0, z: 0}
+    thirdPersonBodyPosition: {x: 0, y: 0, z: 0}
+    thirdPersonBodyEuler: {x: 0, y: 0, z: 0}
+    ridingLeftFoot: {x: 0, y: 0, z: 0}
+    ridingRightFoot: {x: 0, y: 0, z: 0}
+    ridingLeftKnee: {x: 0, y: 0, z: 0}
+    ridingRightKnee: {x: 0, y: 0, z: 0}
+    ridingPoseVersion: 0
+    firstPersonItemOffsetScale: 1
+    thirdPersonItemOffsetScale: 1
+    usesLeftHand: 1
+    firstPersonUsesLeftHand: 1
+    separatedViewLeftHandUsageVersion: 1
+    usesLooseHayLeftPrimaryPose: 0
+    looseHayLeftPrimaryPoseVersion: 0
+    looseHayLeftFirstPersonPosition: {x: 0, y: 0, z: 0}
+    looseHayLeftFirstPersonEuler: {x: 0, y: 0, z: 0}
+    looseHayLeftFirstPersonScale: 0
+    looseHayLeftThirdPersonPosition: {x: 0, y: 0, z: 0}
+    looseHayLeftThirdPersonEuler: {x: 0, y: 0, z: 0}
+    looseHayLeftThirdPersonScale: 0
+    looseHayLeftFirstPersonGrip: {x: 0, y: 0, z: 0}
+    looseHayLeftThirdPersonGrip: {x: 0, y: 0, z: 0}
+    looseHayLeftFirstPersonWristEuler: {x: 0, y: 0, z: 0}
+    looseHayLeftThirdPersonWristEuler: {x: 0, y: 0, z: 0}
+    looseHayLeftFirstPersonWristOrientationVersion: 0
+    looseHayLeftThirdPersonWristOrientationVersion: 0
+    looseHayLeftFirstPersonItemOffsetPosition: {x: 0, y: 0, z: 0}
+    looseHayLeftFirstPersonItemOffsetEuler: {x: 0, y: 0, z: 0}
+    looseHayLeftFirstPersonItemOffsetScale: 0
+    looseHayLeftThirdPersonItemOffsetPosition: {x: 0, y: 0, z: 0}
+    looseHayLeftThirdPersonItemOffsetEuler: {x: 0, y: 0, z: 0}
+    looseHayLeftThirdPersonItemOffsetScale: 0
+  - item: 22
+    firstPersonPosition: {x: 0.268, y: -0.23, z: 0.493}
+    firstPersonEuler: {x: -84.55051, y: 72.91897, z: -65.62756}
+    firstPersonScale: 0.82
+    thirdPersonPosition: {x: 0.374, y: 1.45, z: 0.555}
+    thirdPersonEuler: {x: -79.10623, y: 66.7329, z: -49.05945}
+    thirdPersonScale: 0.86
+    rightHandGrip: {x: -0.059, y: -0.005, z: -0.059}
+    leftHandGrip: {x: 0, y: 0, z: 0}
+    rightWristEuler: {x: -23.16681, y: -94.17224, z: -168.63138}
+    leftWristEuler: {x: -36.9386, y: -166.03786, z: -25.274841}
+    firstPersonRightHandGrip: {x: 0.027, y: 0.04, z: -0.206}
+    firstPersonLeftHandGrip: {x: 0, y: 0, z: 0}
+    firstPersonRightWristEuler: {x: -7.548279, y: -64.588806, z: 163.97198}
+    firstPersonLeftWristEuler: {x: -71.51309, y: -170.53387, z: -110.57181}
+    separatedViewHandPoseVersion: 1
+    firstPersonWristOrientationVersion: 1
+    thirdPersonWristOrientationVersion: 1
+    firstPersonItemOffsetPosition: {x: 0, y: 0, z: 0}
+    firstPersonItemOffsetEuler: {x: 0, y: 0, z: 0}
+    thirdPersonItemOffsetPosition: {x: -0.2478, y: 0, z: 0.099}
+    thirdPersonItemOffsetEuler: {x: 0, y: 0, z: 0}
+    firstPersonBodyPosition: {x: 0, y: 0, z: 0}
+    firstPersonBodyEuler: {x: 0, y: 0, z: 0}
+    thirdPersonBodyPosition: {x: 0, y: 0, z: 0}
+    thirdPersonBodyEuler: {x: 0, y: 0, z: 0}
+    ridingLeftFoot: {x: 0, y: 0, z: 0}
+    ridingRightFoot: {x: 0, y: 0, z: 0}
+    ridingLeftKnee: {x: 0, y: 0, z: 0}
+    ridingRightKnee: {x: 0, y: 0, z: 0}
+    ridingPoseVersion: 0
+    firstPersonItemOffsetScale: 1
+    thirdPersonItemOffsetScale: 1
+    usesLeftHand: 0
+    firstPersonUsesLeftHand: 0
+    separatedViewLeftHandUsageVersion: 1
+    usesLooseHayLeftPrimaryPose: 0
+    looseHayLeftPrimaryPoseVersion: 0
+    looseHayLeftFirstPersonPosition: {x: 0, y: 0, z: 0}
+    looseHayLeftFirstPersonEuler: {x: 0, y: 0, z: 0}
+    looseHayLeftFirstPersonScale: 0
+    looseHayLeftThirdPersonPosition: {x: 0, y: 0, z: 0}
+    looseHayLeftThirdPersonEuler: {x: 0, y: 0, z: 0}
+    looseHayLeftThirdPersonScale: 0
+    looseHayLeftFirstPersonGrip: {x: 0, y: 0, z: 0}
+    looseHayLeftThirdPersonGrip: {x: 0, y: 0, z: 0}
+    looseHayLeftFirstPersonWristEuler: {x: 0, y: 0, z: 0}
+    looseHayLeftThirdPersonWristEuler: {x: 0, y: 0, z: 0}
+    looseHayLeftFirstPersonWristOrientationVersion: 0
+    looseHayLeftThirdPersonWristOrientationVersion: 0
+    looseHayLeftFirstPersonItemOffsetPosition: {x: 0, y: 0, z: 0}
+    looseHayLeftFirstPersonItemOffsetEuler: {x: 0, y: 0, z: 0}
+    looseHayLeftFirstPersonItemOffsetScale: 0
+    looseHayLeftThirdPersonItemOffsetPosition: {x: 0, y: 0, z: 0}
+    looseHayLeftThirdPersonItemOffsetEuler: {x: 0, y: 0, z: 0}
+    looseHayLeftThirdPersonItemOffsetScale: 0
+  - item: 23
+    firstPersonPosition: {x: 0.314, y: -0.351, z: 0.501}
+    firstPersonEuler: {x: -7, y: 7.999999, z: -5}
+    firstPersonScale: 0.82
+    thirdPersonPosition: {x: 0.23, y: 1.419, z: 0.452}
+    thirdPersonEuler: {x: -7, y: 7.999999, z: -7}
+    thirdPersonScale: 0.86
+    rightHandGrip: {x: 0.13, y: -0.23, z: -0.016}
+    leftHandGrip: {x: 0, y: 0, z: 0}
+    rightWristEuler: {x: -76.757385, y: -125.14873, z: -68.2121}
+    leftWristEuler: {x: -36.9386, y: -166.03786, z: -25.274841}
+    firstPersonRightHandGrip: {x: 0.036, y: -0.281, z: -0.033}
+    firstPersonLeftHandGrip: {x: 0, y: 0, z: 0}
+    firstPersonRightWristEuler: {x: -84.17337, y: -177.70401, z: -48.345062}
+    firstPersonLeftWristEuler: {x: -71.51312, y: -170.53387, z: -110.57181}
+    separatedViewHandPoseVersion: 1
+    firstPersonWristOrientationVersion: 1
+    thirdPersonWristOrientationVersion: 1
+    firstPersonItemOffsetPosition: {x: 0, y: 0, z: 0}
+    firstPersonItemOffsetEuler: {x: 0, y: 0, z: 0}
+    thirdPersonItemOffsetPosition: {x: 0, y: 0, z: 0}
+    thirdPersonItemOffsetEuler: {x: 0, y: 0, z: 0}
+    firstPersonBodyPosition: {x: 0, y: 0, z: 0}
+    firstPersonBodyEuler: {x: 0, y: 0, z: 0}
+    thirdPersonBodyPosition: {x: 0, y: 0, z: 0}
+    thirdPersonBodyEuler: {x: 0, y: 0, z: 0}
+    ridingLeftFoot: {x: 0, y: 0, z: 0}
+    ridingRightFoot: {x: 0, y: 0, z: 0}
+    ridingLeftKnee: {x: 0, y: 0, z: 0}
+    ridingRightKnee: {x: 0, y: 0, z: 0}
+    ridingPoseVersion: 0
+    firstPersonItemOffsetScale: 1
+    thirdPersonItemOffsetScale: 1
+    usesLeftHand: 0
+    firstPersonUsesLeftHand: 0
+    separatedViewLeftHandUsageVersion: 1
+    usesLooseHayLeftPrimaryPose: 0
+    looseHayLeftPrimaryPoseVersion: 0
+    looseHayLeftFirstPersonPosition: {x: 0, y: 0, z: 0}
+    looseHayLeftFirstPersonEuler: {x: 0, y: 0, z: 0}
+    looseHayLeftFirstPersonScale: 0
+    looseHayLeftThirdPersonPosition: {x: 0, y: 0, z: 0}
+    looseHayLeftThirdPersonEuler: {x: 0, y: 0, z: 0}
+    looseHayLeftThirdPersonScale: 0
+    looseHayLeftFirstPersonGrip: {x: 0, y: 0, z: 0}
+    looseHayLeftThirdPersonGrip: {x: 0, y: 0, z: 0}
+    looseHayLeftFirstPersonWristEuler: {x: 0, y: 0, z: 0}
+    looseHayLeftThirdPersonWristEuler: {x: 0, y: 0, z: 0}
+    looseHayLeftFirstPersonWristOrientationVersion: 0
+    looseHayLeftThirdPersonWristOrientationVersion: 0
+    looseHayLeftFirstPersonItemOffsetPosition: {x: 0, y: 0, z: 0}
+    looseHayLeftFirstPersonItemOffsetEuler: {x: 0, y: 0, z: 0}
+    looseHayLeftFirstPersonItemOffsetScale: 0
+    looseHayLeftThirdPersonItemOffsetPosition: {x: 0, y: 0, z: 0}
+    looseHayLeftThirdPersonItemOffsetEuler: {x: 0, y: 0, z: 0}
+    looseHayLeftThirdPersonItemOffsetScale: 0
+  - item: 25
+    firstPersonPosition: {x: 0.434, y: -0.511, z: 0.676}
+    firstPersonEuler: {x: 0, y: -163.30515, z: 0}
+    firstPersonScale: 1
+    thirdPersonPosition: {x: 0.192, y: 1.406, z: 0.64}
+    thirdPersonEuler: {x: 0, y: 0, z: 0}
+    thirdPersonScale: 0.52
+    rightHandGrip: {x: 0.272, y: 0.165, z: -0.141}
+    leftHandGrip: {x: 0, y: 0, z: 0}
+    rightWristEuler: {x: -31.060974, y: -70.67062, z: -132.18451}
+    leftWristEuler: {x: -33.343384, y: -178.7639, z: -19.420105}
+    firstPersonRightHandGrip: {x: -0.224, y: 0.102, z: 0.189}
+    firstPersonLeftHandGrip: {x: 0, y: 0, z: 0}
+    firstPersonRightWristEuler: {x: 4.4352093, y: 49.90884, z: -90.90057}
+    firstPersonLeftWristEuler: {x: -64.40463, y: 176.60966, z: -87.94202}
+    separatedViewHandPoseVersion: 1
+    firstPersonWristOrientationVersion: 1
+    thirdPersonWristOrientationVersion: 1
+    firstPersonItemOffsetPosition: {x: 0, y: 0, z: 0}
+    firstPersonItemOffsetEuler: {x: 0, y: 0, z: 0}
+    thirdPersonItemOffsetPosition: {x: 0, y: 0, z: 0}
+    thirdPersonItemOffsetEuler: {x: 0, y: 179.73766, z: 0}
+    firstPersonBodyPosition: {x: 0, y: 0, z: 0}
+    firstPersonBodyEuler: {x: 0, y: 0, z: 0}
+    thirdPersonBodyPosition: {x: 0, y: 0, z: 0}
+    thirdPersonBodyEuler: {x: 0, y: 0, z: 0}
+    ridingLeftFoot: {x: 0, y: 0, z: 0}
+    ridingRightFoot: {x: 0, y: 0, z: 0}
+    ridingLeftKnee: {x: 0, y: 0, z: 0}
+    ridingRightKnee: {x: 0, y: 0, z: 0}
+    ridingPoseVersion: 0
+    firstPersonItemOffsetScale: 1
+    thirdPersonItemOffsetScale: 1
+    usesLeftHand: 0
+    firstPersonUsesLeftHand: 0
+    separatedViewLeftHandUsageVersion: 1
+    usesLooseHayLeftPrimaryPose: 0
+    looseHayLeftPrimaryPoseVersion: 0
+    looseHayLeftFirstPersonPosition: {x: 0, y: 0, z: 0}
+    looseHayLeftFirstPersonEuler: {x: 0, y: 0, z: 0}
+    looseHayLeftFirstPersonScale: 0
+    looseHayLeftThirdPersonPosition: {x: 0, y: 0, z: 0}
+    looseHayLeftThirdPersonEuler: {x: 0, y: 0, z: 0}
+    looseHayLeftThirdPersonScale: 0
+    looseHayLeftFirstPersonGrip: {x: 0, y: 0, z: 0}
+    looseHayLeftThirdPersonGrip: {x: 0, y: 0, z: 0}
+    looseHayLeftFirstPersonWristEuler: {x: 0, y: 0, z: 0}
+    looseHayLeftThirdPersonWristEuler: {x: 0, y: 0, z: 0}
+    looseHayLeftFirstPersonWristOrientationVersion: 0
+    looseHayLeftThirdPersonWristOrientationVersion: 0
+    looseHayLeftFirstPersonItemOffsetPosition: {x: 0, y: 0, z: 0}
+    looseHayLeftFirstPersonItemOffsetEuler: {x: 0, y: 0, z: 0}
+    looseHayLeftFirstPersonItemOffsetScale: 0
+    looseHayLeftThirdPersonItemOffsetPosition: {x: 0, y: 0, z: 0}
+    looseHayLeftThirdPersonItemOffsetEuler: {x: 0, y: 0, z: 0}
+    looseHayLeftThirdPersonItemOffsetScale: 0
+  - item: 26
+    firstPersonPosition: {x: 0.36, y: -0.45, z: 1.05}
+    firstPersonEuler: {x: 0, y: 155, z: 0}
+    firstPersonScale: 0.75
+    thirdPersonPosition: {x: 0.3, y: 0.92, z: 0.46}
+    thirdPersonEuler: {x: 0, y: 0, z: 0}
+    thirdPersonScale: 1
+    rightHandGrip: {x: 0, y: 0.13, z: 0}
+    leftHandGrip: {x: 0, y: 0, z: 0}
+    rightWristEuler: {x: 0, y: 0, z: 0}
+    leftWristEuler: {x: 0, y: 0, z: 0}
+    firstPersonRightHandGrip: {x: 0, y: 0.13, z: 0}
+    firstPersonLeftHandGrip: {x: 0, y: 0, z: 0}
+    firstPersonRightWristEuler: {x: 0, y: 0, z: 0}
+    firstPersonLeftWristEuler: {x: 0, y: 0, z: 0}
+    separatedViewHandPoseVersion: 1
+    firstPersonWristOrientationVersion: 0
+    thirdPersonWristOrientationVersion: 0
+    firstPersonItemOffsetPosition: {x: 0, y: 0, z: 0}
+    firstPersonItemOffsetEuler: {x: 0, y: 0, z: 0}
+    thirdPersonItemOffsetPosition: {x: 0, y: 0, z: 0}
+    thirdPersonItemOffsetEuler: {x: 0, y: 0, z: 0}
+    firstPersonBodyPosition: {x: 0, y: 0, z: 0}
+    firstPersonBodyEuler: {x: 0, y: 0, z: 0}
+    thirdPersonBodyPosition: {x: 0, y: 0, z: 0}
+    thirdPersonBodyEuler: {x: 0, y: 0, z: 0}
+    ridingLeftFoot: {x: 0, y: 0, z: 0}
+    ridingRightFoot: {x: 0, y: 0, z: 0}
+    ridingLeftKnee: {x: 0, y: 0, z: 0}
+    ridingRightKnee: {x: 0, y: 0, z: 0}
+    ridingPoseVersion: 0
+    firstPersonItemOffsetScale: 1
+    thirdPersonItemOffsetScale: 1
+    usesLeftHand: 0
+    firstPersonUsesLeftHand: 0
+    separatedViewLeftHandUsageVersion: 1
+    usesLooseHayLeftPrimaryPose: 0
+    looseHayLeftPrimaryPoseVersion: 0
+    looseHayLeftFirstPersonPosition: {x: 0, y: 0, z: 0}
+    looseHayLeftFirstPersonEuler: {x: 0, y: 0, z: 0}
+    looseHayLeftFirstPersonScale: 0
+    looseHayLeftThirdPersonPosition: {x: 0, y: 0, z: 0}
+    looseHayLeftThirdPersonEuler: {x: 0, y: 0, z: 0}
+    looseHayLeftThirdPersonScale: 0
+    looseHayLeftFirstPersonGrip: {x: 0, y: 0, z: 0}
+    looseHayLeftThirdPersonGrip: {x: 0, y: 0, z: 0}
+    looseHayLeftFirstPersonWristEuler: {x: 0, y: 0, z: 0}
+    looseHayLeftThirdPersonWristEuler: {x: 0, y: 0, z: 0}
+    looseHayLeftFirstPersonWristOrientationVersion: 0
+    looseHayLeftThirdPersonWristOrientationVersion: 0
+    looseHayLeftFirstPersonItemOffsetPosition: {x: 0, y: 0, z: 0}
+    looseHayLeftFirstPersonItemOffsetEuler: {x: 0, y: 0, z: 0}
+    looseHayLeftFirstPersonItemOffsetScale: 0
+    looseHayLeftThirdPersonItemOffsetPosition: {x: 0, y: 0, z: 0}
+    looseHayLeftThirdPersonItemOffsetEuler: {x: 0, y: 0, z: 0}
+    looseHayLeftThirdPersonItemOffsetScale: 0
+  - item: 31
+    firstPersonPosition: {x: 0, y: -0.07, z: 0.6}
+    firstPersonEuler: {x: 8, y: 0, z: 0}
+    firstPersonScale: 0.85
+    thirdPersonPosition: {x: 0, y: 1.507, z: 0.575}
+    thirdPersonEuler: {x: 18.000002, y: 0, z: 0}
+    thirdPersonScale: 1
+    rightHandGrip: {x: 0.267, y: -0.017, z: -0.007}
+    leftHandGrip: {x: -0.267, y: -0.017, z: -0.007}
+    rightWristEuler: {x: -10.906494, y: -87.10156, z: -89.761566}
+    leftWristEuler: {x: -10.906494, y: 87.101555, z: 89.76156}
+    firstPersonRightHandGrip: {x: 0.16, y: -0.22, z: 0}
+    firstPersonLeftHandGrip: {x: -0.16, y: -0.22, z: 0}
+    firstPersonRightWristEuler: {x: -20, y: -90, z: -90}
+    firstPersonLeftWristEuler: {x: -20, y: 90, z: 90}
+    separatedViewHandPoseVersion: 1
+    firstPersonWristOrientationVersion: 1
+    thirdPersonWristOrientationVersion: 1
+    firstPersonItemOffsetPosition: {x: 0, y: 0, z: 0}
+    firstPersonItemOffsetEuler: {x: 0, y: 0, z: 0}
+    thirdPersonItemOffsetPosition: {x: 0, y: 0, z: 0}
+    thirdPersonItemOffsetEuler: {x: 0, y: 0, z: 0}
+    firstPersonBodyPosition: {x: 0, y: 0, z: 0}
+    firstPersonBodyEuler: {x: 0, y: 0, z: 0}
+    thirdPersonBodyPosition: {x: 0, y: 0, z: 0}
+    thirdPersonBodyEuler: {x: 0, y: 0, z: 0}
+    ridingLeftFoot: {x: 0, y: 0, z: 0}
+    ridingRightFoot: {x: 0, y: 0, z: 0}
+    ridingLeftKnee: {x: 0, y: 0, z: 0}
+    ridingRightKnee: {x: 0, y: 0, z: 0}
+    ridingPoseVersion: 0
+    firstPersonItemOffsetScale: 1
+    thirdPersonItemOffsetScale: 1
+    usesLeftHand: 1
+    firstPersonUsesLeftHand: 1
+    separatedViewLeftHandUsageVersion: 1
+    usesLooseHayLeftPrimaryPose: 0
+    looseHayLeftPrimaryPoseVersion: 0
+    looseHayLeftFirstPersonPosition: {x: 0, y: 0, z: 0}
+    looseHayLeftFirstPersonEuler: {x: 0, y: 0, z: 0}
+    looseHayLeftFirstPersonScale: 0
+    looseHayLeftThirdPersonPosition: {x: 0, y: 0, z: 0}
+    looseHayLeftThirdPersonEuler: {x: 0, y: 0, z: 0}
+    looseHayLeftThirdPersonScale: 0
+    looseHayLeftFirstPersonGrip: {x: 0, y: 0, z: 0}
+    looseHayLeftThirdPersonGrip: {x: 0, y: 0, z: 0}
+    looseHayLeftFirstPersonWristEuler: {x: 0, y: 0, z: 0}
+    looseHayLeftThirdPersonWristEuler: {x: 0, y: 0, z: 0}
+    looseHayLeftFirstPersonWristOrientationVersion: 0
+    looseHayLeftThirdPersonWristOrientationVersion: 0
+    looseHayLeftFirstPersonItemOffsetPosition: {x: 0, y: 0, z: 0}
+    looseHayLeftFirstPersonItemOffsetEuler: {x: 0, y: 0, z: 0}
+    looseHayLeftFirstPersonItemOffsetScale: 0
+    looseHayLeftThirdPersonItemOffsetPosition: {x: 0, y: 0, z: 0}
+    looseHayLeftThirdPersonItemOffsetEuler: {x: 0, y: 0, z: 0}
+    looseHayLeftThirdPersonItemOffsetScale: 0
+  - item: 28
+    firstPersonPosition: {x: 0.3, y: -0.25, z: 0.7}
+    firstPersonEuler: {x: -10, y: 70, z: 0}
+    firstPersonScale: 1
+    thirdPersonPosition: {x: 0.3, y: 1.02, z: 0.46}
+    thirdPersonEuler: {x: -10, y: 70, z: 0}
+    thirdPersonScale: 1
+    rightHandGrip: {x: 0, y: 0, z: -0.08}
+    leftHandGrip: {x: 0, y: 0, z: 0}
+    rightWristEuler: {x: 0, y: 0, z: 0}
+    leftWristEuler: {x: 0, y: 0, z: 0}
+    firstPersonRightHandGrip: {x: 0, y: 0, z: -0.08}
+    firstPersonLeftHandGrip: {x: 0, y: 0, z: 0}
+    firstPersonRightWristEuler: {x: 0, y: 0, z: 0}
+    firstPersonLeftWristEuler: {x: 0, y: 0, z: 0}
+    separatedViewHandPoseVersion: 1
+    firstPersonWristOrientationVersion: 0
+    thirdPersonWristOrientationVersion: 0
+    firstPersonItemOffsetPosition: {x: 0, y: 0, z: 0}
+    firstPersonItemOffsetEuler: {x: 0, y: 0, z: 0}
+    thirdPersonItemOffsetPosition: {x: 0, y: 0, z: 0}
+    thirdPersonItemOffsetEuler: {x: 0, y: 0, z: 0}
+    firstPersonBodyPosition: {x: 0, y: 0, z: 0}
+    firstPersonBodyEuler: {x: 0, y: 0, z: 0}
+    thirdPersonBodyPosition: {x: 0, y: 0, z: 0}
+    thirdPersonBodyEuler: {x: 0, y: 0, z: 0}
+    ridingLeftFoot: {x: 0, y: 0, z: 0}
+    ridingRightFoot: {x: 0, y: 0, z: 0}
+    ridingLeftKnee: {x: 0, y: 0, z: 0}
+    ridingRightKnee: {x: 0, y: 0, z: 0}
+    ridingPoseVersion: 0
+    firstPersonItemOffsetScale: 1
+    thirdPersonItemOffsetScale: 1
+    usesLeftHand: 0
+    firstPersonUsesLeftHand: 0
+    separatedViewLeftHandUsageVersion: 1
+    usesLooseHayLeftPrimaryPose: 0
+    looseHayLeftPrimaryPoseVersion: 0
+    looseHayLeftFirstPersonPosition: {x: 0, y: 0, z: 0}
+    looseHayLeftFirstPersonEuler: {x: 0, y: 0, z: 0}
+    looseHayLeftFirstPersonScale: 0
+    looseHayLeftThirdPersonPosition: {x: 0, y: 0, z: 0}
+    looseHayLeftThirdPersonEuler: {x: 0, y: 0, z: 0}
+    looseHayLeftThirdPersonScale: 0
+    looseHayLeftFirstPersonGrip: {x: 0, y: 0, z: 0}
+    looseHayLeftThirdPersonGrip: {x: 0, y: 0, z: 0}
+    looseHayLeftFirstPersonWristEuler: {x: 0, y: 0, z: 0}
+    looseHayLeftThirdPersonWristEuler: {x: 0, y: 0, z: 0}
+    looseHayLeftFirstPersonWristOrientationVersion: 0
+    looseHayLeftThirdPersonWristOrientationVersion: 0
+    looseHayLeftFirstPersonItemOffsetPosition: {x: 0, y: 0, z: 0}
+    looseHayLeftFirstPersonItemOffsetEuler: {x: 0, y: 0, z: 0}
+    looseHayLeftFirstPersonItemOffsetScale: 0
+    looseHayLeftThirdPersonItemOffsetPosition: {x: 0, y: 0, z: 0}
+    looseHayLeftThirdPersonItemOffsetEuler: {x: 0, y: 0, z: 0}
+    looseHayLeftThirdPersonItemOffsetScale: 0
+  - item: 27
+    firstPersonPosition: {x: 0.3, y: -0.25, z: 0.7}
+    firstPersonEuler: {x: -10, y: 70, z: 0}
+    firstPersonScale: 1
+    thirdPersonPosition: {x: 0.3, y: 1.02, z: 0.46}
+    thirdPersonEuler: {x: -10, y: 70, z: 0}
+    thirdPersonScale: 1
+    rightHandGrip: {x: 0, y: 0, z: -0.08}
+    leftHandGrip: {x: 0, y: 0, z: 0}
+    rightWristEuler: {x: 0, y: 0, z: 0}
+    leftWristEuler: {x: 0, y: 0, z: 0}
+    firstPersonRightHandGrip: {x: 0, y: 0, z: -0.08}
+    firstPersonLeftHandGrip: {x: 0, y: 0, z: 0}
+    firstPersonRightWristEuler: {x: 0, y: 0, z: 0}
+    firstPersonLeftWristEuler: {x: 0, y: 0, z: 0}
+    separatedViewHandPoseVersion: 1
+    firstPersonWristOrientationVersion: 0
+    thirdPersonWristOrientationVersion: 0
+    firstPersonItemOffsetPosition: {x: 0, y: 0, z: 0}
+    firstPersonItemOffsetEuler: {x: 0, y: 0, z: 0}
+    thirdPersonItemOffsetPosition: {x: 0, y: 0, z: 0}
+    thirdPersonItemOffsetEuler: {x: 0, y: 0, z: 0}
+    firstPersonBodyPosition: {x: 0, y: 0, z: 0}
+    firstPersonBodyEuler: {x: 0, y: 0, z: 0}
+    thirdPersonBodyPosition: {x: 0, y: 0, z: 0}
+    thirdPersonBodyEuler: {x: 0, y: 0, z: 0}
+    ridingLeftFoot: {x: 0, y: 0, z: 0}
+    ridingRightFoot: {x: 0, y: 0, z: 0}
+    ridingLeftKnee: {x: 0, y: 0, z: 0}
+    ridingRightKnee: {x: 0, y: 0, z: 0}
+    ridingPoseVersion: 0
+    firstPersonItemOffsetScale: 1
+    thirdPersonItemOffsetScale: 1
+    usesLeftHand: 0
+    firstPersonUsesLeftHand: 0
+    separatedViewLeftHandUsageVersion: 1
+    usesLooseHayLeftPrimaryPose: 0
+    looseHayLeftPrimaryPoseVersion: 0
+    looseHayLeftFirstPersonPosition: {x: 0, y: 0, z: 0}
+    looseHayLeftFirstPersonEuler: {x: 0, y: 0, z: 0}
+    looseHayLeftFirstPersonScale: 0
+    looseHayLeftThirdPersonPosition: {x: 0, y: 0, z: 0}
+    looseHayLeftThirdPersonEuler: {x: 0, y: 0, z: 0}
+    looseHayLeftThirdPersonScale: 0
+    looseHayLeftFirstPersonGrip: {x: 0, y: 0, z: 0}
+    looseHayLeftThirdPersonGrip: {x: 0, y: 0, z: 0}
+    looseHayLeftFirstPersonWristEuler: {x: 0, y: 0, z: 0}
+    looseHayLeftThirdPersonWristEuler: {x: 0, y: 0, z: 0}
+    looseHayLeftFirstPersonWristOrientationVersion: 0
+    looseHayLeftThirdPersonWristOrientationVersion: 0
+    looseHayLeftFirstPersonItemOffsetPosition: {x: 0, y: 0, z: 0}
+    looseHayLeftFirstPersonItemOffsetEuler: {x: 0, y: 0, z: 0}
+    looseHayLeftFirstPersonItemOffsetScale: 0
+    looseHayLeftThirdPersonItemOffsetPosition: {x: 0, y: 0, z: 0}
+    looseHayLeftThirdPersonItemOffsetEuler: {x: 0, y: 0, z: 0}
+    looseHayLeftThirdPersonItemOffsetScale: 0
+  - item: 32
+    firstPersonPosition: {x: 0.29, y: -0.258, z: 0.548}
+    firstPersonEuler: {x: -20.229156, y: -147.31145, z: -8.573608}
+    firstPersonScale: 1
+    thirdPersonPosition: {x: 0.147, y: 1.557, z: 0.464}
+    thirdPersonEuler: {x: -8, y: 170, z: -8}
+    thirdPersonScale: 1
+    rightHandGrip: {x: -0.192, y: -0.17, z: 0.017}
+    leftHandGrip: {x: 0, y: 0, z: 0}
+    rightWristEuler: {x: -13.148865, y: 51.47422, z: -72.577545}
+    leftWristEuler: {x: 5.0354953, y: 37.181805, z: -30.054108}
+    firstPersonRightHandGrip: {x: -0.0531, y: -0.1543, z: 0.0755}
+    firstPersonLeftHandGrip: {x: 0, y: 0, z: 0}
+    firstPersonRightWristEuler: {x: 8.404048, y: 4.8833303, z: -66.53778}
+    firstPersonLeftWristEuler: {x: -61.523193, y: 12.257583, z: -93.51669}
+    separatedViewHandPoseVersion: 1
+    firstPersonWristOrientationVersion: 1
+    thirdPersonWristOrientationVersion: 1
+    firstPersonItemOffsetPosition: {x: -0, y: 0.046, z: 0.199}
+    firstPersonItemOffsetEuler: {x: 0, y: 0, z: 0}
+    thirdPersonItemOffsetPosition: {x: 1.1175871E-08, y: 0.07169996, z: 7.450581E-09}
+    thirdPersonItemOffsetEuler: {x: -14.67041, y: 24.502804, z: 8.120122}
+    firstPersonBodyPosition: {x: 0, y: 0, z: 0}
+    firstPersonBodyEuler: {x: 0, y: 0, z: 0}
+    thirdPersonBodyPosition: {x: 0, y: 0, z: 0}
+    thirdPersonBodyEuler: {x: 0, y: 0, z: 0}
+    ridingLeftFoot: {x: 0, y: 0, z: 0}
+    ridingRightFoot: {x: 0, y: 0, z: 0}
+    ridingLeftKnee: {x: 0, y: 0, z: 0}
+    ridingRightKnee: {x: 0, y: 0, z: 0}
+    ridingPoseVersion: 0
+    firstPersonItemOffsetScale: 1
+    thirdPersonItemOffsetScale: 1
+    usesLeftHand: 0
+    firstPersonUsesLeftHand: 0
+    separatedViewLeftHandUsageVersion: 1
+    usesLooseHayLeftPrimaryPose: 0
+    looseHayLeftPrimaryPoseVersion: 0
+    looseHayLeftFirstPersonPosition: {x: 0, y: 0, z: 0}
+    looseHayLeftFirstPersonEuler: {x: 0, y: 0, z: 0}
+    looseHayLeftFirstPersonScale: 0
+    looseHayLeftThirdPersonPosition: {x: 0, y: 0, z: 0}
+    looseHayLeftThirdPersonEuler: {x: 0, y: 0, z: 0}
+    looseHayLeftThirdPersonScale: 0
+    looseHayLeftFirstPersonGrip: {x: 0, y: 0, z: 0}
+    looseHayLeftThirdPersonGrip: {x: 0, y: 0, z: 0}
+    looseHayLeftFirstPersonWristEuler: {x: 0, y: 0, z: 0}
+    looseHayLeftThirdPersonWristEuler: {x: 0, y: 0, z: 0}
+    looseHayLeftFirstPersonWristOrientationVersion: 0
+    looseHayLeftThirdPersonWristOrientationVersion: 0
+    looseHayLeftFirstPersonItemOffsetPosition: {x: 0, y: 0, z: 0}
+    looseHayLeftFirstPersonItemOffsetEuler: {x: 0, y: 0, z: 0}
+    looseHayLeftFirstPersonItemOffsetScale: 0
+    looseHayLeftThirdPersonItemOffsetPosition: {x: 0, y: 0, z: 0}
+    looseHayLeftThirdPersonItemOffsetEuler: {x: 0, y: 0, z: 0}
+    looseHayLeftThirdPersonItemOffsetScale: 0
+  - item: 33
+    firstPersonPosition: {x: 0.24, y: -0.12, z: 0.62}
+    firstPersonEuler: {x: 0, y: 0, z: 0}
+    firstPersonScale: 1
+    thirdPersonPosition: {x: 0.24, y: 1.97, z: 0.25}
+    thirdPersonEuler: {x: 0, y: 0, z: 0}
+    thirdPersonScale: 1
+    rightHandGrip: {x: 0.02, y: 0.096, z: -0.084}
+    leftHandGrip: {x: 0, y: 0, z: 0}
+    rightWristEuler: {x: -9.795868, y: -74.568146, z: -105.07315}
+    leftWristEuler: {x: 0, y: 0, z: 0}
+    firstPersonRightHandGrip: {x: 0, y: 0, z: 0}
+    firstPersonLeftHandGrip: {x: 0, y: 0, z: 0}
+    firstPersonRightWristEuler: {x: -20, y: -90, z: -90}
+    firstPersonLeftWristEuler: {x: 0, y: 0, z: 0}
+    separatedViewHandPoseVersion: 1
+    firstPersonWristOrientationVersion: 1
+    thirdPersonWristOrientationVersion: 1
+    firstPersonItemOffsetPosition: {x: 0, y: 0, z: 0}
+    firstPersonItemOffsetEuler: {x: 0, y: 0, z: 0}
+    thirdPersonItemOffsetPosition: {x: 0, y: 0, z: 0}
+    thirdPersonItemOffsetEuler: {x: 0, y: 0, z: 0}
+    firstPersonBodyPosition: {x: 0, y: 0, z: 0}
+    firstPersonBodyEuler: {x: 0, y: 0, z: 0}
+    thirdPersonBodyPosition: {x: 0, y: 0, z: 0}
+    thirdPersonBodyEuler: {x: 0, y: 0, z: 0}
+    ridingLeftFoot: {x: 0, y: 0, z: 0}
+    ridingRightFoot: {x: 0, y: 0, z: 0}
+    ridingLeftKnee: {x: 0, y: 0, z: 0}
+    ridingRightKnee: {x: 0, y: 0, z: 0}
+    ridingPoseVersion: 0
+    firstPersonItemOffsetScale: 1
+    thirdPersonItemOffsetScale: 1
+    usesLeftHand: 0
+    firstPersonUsesLeftHand: 0
+    separatedViewLeftHandUsageVersion: 1
+    usesLooseHayLeftPrimaryPose: 0
+    looseHayLeftPrimaryPoseVersion: 0
+    looseHayLeftFirstPersonPosition: {x: 0, y: 0, z: 0}
+    looseHayLeftFirstPersonEuler: {x: 0, y: 0, z: 0}
+    looseHayLeftFirstPersonScale: 0
+    looseHayLeftThirdPersonPosition: {x: 0, y: 0, z: 0}
+    looseHayLeftThirdPersonEuler: {x: 0, y: 0, z: 0}
+    looseHayLeftThirdPersonScale: 0
+    looseHayLeftFirstPersonGrip: {x: 0, y: 0, z: 0}
+    looseHayLeftThirdPersonGrip: {x: 0, y: 0, z: 0}
+    looseHayLeftFirstPersonWristEuler: {x: 0, y: 0, z: 0}
+    looseHayLeftThirdPersonWristEuler: {x: 0, y: 0, z: 0}
+    looseHayLeftFirstPersonWristOrientationVersion: 0
+    looseHayLeftThirdPersonWristOrientationVersion: 0
+    looseHayLeftFirstPersonItemOffsetPosition: {x: 0, y: 0, z: 0}
+    looseHayLeftFirstPersonItemOffsetEuler: {x: 0, y: 0, z: 0}
+    looseHayLeftFirstPersonItemOffsetScale: 0
+    looseHayLeftThirdPersonItemOffsetPosition: {x: 0, y: 0, z: 0}
+    looseHayLeftThirdPersonItemOffsetEuler: {x: 0, y: 0, z: 0}
+    looseHayLeftThirdPersonItemOffsetScale: 0
+  - item: 34
+    firstPersonPosition: {x: 0.29, y: -0.32, z: 0.72}
+    firstPersonEuler: {x: -7, y: 7.999999, z: -5}
+    firstPersonScale: 0.82
+    thirdPersonPosition: {x: 0.363, y: 1.46, z: 0.477}
+    thirdPersonEuler: {x: -7, y: 7.999999, z: -7}
+    thirdPersonScale: 0.86
+    rightHandGrip: {x: 0.133, y: -0.092, z: -0.078}
+    leftHandGrip: {x: 0, y: 0, z: 0}
+    rightWristEuler: {x: 5.2776456, y: -98.387085, z: -90.78613}
+    leftWristEuler: {x: -36.9386, y: -166.03786, z: -25.274841}
+    firstPersonRightHandGrip: {x: 0.03, y: 0.011, z: -0.007}
+    firstPersonLeftHandGrip: {x: 0, y: 0, z: 0}
+    firstPersonRightWristEuler: {x: 16.359123, y: -123.393814, z: -117.029755}
+    firstPersonLeftWristEuler: {x: -71.51312, y: -170.53387, z: -110.57181}
+    separatedViewHandPoseVersion: 1
+    firstPersonWristOrientationVersion: 1
+    thirdPersonWristOrientationVersion: 1
+    firstPersonItemOffsetPosition: {x: 0, y: 0, z: 0}
+    firstPersonItemOffsetEuler: {x: 0, y: 0, z: 0}
+    thirdPersonItemOffsetPosition: {x: 0, y: 0, z: 0}
+    thirdPersonItemOffsetEuler: {x: 0, y: 0, z: 0}
+    firstPersonBodyPosition: {x: 0, y: 0, z: 0}
+    firstPersonBodyEuler: {x: 0, y: 0, z: 0}
+    thirdPersonBodyPosition: {x: 0, y: 0, z: 0}
+    thirdPersonBodyEuler: {x: 0, y: 0, z: 0}
+    ridingLeftFoot: {x: 0, y: 0, z: 0}
+    ridingRightFoot: {x: 0, y: 0, z: 0}
+    ridingLeftKnee: {x: 0, y: 0, z: 0}
+    ridingRightKnee: {x: 0, y: 0, z: 0}
+    ridingPoseVersion: 0
+    firstPersonItemOffsetScale: 1
+    thirdPersonItemOffsetScale: 1
+    usesLeftHand: 0
+    firstPersonUsesLeftHand: 0
+    separatedViewLeftHandUsageVersion: 1
+    usesLooseHayLeftPrimaryPose: 0
+    looseHayLeftPrimaryPoseVersion: 0
+    looseHayLeftFirstPersonPosition: {x: 0, y: 0, z: 0}
+    looseHayLeftFirstPersonEuler: {x: 0, y: 0, z: 0}
+    looseHayLeftFirstPersonScale: 0
+    looseHayLeftThirdPersonPosition: {x: 0, y: 0, z: 0}
+    looseHayLeftThirdPersonEuler: {x: 0, y: 0, z: 0}
+    looseHayLeftThirdPersonScale: 0
+    looseHayLeftFirstPersonGrip: {x: 0, y: 0, z: 0}
+    looseHayLeftThirdPersonGrip: {x: 0, y: 0, z: 0}
+    looseHayLeftFirstPersonWristEuler: {x: 0, y: 0, z: 0}
+    looseHayLeftThirdPersonWristEuler: {x: 0, y: 0, z: 0}
+    looseHayLeftFirstPersonWristOrientationVersion: 0
+    looseHayLeftThirdPersonWristOrientationVersion: 0
+    looseHayLeftFirstPersonItemOffsetPosition: {x: 0, y: 0, z: 0}
+    looseHayLeftFirstPersonItemOffsetEuler: {x: 0, y: 0, z: 0}
+    looseHayLeftFirstPersonItemOffsetScale: 0
+    looseHayLeftThirdPersonItemOffsetPosition: {x: 0, y: 0, z: 0}
+    looseHayLeftThirdPersonItemOffsetEuler: {x: 0, y: 0, z: 0}
+    looseHayLeftThirdPersonItemOffsetScale: 0
+  - item: 35
+    firstPersonPosition: {x: 0.33, y: -0.24, z: 0.72}
+    firstPersonEuler: {x: -6, y: 1, z: 2.0000002}
+    firstPersonScale: 1
+    thirdPersonPosition: {x: 0.29, y: 1.423, z: 0.443}
+    thirdPersonEuler: {x: 74.68445, y: 76.33955, z: -170.7289}
+    thirdPersonScale: 1
+    rightHandGrip: {x: -0.013, y: -0.013, z: -0.084}
+    leftHandGrip: {x: 0, y: 0, z: 0}
+    rightWristEuler: {x: -50.251007, y: 165.62105, z: 96.76004}
+    leftWristEuler: {x: -83.12009, y: -96.40622, z: -9.720764}
+    firstPersonRightHandGrip: {x: -0.075, y: -0.213, z: -0.076}
+    firstPersonLeftHandGrip: {x: 0, y: 0, z: 0}
+    firstPersonRightWristEuler: {x: -40.502747, y: -89.02179, z: -89.25156}
+    firstPersonLeftWristEuler: {x: -75.14105, y: -162.44794, z: -112.39969}
+    separatedViewHandPoseVersion: 1
+    firstPersonWristOrientationVersion: 1
+    thirdPersonWristOrientationVersion: 1
+    firstPersonItemOffsetPosition: {x: 0.0094, y: -0.1227, z: -0.0071}
+    firstPersonItemOffsetEuler: {x: -26.790558, y: 42.88924, z: -2.9589233}
+    thirdPersonItemOffsetPosition: {x: 0.04, y: 0.065, z: -0.125}
+    thirdPersonItemOffsetEuler: {x: -43.47226, y: -41.834473, z: 31.628553}
+    firstPersonBodyPosition: {x: 0, y: 0, z: 0}
+    firstPersonBodyEuler: {x: 0, y: 0, z: 0}
+    thirdPersonBodyPosition: {x: 0, y: 0, z: 0}
+    thirdPersonBodyEuler: {x: 0, y: 0, z: 0}
+    ridingLeftFoot: {x: 0, y: 0, z: 0}
+    ridingRightFoot: {x: 0, y: 0, z: 0}
+    ridingLeftKnee: {x: 0, y: 0, z: 0}
+    ridingRightKnee: {x: 0, y: 0, z: 0}
+    ridingPoseVersion: 0
+    firstPersonItemOffsetScale: 1.2821112
+    thirdPersonItemOffsetScale: 1
+    usesLeftHand: 0
+    firstPersonUsesLeftHand: 0
+    separatedViewLeftHandUsageVersion: 1
+    usesLooseHayLeftPrimaryPose: 0
+    looseHayLeftPrimaryPoseVersion: 0
+    looseHayLeftFirstPersonPosition: {x: 0, y: 0, z: 0}
+    looseHayLeftFirstPersonEuler: {x: 0, y: 0, z: 0}
+    looseHayLeftFirstPersonScale: 0
+    looseHayLeftThirdPersonPosition: {x: 0, y: 0, z: 0}
+    looseHayLeftThirdPersonEuler: {x: 0, y: 0, z: 0}
+    looseHayLeftThirdPersonScale: 0
+    looseHayLeftFirstPersonGrip: {x: 0, y: 0, z: 0}
+    looseHayLeftThirdPersonGrip: {x: 0, y: 0, z: 0}
+    looseHayLeftFirstPersonWristEuler: {x: 0, y: 0, z: 0}
+    looseHayLeftThirdPersonWristEuler: {x: 0, y: 0, z: 0}
+    looseHayLeftFirstPersonWristOrientationVersion: 0
+    looseHayLeftThirdPersonWristOrientationVersion: 0
+    looseHayLeftFirstPersonItemOffsetPosition: {x: 0, y: 0, z: 0}
+    looseHayLeftFirstPersonItemOffsetEuler: {x: 0, y: 0, z: 0}
+    looseHayLeftFirstPersonItemOffsetScale: 0
+    looseHayLeftThirdPersonItemOffsetPosition: {x: 0, y: 0, z: 0}
+    looseHayLeftThirdPersonItemOffsetEuler: {x: 0, y: 0, z: 0}
+    looseHayLeftThirdPersonItemOffsetScale: 0
+  - item: 36
+    firstPersonPosition: {x: 0.338, y: -0.465, z: 0.743}
+    firstPersonEuler: {x: -6, y: 0.9999999, z: 2.0000005}
+    firstPersonScale: 1
+    thirdPersonPosition: {x: 0.279, y: 1.131, z: 0.667}
+    thirdPersonEuler: {x: 74.68447, y: 76.339554, z: -170.72888}
+    thirdPersonScale: 1
+    rightHandGrip: {x: -0.013, y: -0.013, z: -0.084}
+    leftHandGrip: {x: 0, y: 0, z: 0}
+    rightWristEuler: {x: -50.251007, y: 165.62105, z: 96.76003}
+    leftWristEuler: {x: -83.12015, y: -96.40613, z: -9.720825}
+    firstPersonRightHandGrip: {x: -0.075, y: -0.213, z: -0.076}
+    firstPersonLeftHandGrip: {x: 0, y: 0, z: 0}
+    firstPersonRightWristEuler: {x: -40.502747, y: -89.02179, z: -89.25156}
+    firstPersonLeftWristEuler: {x: -75.14105, y: -162.44794, z: -112.39969}
+    separatedViewHandPoseVersion: 1
+    firstPersonWristOrientationVersion: 1
+    thirdPersonWristOrientationVersion: 1
+    firstPersonItemOffsetPosition: {x: 0.0094, y: -0.1227, z: -0.0071}
+    firstPersonItemOffsetEuler: {x: -26.790558, y: 42.88924, z: -2.9589233}
+    thirdPersonItemOffsetPosition: {x: 0.04, y: 0.065, z: -0.125}
+    thirdPersonItemOffsetEuler: {x: -43.47226, y: -41.834473, z: 31.628557}
+    firstPersonBodyPosition: {x: 0, y: 0, z: 0}
+    firstPersonBodyEuler: {x: 0, y: 0, z: 0}
+    thirdPersonBodyPosition: {x: 0, y: 0, z: 0}
+    thirdPersonBodyEuler: {x: 0, y: 0, z: 0}
+    ridingLeftFoot: {x: 0, y: 0, z: 0}
+    ridingRightFoot: {x: 0, y: 0, z: 0}
+    ridingLeftKnee: {x: 0, y: 0, z: 0}
+    ridingRightKnee: {x: 0, y: 0, z: 0}
+    ridingPoseVersion: 0
+    firstPersonItemOffsetScale: 1.2821112
+    thirdPersonItemOffsetScale: 1
+    usesLeftHand: 0
+    firstPersonUsesLeftHand: 0
+    separatedViewLeftHandUsageVersion: 1
+    usesLooseHayLeftPrimaryPose: 0
+    looseHayLeftPrimaryPoseVersion: 0
+    looseHayLeftFirstPersonPosition: {x: 0, y: 0, z: 0}
+    looseHayLeftFirstPersonEuler: {x: 0, y: 0, z: 0}
+    looseHayLeftFirstPersonScale: 0
+    looseHayLeftThirdPersonPosition: {x: 0, y: 0, z: 0}
+    looseHayLeftThirdPersonEuler: {x: 0, y: 0, z: 0}
+    looseHayLeftThirdPersonScale: 0
+    looseHayLeftFirstPersonGrip: {x: 0, y: 0, z: 0}
+    looseHayLeftThirdPersonGrip: {x: 0, y: 0, z: 0}
+    looseHayLeftFirstPersonWristEuler: {x: 0, y: 0, z: 0}
+    looseHayLeftThirdPersonWristEuler: {x: 0, y: 0, z: 0}
+    looseHayLeftFirstPersonWristOrientationVersion: 0
+    looseHayLeftThirdPersonWristOrientationVersion: 0
+    looseHayLeftFirstPersonItemOffsetPosition: {x: 0, y: 0, z: 0}
+    looseHayLeftFirstPersonItemOffsetEuler: {x: 0, y: 0, z: 0}
+    looseHayLeftFirstPersonItemOffsetScale: 0
+    looseHayLeftThirdPersonItemOffsetPosition: {x: 0, y: 0, z: 0}
+    looseHayLeftThirdPersonItemOffsetEuler: {x: 0, y: 0, z: 0}
+    looseHayLeftThirdPersonItemOffsetScale: 0
+  - item: 37
+    firstPersonPosition: {x: 0.23, y: -0.38, z: 0.68}
+    firstPersonEuler: {x: 0, y: 0, z: 0}
+    firstPersonScale: 0.7
+    thirdPersonPosition: {x: 0.22, y: 1.3, z: 0.45}
+    thirdPersonEuler: {x: 0, y: 0, z: 0}
+    thirdPersonScale: 1
+    rightHandGrip: {x: 0, y: 0.1, z: -0.19}
+    leftHandGrip: {x: 0, y: 0, z: 0}
+    rightWristEuler: {x: 0.95865834, y: -93.27289, z: -112.60443}
+    leftWristEuler: {x: -4.2092896, y: 88.93318, z: 113.210526}
+    firstPersonRightHandGrip: {x: 0, y: 0.1, z: -0.19}
+    firstPersonLeftHandGrip: {x: 0, y: 0, z: 0}
+    firstPersonRightWristEuler: {x: -8.800842, y: -104.49834, z: -84.70242}
+    firstPersonLeftWristEuler: {x: -12.004547, y: 93.23079, z: 75.19972}
+    separatedViewHandPoseVersion: 1
+    firstPersonWristOrientationVersion: 1
+    thirdPersonWristOrientationVersion: 1
+    firstPersonItemOffsetPosition: {x: 0, y: 0, z: 0}
+    firstPersonItemOffsetEuler: {x: 0, y: 0, z: 0}
+    thirdPersonItemOffsetPosition: {x: 0, y: 0, z: 0}
+    thirdPersonItemOffsetEuler: {x: 0, y: 0, z: 0}
+    firstPersonBodyPosition: {x: 0, y: 0, z: 0}
+    firstPersonBodyEuler: {x: 0, y: 0, z: 0}
+    thirdPersonBodyPosition: {x: 0, y: 0, z: 0}
+    thirdPersonBodyEuler: {x: 0, y: 0, z: 0}
+    ridingLeftFoot: {x: 0, y: 0, z: 0}
+    ridingRightFoot: {x: 0, y: 0, z: 0}
+    ridingLeftKnee: {x: 0, y: 0, z: 0}
+    ridingRightKnee: {x: 0, y: 0, z: 0}
+    ridingPoseVersion: 0
+    firstPersonItemOffsetScale: 1
+    thirdPersonItemOffsetScale: 1
+    usesLeftHand: 0
+    firstPersonUsesLeftHand: 0
+    separatedViewLeftHandUsageVersion: 1
+    usesLooseHayLeftPrimaryPose: 0
+    looseHayLeftPrimaryPoseVersion: 0
+    looseHayLeftFirstPersonPosition: {x: 0, y: 0, z: 0}
+    looseHayLeftFirstPersonEuler: {x: 0, y: 0, z: 0}
+    looseHayLeftFirstPersonScale: 0
+    looseHayLeftThirdPersonPosition: {x: 0, y: 0, z: 0}
+    looseHayLeftThirdPersonEuler: {x: 0, y: 0, z: 0}
+    looseHayLeftThirdPersonScale: 0
+    looseHayLeftFirstPersonGrip: {x: 0, y: 0, z: 0}
+    looseHayLeftThirdPersonGrip: {x: 0, y: 0, z: 0}
+    looseHayLeftFirstPersonWristEuler: {x: 0, y: 0, z: 0}
+    looseHayLeftThirdPersonWristEuler: {x: 0, y: 0, z: 0}
+    looseHayLeftFirstPersonWristOrientationVersion: 0
+    looseHayLeftThirdPersonWristOrientationVersion: 0
+    looseHayLeftFirstPersonItemOffsetPosition: {x: 0, y: 0, z: 0}
+    looseHayLeftFirstPersonItemOffsetEuler: {x: 0, y: 0, z: 0}
+    looseHayLeftFirstPersonItemOffsetScale: 0
+    looseHayLeftThirdPersonItemOffsetPosition: {x: 0, y: 0, z: 0}
+    looseHayLeftThirdPersonItemOffsetEuler: {x: 0, y: 0, z: 0}
+    looseHayLeftThirdPersonItemOffsetScale: 0
+  - item: 38
+    firstPersonPosition: {x: 0, y: -0.54, z: 0.7}
+    firstPersonEuler: {x: 0, y: 0, z: 0}
+    firstPersonScale: 0.7
+    thirdPersonPosition: {x: 0, y: 0.8, z: 0.5}
+    thirdPersonEuler: {x: 0, y: 0, z: 0}
+    thirdPersonScale: 1
+    rightHandGrip: {x: 0.16, y: 0.04, z: -0.1}
+    leftHandGrip: {x: -0.16, y: 0.04, z: -0.1}
+    rightWristEuler: {x: 0.95865834, y: -93.27289, z: -112.60443}
+    leftWristEuler: {x: -4.2092896, y: 88.93318, z: 113.210526}
+    firstPersonRightHandGrip: {x: 0.16, y: 0.04, z: -0.1}
+    firstPersonLeftHandGrip: {x: -0.16, y: 0.04, z: -0.1}
+    firstPersonRightWristEuler: {x: -8.800842, y: -104.49834, z: -84.70242}
+    firstPersonLeftWristEuler: {x: -12.004547, y: 93.23079, z: 75.19972}
+    separatedViewHandPoseVersion: 1
+    firstPersonWristOrientationVersion: 1
+    thirdPersonWristOrientationVersion: 1
+    firstPersonItemOffsetPosition: {x: 0, y: 0, z: 0}
+    firstPersonItemOffsetEuler: {x: 0, y: 0, z: 0}
+    thirdPersonItemOffsetPosition: {x: 0, y: 0, z: 0}
+    thirdPersonItemOffsetEuler: {x: 0, y: 0, z: 0}
+    firstPersonBodyPosition: {x: 0, y: 0, z: 0}
+    firstPersonBodyEuler: {x: 0, y: 0, z: 0}
+    thirdPersonBodyPosition: {x: 0, y: 0, z: 0}
+    thirdPersonBodyEuler: {x: 0, y: 0, z: 0}
+    ridingLeftFoot: {x: 0, y: 0, z: 0}
+    ridingRightFoot: {x: 0, y: 0, z: 0}
+    ridingLeftKnee: {x: 0, y: 0, z: 0}
+    ridingRightKnee: {x: 0, y: 0, z: 0}
+    ridingPoseVersion: 0
+    firstPersonItemOffsetScale: 1
+    thirdPersonItemOffsetScale: 1
+    usesLeftHand: 1
+    firstPersonUsesLeftHand: 1
+    separatedViewLeftHandUsageVersion: 1
+    usesLooseHayLeftPrimaryPose: 0
+    looseHayLeftPrimaryPoseVersion: 0
+    looseHayLeftFirstPersonPosition: {x: 0, y: 0, z: 0}
+    looseHayLeftFirstPersonEuler: {x: 0, y: 0, z: 0}
+    looseHayLeftFirstPersonScale: 0
+    looseHayLeftThirdPersonPosition: {x: 0, y: 0, z: 0}
+    looseHayLeftThirdPersonEuler: {x: 0, y: 0, z: 0}
+    looseHayLeftThirdPersonScale: 0
+    looseHayLeftFirstPersonGrip: {x: 0, y: 0, z: 0}
+    looseHayLeftThirdPersonGrip: {x: 0, y: 0, z: 0}
+    looseHayLeftFirstPersonWristEuler: {x: 0, y: 0, z: 0}
+    looseHayLeftThirdPersonWristEuler: {x: 0, y: 0, z: 0}
+    looseHayLeftFirstPersonWristOrientationVersion: 0
+    looseHayLeftThirdPersonWristOrientationVersion: 0
+    looseHayLeftFirstPersonItemOffsetPosition: {x: 0, y: 0, z: 0}
+    looseHayLeftFirstPersonItemOffsetEuler: {x: 0, y: 0, z: 0}
+    looseHayLeftFirstPersonItemOffsetScale: 0
+    looseHayLeftThirdPersonItemOffsetPosition: {x: 0, y: 0, z: 0}
+    looseHayLeftThirdPersonItemOffsetEuler: {x: 0, y: 0, z: 0}
+    looseHayLeftThirdPersonItemOffsetScale: 0
+  - item: 39
+    firstPersonPosition: {x: 0.333, y: -0.127, z: 0.099}
+    firstPersonEuler: {x: 0, y: 0, z: 0}
+    firstPersonScale: 0.8
+    thirdPersonPosition: {x: 0.193, y: 1.775, z: 0.3}
+    thirdPersonEuler: {x: 0, y: 0, z: 0}
+    thirdPersonScale: 1
+    rightHandGrip: {x: 0.124, y: -0.27, z: -0.167}
+    leftHandGrip: {x: 0.085, y: -0.25, z: 0.023}
+    rightWristEuler: {x: 0.95865834, y: -93.27289, z: -112.60443}
+    leftWristEuler: {x: -4.3178406, y: 90.45918, z: 92.89877}
+    firstPersonRightHandGrip: {x: -0.1461, y: -0.27, z: -0.1742}
+    firstPersonLeftHandGrip: {x: 0.138, y: -0.265, z: 0.191}
+    firstPersonRightWristEuler: {x: -8.800842, y: -104.49834, z: -84.70242}
+    firstPersonLeftWristEuler: {x: -8.110382, y: 101.589066, z: 75.83951}
+    separatedViewHandPoseVersion: 1
+    firstPersonWristOrientationVersion: 1
+    thirdPersonWristOrientationVersion: 1
+    firstPersonItemOffsetPosition: {x: -0.059, y: 0.339, z: -0.022}
+    firstPersonItemOffsetEuler: {x: 0, y: -177.69264, z: 0}
+    thirdPersonItemOffsetPosition: {x: -0.00024995, y: 0.073221, z: -0.14221}
+    thirdPersonItemOffsetEuler: {x: 0, y: -178.5963, z: 0}
+    firstPersonBodyPosition: {x: 0, y: 0, z: 0}
+    firstPersonBodyEuler: {x: 0, y: 0, z: 0}
+    thirdPersonBodyPosition: {x: 0, y: 0, z: 0}
+    thirdPersonBodyEuler: {x: 0, y: 0, z: 0}
+    ridingLeftFoot: {x: 0, y: 0, z: 0}
+    ridingRightFoot: {x: 0, y: 0, z: 0}
+    ridingLeftKnee: {x: 0, y: 0, z: 0}
+    ridingRightKnee: {x: 0, y: 0, z: 0}
+    ridingPoseVersion: 0
+    firstPersonItemOffsetScale: 2.3347
+    thirdPersonItemOffsetScale: 1.3712
+    usesLeftHand: 1
+    firstPersonUsesLeftHand: 1
+    separatedViewLeftHandUsageVersion: 1
+    usesLooseHayLeftPrimaryPose: 0
+    looseHayLeftPrimaryPoseVersion: 0
+    looseHayLeftFirstPersonPosition: {x: 0, y: 0, z: 0}
+    looseHayLeftFirstPersonEuler: {x: 0, y: 0, z: 0}
+    looseHayLeftFirstPersonScale: 0
+    looseHayLeftThirdPersonPosition: {x: 0, y: 0, z: 0}
+    looseHayLeftThirdPersonEuler: {x: 0, y: 0, z: 0}
+    looseHayLeftThirdPersonScale: 0
+    looseHayLeftFirstPersonGrip: {x: 0, y: 0, z: 0}
+    looseHayLeftThirdPersonGrip: {x: 0, y: 0, z: 0}
+    looseHayLeftFirstPersonWristEuler: {x: 0, y: 0, z: 0}
+    looseHayLeftThirdPersonWristEuler: {x: 0, y: 0, z: 0}
+    looseHayLeftFirstPersonWristOrientationVersion: 0
+    looseHayLeftThirdPersonWristOrientationVersion: 0
+    looseHayLeftFirstPersonItemOffsetPosition: {x: 0, y: 0, z: 0}
+    looseHayLeftFirstPersonItemOffsetEuler: {x: 0, y: 0, z: 0}
+    looseHayLeftFirstPersonItemOffsetScale: 0
+    looseHayLeftThirdPersonItemOffsetPosition: {x: 0, y: 0, z: 0}
+    looseHayLeftThirdPersonItemOffsetEuler: {x: 0, y: 0, z: 0}
+    looseHayLeftThirdPersonItemOffsetScale: 0
+  - item: 40
+    firstPersonPosition: {x: 0.24, y: -0.171, z: 0.368}
+    firstPersonEuler: {x: 0, y: 0, z: 0}
+    firstPersonScale: 1
+    thirdPersonPosition: {x: 0.27, y: 1.596, z: 0.423}
+    thirdPersonEuler: {x: 0, y: 0, z: 0}
+    thirdPersonScale: 1
+    rightHandGrip: {x: 0, y: -0.14, z: -0.02}
+    leftHandGrip: {x: 0, y: 0, z: 0}
+    rightWristEuler: {x: 0.95865834, y: -93.27289, z: -112.60443}
+    leftWristEuler: {x: -4.2092896, y: 88.93318, z: 113.210526}
+    firstPersonRightHandGrip: {x: 0, y: -0.14, z: -0.02}
+    firstPersonLeftHandGrip: {x: 0, y: 0, z: 0}
+    firstPersonRightWristEuler: {x: -56.616943, y: -111.67807, z: -80.454956}
+    firstPersonLeftWristEuler: {x: -12.004547, y: 93.23079, z: 75.19972}
+    separatedViewHandPoseVersion: 1
+    firstPersonWristOrientationVersion: 1
+    thirdPersonWristOrientationVersion: 1
+    firstPersonItemOffsetPosition: {x: 0, y: 0, z: 0}
+    firstPersonItemOffsetEuler: {x: 0, y: 0, z: 0}
+    thirdPersonItemOffsetPosition: {x: -0.16, y: -0.166, z: 0}
+    thirdPersonItemOffsetEuler: {x: 0, y: 0, z: 0}
+    firstPersonBodyPosition: {x: 0, y: 0, z: 0}
+    firstPersonBodyEuler: {x: 0, y: 0, z: 0}
+    thirdPersonBodyPosition: {x: 0, y: 0, z: 0}
+    thirdPersonBodyEuler: {x: 0, y: 0, z: 0}
+    ridingLeftFoot: {x: 0, y: 0, z: 0}
+    ridingRightFoot: {x: 0, y: 0, z: 0}
+    ridingLeftKnee: {x: 0, y: 0, z: 0}
+    ridingRightKnee: {x: 0, y: 0, z: 0}
+    ridingPoseVersion: 0
+    firstPersonItemOffsetScale: 1
+    thirdPersonItemOffsetScale: 1
+    usesLeftHand: 0
+    firstPersonUsesLeftHand: 0
+    separatedViewLeftHandUsageVersion: 1
+    usesLooseHayLeftPrimaryPose: 0
+    looseHayLeftPrimaryPoseVersion: 0
+    looseHayLeftFirstPersonPosition: {x: 0, y: 0, z: 0}
+    looseHayLeftFirstPersonEuler: {x: 0, y: 0, z: 0}
+    looseHayLeftFirstPersonScale: 0
+    looseHayLeftThirdPersonPosition: {x: 0, y: 0, z: 0}
+    looseHayLeftThirdPersonEuler: {x: 0, y: 0, z: 0}
+    looseHayLeftThirdPersonScale: 0
+    looseHayLeftFirstPersonGrip: {x: 0, y: 0, z: 0}
+    looseHayLeftThirdPersonGrip: {x: 0, y: 0, z: 0}
+    looseHayLeftFirstPersonWristEuler: {x: 0, y: 0, z: 0}
+    looseHayLeftThirdPersonWristEuler: {x: 0, y: 0, z: 0}
+    looseHayLeftFirstPersonWristOrientationVersion: 0
+    looseHayLeftThirdPersonWristOrientationVersion: 0
+    looseHayLeftFirstPersonItemOffsetPosition: {x: 0, y: 0, z: 0}
+    looseHayLeftFirstPersonItemOffsetEuler: {x: 0, y: 0, z: 0}
+    looseHayLeftFirstPersonItemOffsetScale: 0
+    looseHayLeftThirdPersonItemOffsetPosition: {x: 0, y: 0, z: 0}
+    looseHayLeftThirdPersonItemOffsetEuler: {x: 0, y: 0, z: 0}
+    looseHayLeftThirdPersonItemOffsetScale: 0
+  - item: 41
+    firstPersonPosition: {x: 0.23, y: -0.294, z: 0.24}
+    firstPersonEuler: {x: -0.8203125, y: -63.304047, z: -5.4030457}
+    firstPersonScale: 0.8
+    thirdPersonPosition: {x: 0.26, y: 1.386, z: 0.42}
+    thirdPersonEuler: {x: 0, y: 90, z: 0}
+    thirdPersonScale: 0.8
+    rightHandGrip: {x: 0.206, y: -0.021, z: 0.142}
+    leftHandGrip: {x: 0, y: 0, z: 0}
+    rightWristEuler: {x: -4.309601, y: 180, z: -90.00003}
+    leftWristEuler: {x: -26.346405, y: 156.41484, z: 50.722446}
+    firstPersonRightHandGrip: {x: -0.168, y: 0.047, z: -0.034}
+    firstPersonLeftHandGrip: {x: 0, y: 0, z: 0}
+    firstPersonRightWristEuler: {x: 14.473448, y: -35.095917, z: -95.32178}
+    firstPersonLeftWristEuler: {x: -10.924561, y: -156.22197, z: -65.984955}
+    separatedViewHandPoseVersion: 1
+    firstPersonWristOrientationVersion: 1
+    thirdPersonWristOrientationVersion: 1
+    firstPersonItemOffsetPosition: {x: 0, y: 0, z: 0}
+    firstPersonItemOffsetEuler: {x: 0, y: 0, z: 0}
+    thirdPersonItemOffsetPosition: {x: -0.011848734, y: 0.0007554889, z: 0.00067476067}
+    thirdPersonItemOffsetEuler: {x: 2.6699998, y: -154.20001, z: -6.7789917}
+    firstPersonBodyPosition: {x: 0, y: 0, z: 0}
+    firstPersonBodyEuler: {x: 0, y: 0, z: 0}
+    thirdPersonBodyPosition: {x: 0, y: 0, z: 0}
+    thirdPersonBodyEuler: {x: 0, y: 0, z: 0}
+    ridingLeftFoot: {x: 0, y: 0, z: 0}
+    ridingRightFoot: {x: 0, y: 0, z: 0}
+    ridingLeftKnee: {x: 0, y: 0, z: 0}
+    ridingRightKnee: {x: 0, y: 0, z: 0}
+    ridingPoseVersion: 0
+    firstPersonItemOffsetScale: 1
+    thirdPersonItemOffsetScale: 1
+    usesLeftHand: 0
+    firstPersonUsesLeftHand: 0
+    separatedViewLeftHandUsageVersion: 1
+    usesLooseHayLeftPrimaryPose: 0
+    looseHayLeftPrimaryPoseVersion: 0
+    looseHayLeftFirstPersonPosition: {x: 0, y: 0, z: 0}
+    looseHayLeftFirstPersonEuler: {x: 0, y: 0, z: 0}
+    looseHayLeftFirstPersonScale: 0
+    looseHayLeftThirdPersonPosition: {x: 0, y: 0, z: 0}
+    looseHayLeftThirdPersonEuler: {x: 0, y: 0, z: 0}
+    looseHayLeftThirdPersonScale: 0
+    looseHayLeftFirstPersonGrip: {x: 0, y: 0, z: 0}
+    looseHayLeftThirdPersonGrip: {x: 0, y: 0, z: 0}
+    looseHayLeftFirstPersonWristEuler: {x: 0, y: 0, z: 0}
+    looseHayLeftThirdPersonWristEuler: {x: 0, y: 0, z: 0}
+    looseHayLeftFirstPersonWristOrientationVersion: 0
+    looseHayLeftThirdPersonWristOrientationVersion: 0
+    looseHayLeftFirstPersonItemOffsetPosition: {x: 0, y: 0, z: 0}
+    looseHayLeftFirstPersonItemOffsetEuler: {x: 0, y: 0, z: 0}
+    looseHayLeftFirstPersonItemOffsetScale: 0
+    looseHayLeftThirdPersonItemOffsetPosition: {x: 0, y: 0, z: 0}
+    looseHayLeftThirdPersonItemOffsetEuler: {x: 0, y: 0, z: 0}
+    looseHayLeftThirdPersonItemOffsetScale: 0
+  - item: 42
+    firstPersonPosition: {x: 0.38, y: -0.35, z: 0.453}
+    firstPersonEuler: {x: 0, y: 0, z: 0}
+    firstPersonScale: 0.75
+    thirdPersonPosition: {x: 0.45, y: 1.302, z: 0.537}
+    thirdPersonEuler: {x: 0, y: 0, z: 0}
+    thirdPersonScale: 0.75
+    rightHandGrip: {x: 0.113, y: 0.12, z: -0.05}
+    leftHandGrip: {x: 0, y: 0, z: 0}
+    rightWristEuler: {x: 11.528994, y: -82.01373, z: -86.59152}
+    leftWristEuler: {x: -26.346405, y: 156.41484, z: 50.722435}
+    firstPersonRightHandGrip: {x: -0.0341, y: 0.168, z: -0.0851}
+    firstPersonLeftHandGrip: {x: 0, y: 0, z: 0}
+    firstPersonRightWristEuler: {x: 3.429067, y: -99.13754, z: -89.25073}
+    firstPersonLeftWristEuler: {x: -10.924561, y: -156.22197, z: -65.984955}
+    separatedViewHandPoseVersion: 1
+    firstPersonWristOrientationVersion: 1
+    thirdPersonWristOrientationVersion: 1
+    firstPersonItemOffsetPosition: {x: 0, y: 0, z: 0}
+    firstPersonItemOffsetEuler: {x: 0, y: 0, z: 0}
+    thirdPersonItemOffsetPosition: {x: 0, y: 0.159, z: 0}
+    thirdPersonItemOffsetEuler: {x: 0, y: 0, z: 0}
+    firstPersonBodyPosition: {x: 0, y: 0, z: 0}
+    firstPersonBodyEuler: {x: 0, y: 0, z: 0}
+    thirdPersonBodyPosition: {x: 0, y: 0, z: 0}
+    thirdPersonBodyEuler: {x: 0, y: 0, z: 0}
+    ridingLeftFoot: {x: 0, y: 0, z: 0}
+    ridingRightFoot: {x: 0, y: 0, z: 0}
+    ridingLeftKnee: {x: 0, y: 0, z: 0}
+    ridingRightKnee: {x: 0, y: 0, z: 0}
+    ridingPoseVersion: 0
+    firstPersonItemOffsetScale: 1
+    thirdPersonItemOffsetScale: 1
+    usesLeftHand: 0
+    firstPersonUsesLeftHand: 0
+    separatedViewLeftHandUsageVersion: 1
+    usesLooseHayLeftPrimaryPose: 0
+    looseHayLeftPrimaryPoseVersion: 0
+    looseHayLeftFirstPersonPosition: {x: 0, y: 0, z: 0}
+    looseHayLeftFirstPersonEuler: {x: 0, y: 0, z: 0}
+    looseHayLeftFirstPersonScale: 0
+    looseHayLeftThirdPersonPosition: {x: 0, y: 0, z: 0}
+    looseHayLeftThirdPersonEuler: {x: 0, y: 0, z: 0}
+    looseHayLeftThirdPersonScale: 0
+    looseHayLeftFirstPersonGrip: {x: 0, y: 0, z: 0}
+    looseHayLeftThirdPersonGrip: {x: 0, y: 0, z: 0}
+    looseHayLeftFirstPersonWristEuler: {x: 0, y: 0, z: 0}
+    looseHayLeftThirdPersonWristEuler: {x: 0, y: 0, z: 0}
+    looseHayLeftFirstPersonWristOrientationVersion: 0
+    looseHayLeftThirdPersonWristOrientationVersion: 0
+    looseHayLeftFirstPersonItemOffsetPosition: {x: 0, y: 0, z: 0}
+    looseHayLeftFirstPersonItemOffsetEuler: {x: 0, y: 0, z: 0}
+    looseHayLeftFirstPersonItemOffsetScale: 0
+    looseHayLeftThirdPersonItemOffsetPosition: {x: 0, y: 0, z: 0}
+    looseHayLeftThirdPersonItemOffsetEuler: {x: 0, y: 0, z: 0}
+    looseHayLeftThirdPersonItemOffsetScale: 0
+  - item: 43
+    firstPersonPosition: {x: 0, y: -0.45, z: 0.65}
+    firstPersonEuler: {x: 0, y: 0, z: 0}
+    firstPersonScale: 1
+    thirdPersonPosition: {x: 0, y: 0.9, z: -0.3}
+    thirdPersonEuler: {x: 0, y: 0, z: 0}
+    thirdPersonScale: 1
+    rightHandGrip: {x: 0.18, y: 0, z: -0.16}
+    leftHandGrip: {x: 0, y: 0, z: 0}
+    rightWristEuler: {x: 0, y: 0, z: 0}
+    leftWristEuler: {x: 0, y: 0, z: 0}
+    firstPersonRightHandGrip: {x: 0.509, y: -0.052, z: -0.012}
+    firstPersonLeftHandGrip: {x: -0.509, y: -0.052, z: -0.012}
+    firstPersonRightWristEuler: {x: -11.015259, y: -120.36734, z: -84.115326}
+    firstPersonLeftWristEuler: {x: -11.015259, y: 120.36735, z: 84.11533}
+    separatedViewHandPoseVersion: 1
+    firstPersonWristOrientationVersion: 1
+    thirdPersonWristOrientationVersion: 0
+    firstPersonItemOffsetPosition: {x: 0, y: -0.484, z: -0.673}
+    firstPersonItemOffsetEuler: {x: 8.757855, y: 0, z: 0}
+    thirdPersonItemOffsetPosition: {x: 0, y: 0, z: 0}
+    thirdPersonItemOffsetEuler: {x: 0, y: 0, z: 0}
+    firstPersonBodyPosition: {x: 0, y: 0, z: 0}
+    firstPersonBodyEuler: {x: 0, y: 0, z: 0}
+    thirdPersonBodyPosition: {x: 0, y: 0, z: 0}
+    thirdPersonBodyEuler: {x: 0, y: 0, z: 0}
+    ridingLeftFoot: {x: 0, y: 0, z: 0}
+    ridingRightFoot: {x: 0, y: 0, z: 0}
+    ridingLeftKnee: {x: 0, y: 0, z: 0}
+    ridingRightKnee: {x: 0, y: 0, z: 0}
+    ridingPoseVersion: 0
+    firstPersonItemOffsetScale: 2.591
+    thirdPersonItemOffsetScale: 1
+    usesLeftHand: 1
+    firstPersonUsesLeftHand: 1
+    separatedViewLeftHandUsageVersion: 1
+    usesLooseHayLeftPrimaryPose: 0
+    looseHayLeftPrimaryPoseVersion: 0
+    looseHayLeftFirstPersonPosition: {x: 0, y: 0, z: 0}
+    looseHayLeftFirstPersonEuler: {x: 0, y: 0, z: 0}
+    looseHayLeftFirstPersonScale: 0
+    looseHayLeftThirdPersonPosition: {x: 0, y: 0, z: 0}
+    looseHayLeftThirdPersonEuler: {x: 0, y: 0, z: 0}
+    looseHayLeftThirdPersonScale: 0
+    looseHayLeftFirstPersonGrip: {x: 0, y: 0, z: 0}
+    looseHayLeftThirdPersonGrip: {x: 0, y: 0, z: 0}
+    looseHayLeftFirstPersonWristEuler: {x: 0, y: 0, z: 0}
+    looseHayLeftThirdPersonWristEuler: {x: 0, y: 0, z: 0}
+    looseHayLeftFirstPersonWristOrientationVersion: 0
+    looseHayLeftThirdPersonWristOrientationVersion: 0
+    looseHayLeftFirstPersonItemOffsetPosition: {x: 0, y: 0, z: 0}
+    looseHayLeftFirstPersonItemOffsetEuler: {x: 0, y: 0, z: 0}
+    looseHayLeftFirstPersonItemOffsetScale: 0
+    looseHayLeftThirdPersonItemOffsetPosition: {x: 0, y: 0, z: 0}
+    looseHayLeftThirdPersonItemOffsetEuler: {x: 0, y: 0, z: 0}
+    looseHayLeftThirdPersonItemOffsetScale: 0
+  - item: 44
+    firstPersonPosition: {x: 0.286, y: -0.133, z: 0.456}
+    firstPersonEuler: {x: 0, y: -89.5965, z: 49.162785}
+    firstPersonScale: 1.74
+    thirdPersonPosition: {x: 0.052, y: 1.4851, z: 0.517}
+    thirdPersonEuler: {x: 0, y: -82.98468, z: 43.18808}
+    thirdPersonScale: 1
+    rightHandGrip: {x: -0.06, y: -0.146, z: -0.231}
+    leftHandGrip: {x: 0, y: 0, z: 0}
+    rightWristEuler: {x: -85.909454, y: 86.41162, z: 111.99707}
+    leftWristEuler: {x: -27.166626, y: 177.60068, z: -32.180206}
+    firstPersonRightHandGrip: {x: -0.0658, y: -0.2313, z: -0.0548}
+    firstPersonLeftHandGrip: {x: 0, y: 0, z: 0}
+    firstPersonRightWristEuler: {x: -63.1799, y: -107.83194, z: -36.778687}
+    firstPersonLeftWristEuler: {x: -65.34979, y: -172.89801, z: -99.9306}
+    separatedViewHandPoseVersion: 1
+    firstPersonWristOrientationVersion: 1
+    thirdPersonWristOrientationVersion: 1
+    firstPersonItemOffsetPosition: {x: 0.006, y: -0.074, z: 0.032}
+    firstPersonItemOffsetEuler: {x: 13.241591, y: 11.734983, z: 1.3668326}
+    thirdPersonItemOffsetPosition: {x: -0.0075, y: 0, z: -0.0231}
+    thirdPersonItemOffsetEuler: {x: 0, y: 0, z: 0}
+    firstPersonBodyPosition: {x: 0, y: 0, z: 0}
+    firstPersonBodyEuler: {x: 0, y: 0, z: 0}
+    thirdPersonBodyPosition: {x: 0, y: 0, z: 0}
+    thirdPersonBodyEuler: {x: 0, y: 0, z: 0}
+    ridingLeftFoot: {x: 0, y: 0, z: 0}
+    ridingRightFoot: {x: 0, y: 0, z: 0}
+    ridingLeftKnee: {x: 0, y: 0, z: 0}
+    ridingRightKnee: {x: 0, y: 0, z: 0}
+    ridingPoseVersion: 0
+    firstPersonItemOffsetScale: 1
+    thirdPersonItemOffsetScale: 1
+    usesLeftHand: 0
+    firstPersonUsesLeftHand: 0
+    separatedViewLeftHandUsageVersion: 1
+    usesLooseHayLeftPrimaryPose: 0
+    looseHayLeftPrimaryPoseVersion: 0
+    looseHayLeftFirstPersonPosition: {x: 0, y: 0, z: 0}
+    looseHayLeftFirstPersonEuler: {x: 0, y: 0, z: 0}
+    looseHayLeftFirstPersonScale: 0
+    looseHayLeftThirdPersonPosition: {x: 0, y: 0, z: 0}
+    looseHayLeftThirdPersonEuler: {x: 0, y: 0, z: 0}
+    looseHayLeftThirdPersonScale: 0
+    looseHayLeftFirstPersonGrip: {x: 0, y: 0, z: 0}
+    looseHayLeftThirdPersonGrip: {x: 0, y: 0, z: 0}
+    looseHayLeftFirstPersonWristEuler: {x: 0, y: 0, z: 0}
+    looseHayLeftThirdPersonWristEuler: {x: 0, y: 0, z: 0}
+    looseHayLeftFirstPersonWristOrientationVersion: 0
+    looseHayLeftThirdPersonWristOrientationVersion: 0
+    looseHayLeftFirstPersonItemOffsetPosition: {x: 0, y: 0, z: 0}
+    looseHayLeftFirstPersonItemOffsetEuler: {x: 0, y: 0, z: 0}
+    looseHayLeftFirstPersonItemOffsetScale: 0
+    looseHayLeftThirdPersonItemOffsetPosition: {x: 0, y: 0, z: 0}
+    looseHayLeftThirdPersonItemOffsetEuler: {x: 0, y: 0, z: 0}
+    looseHayLeftThirdPersonItemOffsetScale: 0
+  - item: 45
+    firstPersonPosition: {x: 0.29, y: -0.32, z: 0.72}
+    firstPersonEuler: {x: -7, y: 7.999998, z: -5}
+    firstPersonScale: 1
+    thirdPersonPosition: {x: 0.399, y: 1.526, z: 0.695}
+    thirdPersonEuler: {x: -7, y: 7.9999924, z: -7}
+    thirdPersonScale: 1
+    rightHandGrip: {x: 0, y: -0.24, z: -0.11}
+    leftHandGrip: {x: 0, y: 0, z: 0}
+    rightWristEuler: {x: -62.544373, y: -85.65546, z: -124.93448}
+    leftWristEuler: {x: -36.9386, y: -166.03786, z: -25.274841}
+    firstPersonRightHandGrip: {x: 0, y: -0.24, z: -0.11}
+    firstPersonLeftHandGrip: {x: 0, y: 0, z: 0}
+    firstPersonRightWristEuler: {x: -41.79596, y: -124.176056, z: -52.267395}
+    firstPersonLeftWristEuler: {x: -71.51318, y: -170.53389, z: -110.57178}
+    separatedViewHandPoseVersion: 1
+    firstPersonWristOrientationVersion: 1
+    thirdPersonWristOrientationVersion: 1
+    firstPersonItemOffsetPosition: {x: 0, y: 0, z: 0}
+    firstPersonItemOffsetEuler: {x: -71.836334, y: -7.2177734, z: 110.19744}
+    thirdPersonItemOffsetPosition: {x: 0, y: 0, z: 0}
+    thirdPersonItemOffsetEuler: {x: -32.17743, y: -33.498352, z: 126.0815}
+    firstPersonBodyPosition: {x: 0, y: 0, z: 0}
+    firstPersonBodyEuler: {x: 0, y: 0, z: 0}
+    thirdPersonBodyPosition: {x: 0, y: 0, z: 0}
+    thirdPersonBodyEuler: {x: 0, y: 0, z: 0}
+    ridingLeftFoot: {x: 0, y: 0, z: 0}
+    ridingRightFoot: {x: 0, y: 0, z: 0}
+    ridingLeftKnee: {x: 0, y: 0, z: 0}
+    ridingRightKnee: {x: 0, y: 0, z: 0}
+    ridingPoseVersion: 0
+    firstPersonItemOffsetScale: 1
+    thirdPersonItemOffsetScale: 1
+    usesLeftHand: 0
+    firstPersonUsesLeftHand: 0
+    separatedViewLeftHandUsageVersion: 1
+    usesLooseHayLeftPrimaryPose: 0
+    looseHayLeftPrimaryPoseVersion: 0
+    looseHayLeftFirstPersonPosition: {x: 0, y: 0, z: 0}
+    looseHayLeftFirstPersonEuler: {x: 0, y: 0, z: 0}
+    looseHayLeftFirstPersonScale: 0
+    looseHayLeftThirdPersonPosition: {x: 0, y: 0, z: 0}
+    looseHayLeftThirdPersonEuler: {x: 0, y: 0, z: 0}
+    looseHayLeftThirdPersonScale: 0
+    looseHayLeftFirstPersonGrip: {x: 0, y: 0, z: 0}
+    looseHayLeftThirdPersonGrip: {x: 0, y: 0, z: 0}
+    looseHayLeftFirstPersonWristEuler: {x: 0, y: 0, z: 0}
+    looseHayLeftThirdPersonWristEuler: {x: 0, y: 0, z: 0}
+    looseHayLeftFirstPersonWristOrientationVersion: 0
+    looseHayLeftThirdPersonWristOrientationVersion: 0
+    looseHayLeftFirstPersonItemOffsetPosition: {x: 0, y: 0, z: 0}
+    looseHayLeftFirstPersonItemOffsetEuler: {x: 0, y: 0, z: 0}
+    looseHayLeftFirstPersonItemOffsetScale: 0
+    looseHayLeftThirdPersonItemOffsetPosition: {x: 0, y: 0, z: 0}
+    looseHayLeftThirdPersonItemOffsetEuler: {x: 0, y: 0, z: 0}
+    looseHayLeftThirdPersonItemOffsetScale: 0
+  - item: 46
+    firstPersonPosition: {x: 0.3, y: -0.28, z: 0.48}
+    firstPersonEuler: {x: -8, y: 0, z: -8}
+    firstPersonScale: 1.2
+    thirdPersonPosition: {x: 0.343, y: 1.408, z: 0.467}
+    thirdPersonEuler: {x: -8, y: 0, z: -8}
+    thirdPersonScale: 1.2
+    rightHandGrip: {x: 0.104, y: 0.066, z: -0.013}
+    leftHandGrip: {x: 0, y: 0, z: 0}
+    rightWristEuler: {x: -25.642334, y: -79.0105, z: -92.47534}
+    leftWristEuler: {x: 5.0354958, y: 37.18181, z: -30.054108}
+    firstPersonRightHandGrip: {x: 0.0178, y: 0.0775, z: 0.0008}
+    firstPersonLeftHandGrip: {x: 0, y: 0, z: 0}
+    firstPersonRightWristEuler: {x: -23.4841, y: -87.355194, z: -102.47452}
+    firstPersonLeftWristEuler: {x: -61.523193, y: 12.257583, z: -93.51669}
+    separatedViewHandPoseVersion: 1
+    firstPersonWristOrientationVersion: 1
+    thirdPersonWristOrientationVersion: 1
+    firstPersonItemOffsetPosition: {x: 0, y: 0, z: 0}
+    firstPersonItemOffsetEuler: {x: 0, y: 0, z: 0}
+    thirdPersonItemOffsetPosition: {x: 0, y: 0, z: 0}
+    thirdPersonItemOffsetEuler: {x: 0, y: 0, z: 0}
+    firstPersonBodyPosition: {x: 0, y: 0, z: 0}
+    firstPersonBodyEuler: {x: 0, y: 0, z: 0}
+    thirdPersonBodyPosition: {x: 0, y: 0, z: 0}
+    thirdPersonBodyEuler: {x: 0, y: 0, z: 0}
+    ridingLeftFoot: {x: 0, y: 0, z: 0}
+    ridingRightFoot: {x: 0, y: 0, z: 0}
+    ridingLeftKnee: {x: 0, y: 0, z: 0}
+    ridingRightKnee: {x: 0, y: 0, z: 0}
+    ridingPoseVersion: 0
+    firstPersonItemOffsetScale: 1
+    thirdPersonItemOffsetScale: 1
+    usesLeftHand: 0
+    firstPersonUsesLeftHand: 0
+    separatedViewLeftHandUsageVersion: 1
+    usesLooseHayLeftPrimaryPose: 0
+    looseHayLeftPrimaryPoseVersion: 0
+    looseHayLeftFirstPersonPosition: {x: 0, y: 0, z: 0}
+    looseHayLeftFirstPersonEuler: {x: 0, y: 0, z: 0}
+    looseHayLeftFirstPersonScale: 0
+    looseHayLeftThirdPersonPosition: {x: 0, y: 0, z: 0}
+    looseHayLeftThirdPersonEuler: {x: 0, y: 0, z: 0}
+    looseHayLeftThirdPersonScale: 0
+    looseHayLeftFirstPersonGrip: {x: 0, y: 0, z: 0}
+    looseHayLeftThirdPersonGrip: {x: 0, y: 0, z: 0}
+    looseHayLeftFirstPersonWristEuler: {x: 0, y: 0, z: 0}
+    looseHayLeftThirdPersonWristEuler: {x: 0, y: 0, z: 0}
+    looseHayLeftFirstPersonWristOrientationVersion: 0
+    looseHayLeftThirdPersonWristOrientationVersion: 0
+    looseHayLeftFirstPersonItemOffsetPosition: {x: 0, y: 0, z: 0}
+    looseHayLeftFirstPersonItemOffsetEuler: {x: 0, y: 0, z: 0}
+    looseHayLeftFirstPersonItemOffsetScale: 0
+    looseHayLeftThirdPersonItemOffsetPosition: {x: 0, y: 0, z: 0}
+    looseHayLeftThirdPersonItemOffsetEuler: {x: 0, y: 0, z: 0}
+    looseHayLeftThirdPersonItemOffsetScale: 0
+  - item: 47
+    firstPersonPosition: {x: 0.286, y: -0.133, z: 0.456}
+    firstPersonEuler: {x: 0, y: -89.5965, z: 49.162785}
+    firstPersonScale: 1.74
+    thirdPersonPosition: {x: 0.052, y: 1.4851, z: 0.517}
+    thirdPersonEuler: {x: 0, y: -82.98468, z: 43.188084}
+    thirdPersonScale: 1.54
+    rightHandGrip: {x: -0.0141, y: -0.0986, z: -0.1702}
+    leftHandGrip: {x: 0, y: 0, z: 0}
+    rightWristEuler: {x: -85.909546, y: 86.4117, z: 111.996994}
+    leftWristEuler: {x: -27.166626, y: 177.60068, z: -32.180206}
+    firstPersonRightHandGrip: {x: -0.0658, y: -0.2313, z: -0.0548}
+    firstPersonLeftHandGrip: {x: 0, y: 0, z: 0}
+    firstPersonRightWristEuler: {x: -63.1799, y: -107.831924, z: -36.778687}
+    firstPersonLeftWristEuler: {x: -65.34979, y: -172.89801, z: -99.9306}
+    separatedViewHandPoseVersion: 1
+    firstPersonWristOrientationVersion: 1
+    thirdPersonWristOrientationVersion: 1
+    firstPersonItemOffsetPosition: {x: -0.0447, y: -0.0532, z: 0.0362}
+    firstPersonItemOffsetEuler: {x: 1.4558061, y: -78.04538, z: -13.2323}
+    thirdPersonItemOffsetPosition: {x: -0.007499302, y: -6.549496E-07, z: -0.02328995}
+    thirdPersonItemOffsetEuler: {x: 5.452775E-06, y: -90.50333, z: 0}
+    firstPersonBodyPosition: {x: 0, y: 0, z: 0}
+    firstPersonBodyEuler: {x: 0, y: 0, z: 0}
+    thirdPersonBodyPosition: {x: 0, y: 0, z: 0}
+    thirdPersonBodyEuler: {x: 0, y: 0, z: 0}
+    ridingLeftFoot: {x: 0, y: 0, z: 0}
+    ridingRightFoot: {x: 0, y: 0, z: 0}
+    ridingLeftKnee: {x: 0, y: 0, z: 0}
+    ridingRightKnee: {x: 0, y: 0, z: 0}
+    ridingPoseVersion: 0
+    firstPersonItemOffsetScale: 1
+    thirdPersonItemOffsetScale: 1
+    usesLeftHand: 0
+    firstPersonUsesLeftHand: 0
+    separatedViewLeftHandUsageVersion: 1
+    usesLooseHayLeftPrimaryPose: 0
+    looseHayLeftPrimaryPoseVersion: 0
+    looseHayLeftFirstPersonPosition: {x: 0, y: 0, z: 0}
+    looseHayLeftFirstPersonEuler: {x: 0, y: 0, z: 0}
+    looseHayLeftFirstPersonScale: 0
+    looseHayLeftThirdPersonPosition: {x: 0, y: 0, z: 0}
+    looseHayLeftThirdPersonEuler: {x: 0, y: 0, z: 0}
+    looseHayLeftThirdPersonScale: 0
+    looseHayLeftFirstPersonGrip: {x: 0, y: 0, z: 0}
+    looseHayLeftThirdPersonGrip: {x: 0, y: 0, z: 0}
+    looseHayLeftFirstPersonWristEuler: {x: 0, y: 0, z: 0}
+    looseHayLeftThirdPersonWristEuler: {x: 0, y: 0, z: 0}
+    looseHayLeftFirstPersonWristOrientationVersion: 0
+    looseHayLeftThirdPersonWristOrientationVersion: 0
+    looseHayLeftFirstPersonItemOffsetPosition: {x: 0, y: 0, z: 0}
+    looseHayLeftFirstPersonItemOffsetEuler: {x: 0, y: 0, z: 0}
+    looseHayLeftFirstPersonItemOffsetScale: 0
+    looseHayLeftThirdPersonItemOffsetPosition: {x: 0, y: 0, z: 0}
+    looseHayLeftThirdPersonItemOffsetEuler: {x: 0, y: 0, z: 0}
+    looseHayLeftThirdPersonItemOffsetScale: 0
+  - item: 48
+    firstPersonPosition: {x: 0.29, y: -0.32, z: 0.72}
+    firstPersonEuler: {x: -7, y: 7.999998, z: -5}
+    firstPersonScale: 0.82
+    thirdPersonPosition: {x: 0.399, y: 1.526, z: 0.695}
+    thirdPersonEuler: {x: -7, y: 7.999998, z: -7}
+    thirdPersonScale: 0.86
+    rightHandGrip: {x: 0.027, y: -0.263, z: -0.418}
+    leftHandGrip: {x: 0, y: 0, z: 0}
+    rightWristEuler: {x: -62.544373, y: -85.65546, z: -124.93448}
+    leftWristEuler: {x: -36.9386, y: -166.03786, z: -25.274841}
+    firstPersonRightHandGrip: {x: 0.155, y: -0.278, z: -0.108}
+    firstPersonLeftHandGrip: {x: 0, y: 0, z: 0}
+    firstPersonRightWristEuler: {x: -41.79596, y: -124.176056, z: -52.267395}
+    firstPersonLeftWristEuler: {x: -71.51312, y: -170.53386, z: -110.57181}
+    separatedViewHandPoseVersion: 1
+    firstPersonWristOrientationVersion: 1
+    thirdPersonWristOrientationVersion: 1
+    firstPersonItemOffsetPosition: {x: 0.016, y: 0.016, z: -0.099}
+    firstPersonItemOffsetEuler: {x: -71.836334, y: -7.2177734, z: 110.19745}
+    thirdPersonItemOffsetPosition: {x: -0.233, y: -0.076, z: -0.379}
+    thirdPersonItemOffsetEuler: {x: -32.17743, y: -33.498352, z: 126.0815}
+    firstPersonBodyPosition: {x: 0, y: 0, z: 0}
+    firstPersonBodyEuler: {x: 0, y: 0, z: 0}
+    thirdPersonBodyPosition: {x: 0, y: 0, z: 0}
+    thirdPersonBodyEuler: {x: 0, y: 0, z: 0}
+    ridingLeftFoot: {x: 0, y: 0, z: 0}
+    ridingRightFoot: {x: 0, y: 0, z: 0}
+    ridingLeftKnee: {x: 0, y: 0, z: 0}
+    ridingRightKnee: {x: 0, y: 0, z: 0}
+    ridingPoseVersion: 0
+    firstPersonItemOffsetScale: 1.4596
+    thirdPersonItemOffsetScale: 1
+    usesLeftHand: 0
+    firstPersonUsesLeftHand: 0
+    separatedViewLeftHandUsageVersion: 1
+    usesLooseHayLeftPrimaryPose: 0
+    looseHayLeftPrimaryPoseVersion: 0
+    looseHayLeftFirstPersonPosition: {x: 0, y: 0, z: 0}
+    looseHayLeftFirstPersonEuler: {x: 0, y: 0, z: 0}
+    looseHayLeftFirstPersonScale: 0
+    looseHayLeftThirdPersonPosition: {x: 0, y: 0, z: 0}
+    looseHayLeftThirdPersonEuler: {x: 0, y: 0, z: 0}
+    looseHayLeftThirdPersonScale: 0
+    looseHayLeftFirstPersonGrip: {x: 0, y: 0, z: 0}
+    looseHayLeftThirdPersonGrip: {x: 0, y: 0, z: 0}
+    looseHayLeftFirstPersonWristEuler: {x: 0, y: 0, z: 0}
+    looseHayLeftThirdPersonWristEuler: {x: 0, y: 0, z: 0}
+    looseHayLeftFirstPersonWristOrientationVersion: 0
+    looseHayLeftThirdPersonWristOrientationVersion: 0
+    looseHayLeftFirstPersonItemOffsetPosition: {x: 0, y: 0, z: 0}
+    looseHayLeftFirstPersonItemOffsetEuler: {x: 0, y: 0, z: 0}
+    looseHayLeftFirstPersonItemOffsetScale: 0
+    looseHayLeftThirdPersonItemOffsetPosition: {x: 0, y: 0, z: 0}
+    looseHayLeftThirdPersonItemOffsetEuler: {x: 0, y: 0, z: 0}
+    looseHayLeftThirdPersonItemOffsetScale: 0
+  - item: 49
+    firstPersonPosition: {x: 0.049, y: -0.239, z: 0.51}
+    firstPersonEuler: {x: 14.816564, y: 0, z: 0}
+    firstPersonScale: 0.82
+    thirdPersonPosition: {x: 0.02, y: 1.454, z: 0.895}
+    thirdPersonEuler: {x: 0, y: 0, z: 0}
+    thirdPersonScale: 0.78
+    rightHandGrip: {x: 0.476, y: -0.263, z: -0.452}
+    leftHandGrip: {x: -0.476, y: -0.263, z: -0.452}
+    rightWristEuler: {x: -37.880676, y: -154.53474, z: -91.77048}
+    leftWristEuler: {x: -37.880676, y: 154.53474, z: 91.770485}
+    firstPersonRightHandGrip: {x: 0.417, y: -0.307, z: 0.167}
+    firstPersonLeftHandGrip: {x: -0.417, y: -0.307, z: 0.167}
+    firstPersonRightWristEuler: {x: 3.8656166, y: -155.87851, z: -72.85553}
+    firstPersonLeftWristEuler: {x: 3.8656166, y: 155.87851, z: 72.85554}
+    separatedViewHandPoseVersion: 1
+    firstPersonWristOrientationVersion: 1
+    thirdPersonWristOrientationVersion: 1
+    firstPersonItemOffsetPosition: {x: -0.008, y: 0, z: 0}
+    firstPersonItemOffsetEuler: {x: 0, y: 0, z: 0}
+    thirdPersonItemOffsetPosition: {x: -0.0030000003, y: -0.021, z: -0.498}
+    thirdPersonItemOffsetEuler: {x: 29.374222, y: 0, z: 0}
+    firstPersonBodyPosition: {x: 0, y: 0, z: 0}
+    firstPersonBodyEuler: {x: 0, y: 0, z: 0}
+    thirdPersonBodyPosition: {x: 0, y: 0, z: 0}
+    thirdPersonBodyEuler: {x: 0, y: 0, z: 0}
+    ridingLeftFoot: {x: 0, y: 0, z: 0}
+    ridingRightFoot: {x: 0, y: 0, z: 0}
+    ridingLeftKnee: {x: 0, y: 0, z: 0}
+    ridingRightKnee: {x: 0, y: 0, z: 0}
+    ridingPoseVersion: 0
+    firstPersonItemOffsetScale: 1
+    thirdPersonItemOffsetScale: 1
+    usesLeftHand: 1
+    firstPersonUsesLeftHand: 1
+    separatedViewLeftHandUsageVersion: 1
+    usesLooseHayLeftPrimaryPose: 0
+    looseHayLeftPrimaryPoseVersion: 0
+    looseHayLeftFirstPersonPosition: {x: 0, y: 0, z: 0}
+    looseHayLeftFirstPersonEuler: {x: 0, y: 0, z: 0}
+    looseHayLeftFirstPersonScale: 0
+    looseHayLeftThirdPersonPosition: {x: 0, y: 0, z: 0}
+    looseHayLeftThirdPersonEuler: {x: 0, y: 0, z: 0}
+    looseHayLeftThirdPersonScale: 0
+    looseHayLeftFirstPersonGrip: {x: 0, y: 0, z: 0}
+    looseHayLeftThirdPersonGrip: {x: 0, y: 0, z: 0}
+    looseHayLeftFirstPersonWristEuler: {x: 0, y: 0, z: 0}
+    looseHayLeftThirdPersonWristEuler: {x: 0, y: 0, z: 0}
+    looseHayLeftFirstPersonWristOrientationVersion: 0
+    looseHayLeftThirdPersonWristOrientationVersion: 0
+    looseHayLeftFirstPersonItemOffsetPosition: {x: 0, y: 0, z: 0}
+    looseHayLeftFirstPersonItemOffsetEuler: {x: 0, y: 0, z: 0}
+    looseHayLeftFirstPersonItemOffsetScale: 0
+    looseHayLeftThirdPersonItemOffsetPosition: {x: 0, y: 0, z: 0}
+    looseHayLeftThirdPersonItemOffsetEuler: {x: 0, y: 0, z: 0}
+    looseHayLeftThirdPersonItemOffsetScale: 0
+  - item: 50
+    firstPersonPosition: {x: 0.28, y: -0.34, z: 0.76}
+    firstPersonEuler: {x: -7, y: 0, z: -5}
+    firstPersonScale: 0.74
+    thirdPersonPosition: {x: 0.3, y: 0.92, z: 0.34}
+    thirdPersonEuler: {x: -7, y: 0, z: -7}
+    thirdPersonScale: 0.76
+    rightHandGrip: {x: 0.18, y: 0, z: -0.16}
+    leftHandGrip: {x: 0, y: 0, z: 0}
+    rightWristEuler: {x: 0, y: 0, z: 0}
+    leftWristEuler: {x: 0, y: 0, z: 0}
+    firstPersonRightHandGrip: {x: 0.18, y: 0, z: -0.16}
+    firstPersonLeftHandGrip: {x: 0, y: 0, z: 0}
+    firstPersonRightWristEuler: {x: 0, y: 0, z: 0}
+    firstPersonLeftWristEuler: {x: 0, y: 0, z: 0}
+    separatedViewHandPoseVersion: 1
+    firstPersonWristOrientationVersion: 0
+    thirdPersonWristOrientationVersion: 0
+    firstPersonItemOffsetPosition: {x: 0, y: 0, z: 0}
+    firstPersonItemOffsetEuler: {x: 0, y: 0, z: 0}
+    thirdPersonItemOffsetPosition: {x: 0, y: 0, z: 0}
+    thirdPersonItemOffsetEuler: {x: 0, y: 0, z: 0}
+    firstPersonBodyPosition: {x: 0, y: 0, z: 0}
+    firstPersonBodyEuler: {x: 0, y: 0, z: 0}
+    thirdPersonBodyPosition: {x: 0, y: 0, z: 0}
+    thirdPersonBodyEuler: {x: 0, y: 0, z: 0}
+    ridingLeftFoot: {x: 0, y: 0, z: 0}
+    ridingRightFoot: {x: 0, y: 0, z: 0}
+    ridingLeftKnee: {x: 0, y: 0, z: 0}
+    ridingRightKnee: {x: 0, y: 0, z: 0}
+    ridingPoseVersion: 0
+    firstPersonItemOffsetScale: 1
+    thirdPersonItemOffsetScale: 1
+    usesLeftHand: 0
+    firstPersonUsesLeftHand: 1
+    separatedViewLeftHandUsageVersion: 1
+    usesLooseHayLeftPrimaryPose: 0
+    looseHayLeftPrimaryPoseVersion: 0
+    looseHayLeftFirstPersonPosition: {x: 0, y: 0, z: 0}
+    looseHayLeftFirstPersonEuler: {x: 0, y: 0, z: 0}
+    looseHayLeftFirstPersonScale: 0
+    looseHayLeftThirdPersonPosition: {x: 0, y: 0, z: 0}
+    looseHayLeftThirdPersonEuler: {x: 0, y: 0, z: 0}
+    looseHayLeftThirdPersonScale: 0
+    looseHayLeftFirstPersonGrip: {x: 0, y: 0, z: 0}
+    looseHayLeftThirdPersonGrip: {x: 0, y: 0, z: 0}
+    looseHayLeftFirstPersonWristEuler: {x: 0, y: 0, z: 0}
+    looseHayLeftThirdPersonWristEuler: {x: 0, y: 0, z: 0}
+    looseHayLeftFirstPersonWristOrientationVersion: 0
+    looseHayLeftThirdPersonWristOrientationVersion: 0
+    looseHayLeftFirstPersonItemOffsetPosition: {x: 0, y: 0, z: 0}
+    looseHayLeftFirstPersonItemOffsetEuler: {x: 0, y: 0, z: 0}
+    looseHayLeftFirstPersonItemOffsetScale: 0
+    looseHayLeftThirdPersonItemOffsetPosition: {x: 0, y: 0, z: 0}
+    looseHayLeftThirdPersonItemOffsetEuler: {x: 0, y: 0, z: 0}
+    looseHayLeftThirdPersonItemOffsetScale: 0
+  - item: 51
+    firstPersonPosition: {x: 0.255, y: -0.351, z: 0.473}
+    firstPersonEuler: {x: -82.46039, y: 48.38789, z: -41.24524}
+    firstPersonScale: 0.95
+    thirdPersonPosition: {x: 0.175, y: 1.375, z: 0.627}
+    thirdPersonEuler: {x: -7, y: 7.999999, z: -7}
+    thirdPersonScale: 1.1
+    rightHandGrip: {x: 0, y: 0, z: 0}
+    leftHandGrip: {x: 0, y: 0, z: 0}
+    rightWristEuler: {x: -34.006042, y: -114.59, z: -100.963745}
+    leftWristEuler: {x: -36.9386, y: -166.03786, z: -25.274841}
+    firstPersonRightHandGrip: {x: 0, y: 0, z: 0}
+    firstPersonLeftHandGrip: {x: 0, y: 0, z: 0}
+    firstPersonRightWristEuler: {x: -29.67215, y: -120.24362, z: 171.04865}
+    firstPersonLeftWristEuler: {x: -71.513245, y: -170.53392, z: -110.57178}
+    separatedViewHandPoseVersion: 1
+    firstPersonWristOrientationVersion: 1
+    thirdPersonWristOrientationVersion: 1
+    firstPersonItemOffsetPosition: {x: 0, y: 0, z: 0.0421}
+    firstPersonItemOffsetEuler: {x: 0, y: 0, z: 0}
+    thirdPersonItemOffsetPosition: {x: -0.105, y: 0.0822, z: 0.0097}
+    thirdPersonItemOffsetEuler: {x: -23.975555, y: 0, z: 0}
+    firstPersonBodyPosition: {x: 0, y: 0, z: 0}
+    firstPersonBodyEuler: {x: 0, y: 0, z: 0}
+    thirdPersonBodyPosition: {x: 0, y: 0, z: 0}
+    thirdPersonBodyEuler: {x: 0, y: 0, z: 0}
+    ridingLeftFoot: {x: 0, y: 0, z: 0}
+    ridingRightFoot: {x: 0, y: 0, z: 0}
+    ridingLeftKnee: {x: 0, y: 0, z: 0}
+    ridingRightKnee: {x: 0, y: 0, z: 0}
+    ridingPoseVersion: 0
+    firstPersonItemOffsetScale: 1
+    thirdPersonItemOffsetScale: 1
+    usesLeftHand: 0
+    firstPersonUsesLeftHand: 0
+    separatedViewLeftHandUsageVersion: 1
+    usesLooseHayLeftPrimaryPose: 0
+    looseHayLeftPrimaryPoseVersion: 0
+    looseHayLeftFirstPersonPosition: {x: 0, y: 0, z: 0}
+    looseHayLeftFirstPersonEuler: {x: 0, y: 0, z: 0}
+    looseHayLeftFirstPersonScale: 0
+    looseHayLeftThirdPersonPosition: {x: 0, y: 0, z: 0}
+    looseHayLeftThirdPersonEuler: {x: 0, y: 0, z: 0}
+    looseHayLeftThirdPersonScale: 0
+    looseHayLeftFirstPersonGrip: {x: 0, y: 0, z: 0}
+    looseHayLeftThirdPersonGrip: {x: 0, y: 0, z: 0}
+    looseHayLeftFirstPersonWristEuler: {x: 0, y: 0, z: 0}
+    looseHayLeftThirdPersonWristEuler: {x: 0, y: 0, z: 0}
+    looseHayLeftFirstPersonWristOrientationVersion: 0
+    looseHayLeftThirdPersonWristOrientationVersion: 0
+    looseHayLeftFirstPersonItemOffsetPosition: {x: 0, y: 0, z: 0}
+    looseHayLeftFirstPersonItemOffsetEuler: {x: 0, y: 0, z: 0}
+    looseHayLeftFirstPersonItemOffsetScale: 0
+    looseHayLeftThirdPersonItemOffsetPosition: {x: 0, y: 0, z: 0}
+    looseHayLeftThirdPersonItemOffsetEuler: {x: 0, y: 0, z: 0}
+    looseHayLeftThirdPersonItemOffsetScale: 0
+  - item: 52
+    firstPersonPosition: {x: 0.002, y: -0.291, z: 0.546}
+    firstPersonEuler: {x: -89.28018, y: 0, z: 0}
+    firstPersonScale: 0.82
+    thirdPersonPosition: {x: 0, y: 1.328, z: 0.44}
+    thirdPersonEuler: {x: -87.04501, y: 180, z: 180}
+    thirdPersonScale: 0.86
+    rightHandGrip: {x: 0.26, y: 0.088, z: -0.247}
+    leftHandGrip: {x: -0.26, y: 0.088, z: -0.247}
+    rightWristEuler: {x: -0.2156372, y: -74.99649, z: 171.27333}
+    leftWristEuler: {x: -0.2156372, y: 74.99651, z: -171.27333}
+    firstPersonRightHandGrip: {x: 0.171, y: -0.003, z: -0.229}
+    firstPersonLeftHandGrip: {x: -0.171, y: -0.003, z: -0.229}
+    firstPersonRightWristEuler: {x: -9.258606, y: -78.48508, z: 173.08461}
+    firstPersonLeftWristEuler: {x: -9.258606, y: 78.48508, z: -173.08461}
+    separatedViewHandPoseVersion: 1
+    firstPersonWristOrientationVersion: 1
+    thirdPersonWristOrientationVersion: 1
+    firstPersonItemOffsetPosition: {x: 0, y: 0, z: 0}
+    firstPersonItemOffsetEuler: {x: 0, y: 0, z: 0}
+    thirdPersonItemOffsetPosition: {x: 0, y: 0, z: 0}
+    thirdPersonItemOffsetEuler: {x: 0, y: 0, z: 0}
+    firstPersonBodyPosition: {x: 0, y: 0, z: 0}
+    firstPersonBodyEuler: {x: 0, y: 0, z: 0}
+    thirdPersonBodyPosition: {x: 0, y: 0, z: 0}
+    thirdPersonBodyEuler: {x: 0, y: 0, z: 0}
+    ridingLeftFoot: {x: 0, y: 0, z: 0}
+    ridingRightFoot: {x: 0, y: 0, z: 0}
+    ridingLeftKnee: {x: 0, y: 0, z: 0}
+    ridingRightKnee: {x: 0, y: 0, z: 0}
+    ridingPoseVersion: 0
+    firstPersonItemOffsetScale: 1
+    thirdPersonItemOffsetScale: 1
+    usesLeftHand: 1
+    firstPersonUsesLeftHand: 1
+    separatedViewLeftHandUsageVersion: 1
+    usesLooseHayLeftPrimaryPose: 0
+    looseHayLeftPrimaryPoseVersion: 0
+    looseHayLeftFirstPersonPosition: {x: 0, y: 0, z: 0}
+    looseHayLeftFirstPersonEuler: {x: 0, y: 0, z: 0}
+    looseHayLeftFirstPersonScale: 0
+    looseHayLeftThirdPersonPosition: {x: 0, y: 0, z: 0}
+    looseHayLeftThirdPersonEuler: {x: 0, y: 0, z: 0}
+    looseHayLeftThirdPersonScale: 0
+    looseHayLeftFirstPersonGrip: {x: 0, y: 0, z: 0}
+    looseHayLeftThirdPersonGrip: {x: 0, y: 0, z: 0}
+    looseHayLeftFirstPersonWristEuler: {x: 0, y: 0, z: 0}
+    looseHayLeftThirdPersonWristEuler: {x: 0, y: 0, z: 0}
+    looseHayLeftFirstPersonWristOrientationVersion: 0
+    looseHayLeftThirdPersonWristOrientationVersion: 0
+    looseHayLeftFirstPersonItemOffsetPosition: {x: 0, y: 0, z: 0}
+    looseHayLeftFirstPersonItemOffsetEuler: {x: 0, y: 0, z: 0}
+    looseHayLeftFirstPersonItemOffsetScale: 0
+    looseHayLeftThirdPersonItemOffsetPosition: {x: 0, y: 0, z: 0}
+    looseHayLeftThirdPersonItemOffsetEuler: {x: 0, y: 0, z: 0}
+    looseHayLeftThirdPersonItemOffsetScale: 0

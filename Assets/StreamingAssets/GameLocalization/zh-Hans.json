@@ -1,0 +1,8 @@
+{
+  "Start a new game? Your current progress will be replaced.": "要开始新游戏吗？当前存档进度将被覆盖。",
+  "Could not start a new campaign. Existing progress has been kept.": "无法开始新战役。原有进度已保留。",
+  "{0:0}s": "{0:0}秒",
+  "{0:0}m {1:00}s": "{0:0}分{1:00}秒",
+  "{0:0}h {1:0}m {2:00}s": "{0:0}小时{1:0}分{2:00}秒",
+  "{0:0}d {1:0}h {2:0}m {3:00}s": "{0:0}天{1:0}小时{2:0}分{3:00}秒"
+}

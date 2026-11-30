@@ -1,0 +1,8 @@
+{
+  "Start a new game? Your current progress will be replaced.": "Commencer une nouvelle partie ? Votre progression actuelle sera remplacée.",
+  "Could not start a new campaign. Existing progress has been kept.": "Impossible de lancer une nouvelle campagne. Votre progression a été conservée.",
+  "{0:0}s": "{0:0} s",
+  "{0:0}m {1:00}s": "{0:0} min {1:00} s",
+  "{0:0}h {1:0}m {2:00}s": "{0:0} h {1:0} min {2:00} s",
+  "{0:0}d {1:0}h {2:0}m {3:00}s": "{0:0} j {1:0} h {2:0} min {3:00} s"
+}

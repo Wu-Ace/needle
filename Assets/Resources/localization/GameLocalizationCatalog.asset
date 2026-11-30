@@ -1,0 +1,55 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: e5df7df41562e505802cb0056691a45f, type: 3}
+  m_Name: GameLocalizationCatalog
+  m_EditorClassIdentifier:
+  locales:
+  - {fileID: 11400000, guid: 843879822e5e3de43993bdb05efa1d19, type: 2}
+  - {fileID: 11400000, guid: 88432e5cc853aa945bee0d185f2179ea, type: 2}
+  - {fileID: 11400000, guid: d16cf5283d498e5429682d5071f4aacd, type: 2}
+  - {fileID: 11400000, guid: 38867fe6445623248a4cdff982327a98, type: 2}
+  - {fileID: 11400000, guid: 2d0d327ed3440194ca6e0da8f22ad90e, type: 2}
+  - {fileID: 11400000, guid: fd03ac6037e47ff42b533eacdf1242d2, type: 2}
+  - {fileID: 11400000, guid: dcf3ead36cba2824ab98bfa6affc63d0, type: 2}
+  - {fileID: 11400000, guid: 95f2d8f90b8866e489d927ff32445d9b, type: 2}
+  - {fileID: 11400000, guid: 4be779ed9129eae4d9112a68d27c9fa9, type: 2}
+  - {fileID: 11400000, guid: 4911c07e9fa93f540bea4ed08c3662ad, type: 2}
+  - {fileID: 11400000, guid: c585d9d7ed4f0a2428f0d0a7b66e17ed, type: 2}
+  - {fileID: 11400000, guid: f172a6978e5f0cb43b15c2dccc59ab53, type: 2}
+  - {fileID: 11400000, guid: b57629de693155d48b54f1ef708e1202, type: 2}
+  - {fileID: 11400000, guid: 64da770e91439984e97b2dc535fb770d, type: 2}
+  - {fileID: 11400000, guid: 15730afba7918044483f2f4443a9d9b4, type: 2}
+  - {fileID: 11400000, guid: cb66a0b49f8521e4cb3b61195cad4a47, type: 2}
+  - {fileID: 11400000, guid: 586790552fc0f89468db021889b68138, type: 2}
+  - {fileID: 11400000, guid: 8724671f075d27a4183a3ae0cbe0f0a5, type: 2}
+  - {fileID: 11400000, guid: b9a0945866c2ee045b3f4d494d8df35b, type: 2}
+  - {fileID: 11400000, guid: 1758fac5b513db448b10e337406c2b0f, type: 2}
+  - {fileID: 11400000, guid: 9a0fffadd63fd9b40be49d056a053142, type: 2}
+  - {fileID: 11400000, guid: 389ea3b274154644a95ef76941dabcb1, type: 2}
+  - {fileID: 11400000, guid: 2c6ad66948829914381976d760f81b3b, type: 2}
+  - {fileID: 11400000, guid: 3b0fbfb66675cc940b8dd81c38f849e3, type: 2}
+  - {fileID: 11400000, guid: 9930d188de270ad4fa682b117fe6f033, type: 2}
+  - {fileID: 11400000, guid: b6c2c4e918391aa41893026492a28c59, type: 2}
+  - {fileID: 11400000, guid: 3e58855e99613ac4e827cf19d293edfc, type: 2}
+  - {fileID: 11400000, guid: 8830f79942b672d4f8a57662b456f08f, type: 2}
+  - {fileID: 11400000, guid: 2204abf049d5cb24fbbf538c956a88ca, type: 2}
+  - {fileID: 11400000, guid: bec29bd8925edf346bbaf0e90cb54238, type: 2}
+  tables: []
+  sourceDigest: B6B2A694E4E8AFFD05DA7FBA70C579951ECA2AE19133912FB28C784DC6375A1A
+  latinFallback: {fileID: 11400000, guid: 06cc904f807235b4396012fd0838828f, type: 2}
+  chineseFont: {fileID: 11400000, guid: 03f69bdec7aed5f4db1f50a9a56ebe62, type: 2}
+  japaneseFont: {fileID: 11400000, guid: bb8e8c945461e1143a9c6b549db4c81c, type: 2}
+  koreanFont: {fileID: 11400000, guid: f4e75b0737198df4c86ff3bc27122761, type: 2}
+  latinSource: {fileID: 12800000, guid: fdead94869fc62e42bcc1942534dd6ad, type: 3}
+  chineseSource: {fileID: 12800000, guid: 875aa715722e4274480e37e5fb3689e0, type: 3}
+  japaneseSource: {fileID: 12800000, guid: 0f5f801ff1860a146a5ce59eeec6d4ca, type: 3}
+  koreanSource: {fileID: 12800000, guid: 96467e72ed5be52448cba160b09b81b6, type: 3}

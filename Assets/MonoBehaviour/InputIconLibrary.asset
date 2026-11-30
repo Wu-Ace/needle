@@ -1,0 +1,199 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: d0e3407cfcd2fbe3a85d0948c5c96f9a, type: 3}
+  m_Name: InputIconLibrary
+  m_EditorClassIdentifier:
+  entries:
+  - Token: LMB
+    Sprite: {fileID: 21300000, guid: 384e5bebbe2d3cd44948f922c77e3c70, type: 2}
+  - Token: RMB
+    Sprite: {fileID: 21300000, guid: 7a69ef6867b839241b260c320f9cee95, type: 2}
+  - Token: MMB
+    Sprite: {fileID: 21300000, guid: fd21276501064794f8098aa24d1a0966, type: 2}
+  - Token: LEFT BUTTON
+    Sprite: {fileID: 21300000, guid: 384e5bebbe2d3cd44948f922c77e3c70, type: 2}
+  - Token: RIGHT BUTTON
+    Sprite: {fileID: 21300000, guid: 7a69ef6867b839241b260c320f9cee95, type: 2}
+  - Token: MIDDLE BUTTON
+    Sprite: {fileID: 21300000, guid: fd21276501064794f8098aa24d1a0966, type: 2}
+  - Token: WHEEL
+    Sprite: {fileID: 21300000, guid: bf58374438514124b935ad4a094603d5, type: 2}
+  - Token: SCROLL
+    Sprite: {fileID: 21300000, guid: bf58374438514124b935ad4a094603d5, type: 2}
+  - Token: SCROLL UP
+    Sprite: {fileID: 21300000, guid: 9e6dc441b95c40c45b3480ef482b5c7b, type: 2}
+  - Token: SCROLL DOWN
+    Sprite: {fileID: 21300000, guid: 7be5ac0fe1f234d429a5cf60f1668621, type: 2}
+  - Token: SPACE
+    Sprite: {fileID: 21300000, guid: f61ab92c0a515d341b64889a03709e95, type: 2}
+  - Token: SHIFT
+    Sprite: {fileID: 21300000, guid: 0f1d1f0c3b692eb4bbe6a46a723eb67a, type: 2}
+  - Token: LEFT SHIFT
+    Sprite: {fileID: 21300000, guid: 0f1d1f0c3b692eb4bbe6a46a723eb67a, type: 2}
+  - Token: RIGHT SHIFT
+    Sprite: {fileID: 21300000, guid: 0f1d1f0c3b692eb4bbe6a46a723eb67a, type: 2}
+  - Token: CTRL
+    Sprite: {fileID: 21300000, guid: 3511a39141883724ba120f4ea63923cd, type: 2}
+  - Token: CONTROL
+    Sprite: {fileID: 21300000, guid: 3511a39141883724ba120f4ea63923cd, type: 2}
+  - Token: LEFT CTRL
+    Sprite: {fileID: 21300000, guid: 3511a39141883724ba120f4ea63923cd, type: 2}
+  - Token: LEFT CONTROL
+    Sprite: {fileID: 21300000, guid: 3511a39141883724ba120f4ea63923cd, type: 2}
+  - Token: RIGHT CTRL
+    Sprite: {fileID: 21300000, guid: 3511a39141883724ba120f4ea63923cd, type: 2}
+  - Token: RIGHT CONTROL
+    Sprite: {fileID: 21300000, guid: 3511a39141883724ba120f4ea63923cd, type: 2}
+  - Token: ALT
+    Sprite: {fileID: 21300000, guid: e5074655d2fdf5f47889bbb263f61a9f, type: 2}
+  - Token: LEFT ALT
+    Sprite: {fileID: 21300000, guid: e5074655d2fdf5f47889bbb263f61a9f, type: 2}
+  - Token: RIGHT ALT
+    Sprite: {fileID: 21300000, guid: e5074655d2fdf5f47889bbb263f61a9f, type: 2}
+  - Token: TAB
+    Sprite: {fileID: 21300000, guid: 8e622a5efa010af42a10f41d50337406, type: 2}
+  - Token: ESCAPE
+    Sprite: {fileID: 21300000, guid: 261adb83d67147d45a3a5fed47227de4, type: 2}
+  - Token: ESC
+    Sprite: {fileID: 21300000, guid: 261adb83d67147d45a3a5fed47227de4, type: 2}
+  - Token: ENTER
+    Sprite: {fileID: 21300000, guid: e788954eecfdf5a4aa7ad6cb6472307d, type: 2}
+  - Token: RETURN
+    Sprite: {fileID: 21300000, guid: e788954eecfdf5a4aa7ad6cb6472307d, type: 2}
+  - Token: BACKSPACE
+    Sprite: {fileID: 21300000, guid: 1e320d7f82e0b0e46893f54be7a16a9d, type: 2}
+  - Token: DELETE
+    Sprite: {fileID: 21300000, guid: 869ab4860718de84bb86e05e4ec51258, type: 2}
+  - Token: CAPS LOCK
+    Sprite: {fileID: 21300000, guid: 11ce1be236f882e468deea0a064ab7f4, type: 2}
+  - Token: UP ARROW
+    Sprite: {fileID: 21300000, guid: 62b7b9698954bf440994fde2b62884b9, type: 2}
+  - Token: DOWN ARROW
+    Sprite: {fileID: 21300000, guid: 51458810721637948b17ff13d3fceafc, type: 2}
+  - Token: LEFT ARROW
+    Sprite: {fileID: 21300000, guid: 9adcb47961c290745ae14bcec574e045, type: 2}
+  - Token: RIGHT ARROW
+    Sprite: {fileID: 21300000, guid: 30c450e70772a7c42a18439d8df80cf4, type: 2}
+  - Token: HOME
+    Sprite: {fileID: 21300000, guid: debb702a07b59044793a6d2b9b8a178d, type: 2}
+  - Token: END
+    Sprite: {fileID: 21300000, guid: c18cfb7cd4a71ae4582fcd52dbfa3b34, type: 2}
+  - Token: PAGE UP
+    Sprite: {fileID: 21300000, guid: 37bb97f20d965754782145ad7e39575d, type: 2}
+  - Token: PAGE DOWN
+    Sprite: {fileID: 21300000, guid: 0e3d3c40f372c5644a756544d1c412c1, type: 2}
+  - Token: INSERT
+    Sprite: {fileID: 21300000, guid: 0d6dc798872b4a24f996b82693c44cbb, type: 2}
+  - Token: MINUS
+    Sprite: {fileID: 21300000, guid: d591e1ef84497054b947a667c7643700, type: 2}
+  - Token: PLUS
+    Sprite: {fileID: 21300000, guid: 6d645cd03a6d8b643bd118128a58417d, type: 2}
+  - Token: SLASH
+    Sprite: {fileID: 21300000, guid: b9e629b346032a7448108177f728a2e0, type: 2}
+  - Token: SEMICOLON
+    Sprite: {fileID: 21300000, guid: 0e8c92aac0d848f4aa3626c11351a613, type: 2}
+  - Token: A
+    Sprite: {fileID: 21300000, guid: 6430a484831eeb545bcc432833757341, type: 2}
+  - Token: B
+    Sprite: {fileID: 21300000, guid: 4a40a20f3d29e584da6b0ea825678893, type: 2}
+  - Token: C
+    Sprite: {fileID: 21300000, guid: 9498fa42b4ba8f54996bd86a0445d210, type: 2}
+  - Token: D
+    Sprite: {fileID: 21300000, guid: ace4fc6aa41cc1e458bee9cc45a0ee67, type: 2}
+  - Token: E
+    Sprite: {fileID: 21300000, guid: 0df68af5ae323d04d91594550ed79082, type: 2}
+  - Token: F
+    Sprite: {fileID: 21300000, guid: 8416ec8cd9798014ebe920df03a2ca5b, type: 2}
+  - Token: G
+    Sprite: {fileID: 21300000, guid: 4ec337071c797b44e9aa11d5c8c84ee8, type: 2}
+  - Token: H
+    Sprite: {fileID: 21300000, guid: 9262e49880b2b074b8140c7302a93bcf, type: 2}
+  - Token: I
+    Sprite: {fileID: 21300000, guid: 0a714e59189b1b748a17592e9e986875, type: 2}
+  - Token: J
+    Sprite: {fileID: 21300000, guid: 32bda54edb03914468cc5ce87a43cfb5, type: 2}
+  - Token: K
+    Sprite: {fileID: 21300000, guid: 0fb2e49243e3d3148979514445ba738c, type: 2}
+  - Token: L
+    Sprite: {fileID: 21300000, guid: c5a5a402ba5da554ea8beb172fa01e5d, type: 2}
+  - Token: M
+    Sprite: {fileID: 21300000, guid: 1eff61c6fc2f9e44fa466e9c9230f6f0, type: 2}
+  - Token: N
+    Sprite: {fileID: 21300000, guid: cbaf19eb148c5004c9b4132bd3dce33a, type: 2}
+  - Token: O
+    Sprite: {fileID: 21300000, guid: b47553553c0c9ed4d98e9c9eeb51bbe2, type: 2}
+  - Token: P
+    Sprite: {fileID: 21300000, guid: 19fd3b256615cb940b71d59569cbc867, type: 2}
+  - Token: Q
+    Sprite: {fileID: 21300000, guid: 65e50d27d3c138144ba3e799e2588302, type: 2}
+  - Token: R
+    Sprite: {fileID: 21300000, guid: 06193d322128e504dace9129188fe7a2, type: 2}
+  - Token: S
+    Sprite: {fileID: 21300000, guid: 0aec357305019754189e0adde0652f9f, type: 2}
+  - Token: T
+    Sprite: {fileID: 21300000, guid: d6493650b0310d8409de8b0037a2d3bb, type: 2}
+  - Token: U
+    Sprite: {fileID: 21300000, guid: e12371c8e5e15d14dbe4721f86685229, type: 2}
+  - Token: V
+    Sprite: {fileID: 21300000, guid: ab197445ce47d2f4383b73411d8d4e79, type: 2}
+  - Token: W
+    Sprite: {fileID: 21300000, guid: 68c7322659712384aa503243cefae61a, type: 2}
+  - Token: X
+    Sprite: {fileID: 21300000, guid: 521cdfdc977b8f342b5a137df8d795ee, type: 2}
+  - Token: Y
+    Sprite: {fileID: 21300000, guid: fbfd301e5a4c3c64ea8384779dd13886, type: 2}
+  - Token: Z
+    Sprite: {fileID: 21300000, guid: c6a9f5ddd14861543a8d89c3fd46d75a, type: 2}
+  - Token: 0
+    Sprite: {fileID: 21300000, guid: 9a953823b91e50745b6ebdc21fcbbe93, type: 2}
+  - Token: 1
+    Sprite: {fileID: 21300000, guid: 8d64edd340647a94b85f75bfb0490b99, type: 2}
+  - Token: 2
+    Sprite: {fileID: 21300000, guid: 420f8f4a4b65c7b4289aa28c424d7583, type: 2}
+  - Token: 3
+    Sprite: {fileID: 21300000, guid: c5a3cb564e3ee2445916bfcf7caeac35, type: 2}
+  - Token: 4
+    Sprite: {fileID: 21300000, guid: 45c4ddf81392a9a4091df513e9157c0d, type: 2}
+  - Token: 5
+    Sprite: {fileID: 21300000, guid: 9a149c11697f7de4aa7a99299d366f23, type: 2}
+  - Token: 6
+    Sprite: {fileID: 21300000, guid: 94219ceec914c0d4ba454d21b1703d69, type: 2}
+  - Token: 7
+    Sprite: {fileID: 21300000, guid: 07e328aed49070844881034ea71cc6bb, type: 2}
+  - Token: 8
+    Sprite: {fileID: 21300000, guid: cf0b6559bcb5ed048b3f80b22eeb9561, type: 2}
+  - Token: 9
+    Sprite: {fileID: 21300000, guid: e96ddc0772dc6334f8fed7c029f53ce7, type: 2}
+  - Token: F1
+    Sprite: {fileID: 21300000, guid: effa6dd7b928dd442ab1f2df7a064444, type: 2}
+  - Token: F2
+    Sprite: {fileID: 21300000, guid: 3432eb1440ccec24aa8faadf76019dee, type: 2}
+  - Token: F3
+    Sprite: {fileID: 21300000, guid: 25594e0bf5286974e8c97002c29af3ed, type: 2}
+  - Token: F4
+    Sprite: {fileID: 21300000, guid: cc159d93463f9a54386af584f3bf2298, type: 2}
+  - Token: F5
+    Sprite: {fileID: 21300000, guid: 7f86063ecce9b1b4fba8029f8ebf2031, type: 2}
+  - Token: F6
+    Sprite: {fileID: 21300000, guid: e690a845d6517b7429d204924127db34, type: 2}
+  - Token: F7
+    Sprite: {fileID: 21300000, guid: 42a1a89e1eac724448f72cdf21b4bf7a, type: 2}
+  - Token: F8
+    Sprite: {fileID: 21300000, guid: 5024c1e221e80e846beb9bdafe9944da, type: 2}
+  - Token: F9
+    Sprite: {fileID: 21300000, guid: 26775eb2480c8bd46b95ff3af0d20df9, type: 2}
+  - Token: F10
+    Sprite: {fileID: 21300000, guid: dd5f50640a2bec040a3514525db185a8, type: 2}
+  - Token: F11
+    Sprite: {fileID: 21300000, guid: 5f4c5ecdf97d5db44b951c9fac75a349, type: 2}
+  - Token: F12
+    Sprite: {fileID: 21300000, guid: 31236d8ee2bdb7247997cb163ed2ae9f, type: 2}
