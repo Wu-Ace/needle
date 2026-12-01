@@ -14,7 +14,8 @@ namespace NeedleInAHaystack
 
 		public long transactionRevision;
 
-		public int selectedSlotIndex = -1;
+		public int lastSkyPalette;
+        public int selectedSlotIndex = -1;
 
 		public List<CampaignSaveData> slots = new List<CampaignSaveData>();
 

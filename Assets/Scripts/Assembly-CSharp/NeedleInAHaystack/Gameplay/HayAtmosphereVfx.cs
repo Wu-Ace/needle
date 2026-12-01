@@ -9,13 +9,15 @@ namespace NeedleInAHaystack.Gameplay
 	[RequireComponent(typeof(HaystackDirector))]
 	internal sealed class HayAtmosphereVfx : MonoBehaviour
 	{
-		private sealed class StreamMote
+		private readonly HayVisualBudget.Flights streamBudget = new();
+        private sealed class StreamMote
 		{
 			public Vector3 Start;
 
 			public Vector3 Side;
 
-			public float BornAt;
+			public int Id;
+            public float BornAt;
 
 			public float Duration;
 
@@ -81,6 +83,7 @@ namespace NeedleInAHaystack.Gameplay
 		private void OnDisable()
 		{
 			stormPresentationActive = false;
+            streamBudget.Clear();
 			streamMotes.Clear();
 			ambientSystem?.Stop(withChildren: true, ParticleSystemStopBehavior.StopEmittingAndClear);
 			streamSystem?.Stop(withChildren: true, ParticleSystemStopBehavior.StopEmittingAndClear);
@@ -120,6 +123,7 @@ namespace NeedleInAHaystack.Gameplay
 			if (stormPresentationActive != active)
 			{
 				stormPresentationActive = active;
+                streamBudget.Clear();
 				ambientEmissionCarry = 0f;
 				streamEmissionCarry = 0f;
 				streamMotes.Clear();
@@ -158,7 +162,7 @@ namespace NeedleInAHaystack.Gameplay
 						rotation3D = new Vector3(Next01() * 180f, Next01() * 180f, Next01() * 180f),
 						startSize3D = new Vector3(Mathf.Lerp(0.02f, 0.03f, density), Mathf.Lerp(0.02f, 0.03f, density), Mathf.Lerp(0.22f, 0.42f, Next01()))
 					};
-					ambientSystem.Emit(emitParams, 1);
+					HayVisualBudget.Emit(ambientSystem, emitParams, 1);
 				}
 			}
 		}
@@ -196,7 +200,7 @@ namespace NeedleInAHaystack.Gameplay
 				{
 					Start = sourceWorld,
 					Side = side,
-					BornAt = Time.unscaledTime,
+					Id = unchecked((int)sequence), BornAt = Time.unscaledTime,
 					Duration = Mathf.Lerp(1.05f, 2.15f, Mathf.Clamp01(num / 70f)),
 					TargetHeight = Mathf.Lerp(2.5f, 18f, Next01()),
 					ArcHeight = Mathf.Lerp(2.5f, 8f, num3) * Mathf.Lerp(0.7f, 1.2f, density),
@@ -209,12 +213,14 @@ namespace NeedleInAHaystack.Gameplay
 		{
 			if (tornado == null || !tornado.isActiveAndEnabled)
 			{
-				streamMotes.Clear();
+				streamBudget.Clear();
+                streamMotes.Clear();
 				streamSystem.SetParticles(streamParticles, 0);
 				return;
 			}
 			float unscaledTime = Time.unscaledTime;
-			int size = 0;
+			streamBudget.Begin(this);
+            int size = 0;
 			for (int num = streamMotes.Count - 1; num >= 0; num--)
 			{
 				StreamMote streamMote = streamMotes[num];
@@ -225,7 +231,8 @@ namespace NeedleInAHaystack.Gameplay
 				}
 				else
 				{
-					Vector3 vector = tornado.transform.position + Vector3.up * streamMote.TargetHeight;
+					if (!streamBudget.Show(streamMote.Id)) continue;
+                    Vector3 vector = tornado.transform.position + Vector3.up * streamMote.TargetHeight;
 					Vector3 vector2 = Vector3.Lerp(streamMote.Start, vector, 0.52f) + Vector3.up * streamMote.ArcHeight + streamMote.Side;
 					float num3 = 1f - num2;
 					Vector3 position = num3 * num3 * streamMote.Start + 2f * num3 * num2 * vector2 + num2 * num2 * vector;
@@ -242,7 +249,8 @@ namespace NeedleInAHaystack.Gameplay
 					};
 				}
 			}
-			streamSystem.SetParticles(streamParticles, size);
+			streamBudget.End();
+            streamSystem.SetParticles(streamParticles, size);
 		}
 
 		private ParticleSystem CreateHayParticleSystem(string childName, int maximumParticles)

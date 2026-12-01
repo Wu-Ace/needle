@@ -770,7 +770,7 @@ public sealed class RecoveryViewerGiftsCheck : MonoBehaviour
         yield return new WaitForEndOfFrame();
         float restoredDaylight = sky ? sky.GetFloat("_Daylight") : 0f;
         float restoredSun = sun ? sun.intensity : 0f;
-        Check(locale + " sky and sunlight darken", capturedOvercast && clearDaylight > 0 && darkDaylight < clearDaylight * .8f && clearSun > 0 && darkSun < clearSun * .85f,
+        Check(locale + " sky and sunlight stay bright", capturedOvercast && clearDaylight > 0 && Mathf.Abs(darkDaylight - clearDaylight) < .1f && clearSun > 0 && Mathf.Abs(darkSun - clearSun) < .15f,
             $"sky {clearDaylight:F3} -> {darkDaylight:F3}; sun {clearSun:F3} -> {darkSun:F3}");
         Check(locale + " overcast holds through return and clears", capturedFlight && darkThroughReturn && CampaignVanHub.PileResetOvercast == 0f &&
             Mathf.Abs(restoredDaylight - clearDaylight) < .1f && Mathf.Abs(restoredSun - clearSun) < .15f,

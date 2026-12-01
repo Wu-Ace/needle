@@ -13,8 +13,11 @@ public sealed class RecoveryDroneSuction : MonoBehaviour
     const float RoverVisualScale = 5f;
     internal bool RearIntake { get; set; }
 
+    readonly HayVisualBudget.Flights visualFlights = new();
+    int sequence;
     struct Flight
     {
+        public int Generation;
         public Vector3 Source;
         public float Start, Duration, Angle, Radius, Size, Tilt;
         public Color32 Color;
@@ -64,7 +67,7 @@ public sealed class RecoveryDroneSuction : MonoBehaviour
         {
             flights[nextSlot] = new Flight
             {
-                Source = surface,
+                Generation = ++sequence, Source = surface,
                 Start = Time.unscaledTime + BatchSeconds * i / count,
                 Duration = .85f + .38f * Sample(),
                 Angle = 2 * Mathf.PI * Sample(),
@@ -79,6 +82,7 @@ public sealed class RecoveryDroneSuction : MonoBehaviour
 
     void LateUpdate()
     {
+        visualFlights.Begin(this);
         int live = 0;
         Vector3 intake = transform.position;
         float now = Time.unscaledTime;
@@ -87,6 +91,7 @@ public sealed class RecoveryDroneSuction : MonoBehaviour
             ref Flight flight = ref flights[i];
             float age = now - flight.Start;
             if (age < 0 || age >= flight.Duration) continue;
+            if (!visualFlights.Show(i, flight.Generation)) continue;
             float t = age / flight.Duration;
             float angle = flight.Angle + t * (2.8f + t);
             ref ParticleSystem.Particle p = ref particles[live++];
@@ -108,6 +113,7 @@ public sealed class RecoveryDroneSuction : MonoBehaviour
             p.startLifetime = flight.Duration;
             p.remainingLifetime = flight.Duration - age;
         }
+        visualFlights.End();
         system.SetParticles(particles, live);
     }
 
@@ -119,6 +125,21 @@ public sealed class RecoveryDroneSuction : MonoBehaviour
         return Vector3.LerpUnclamped(source,intake,pull)+new Vector3(Mathf.Cos(turn),0,Mathf.Sin(turn))*radius*(1-pull);
     }
 
+    internal static Mesh BuildScatteredBundle(int tuftCount = 3)
+    {
+        var tuft = BuildHandful();
+        var parts = new CombineInstance[tuftCount];
+        for (int i = 0; i < parts.Length; i++)
+        {
+            var rotation = Quaternion.Euler(i * 17f, 360f * i / tuftCount, i * 11f);
+            var offset = rotation * Vector3.right * .48f + Vector3.up * ((i - (tuftCount - 1) * .5f) * .22f);
+            parts[i] = new CombineInstance { mesh = tuft, transform = Matrix4x4.TRS(offset, rotation, Vector3.one) };
+        }
+        var bundle = new Mesh { name = "Scattered straw bundle" };
+        bundle.CombineMeshes(parts);
+        Destroy(tuft);
+        return bundle;
+    }
     public static Mesh BuildHandful()
     {
         var vertices = new List<Vector3>();

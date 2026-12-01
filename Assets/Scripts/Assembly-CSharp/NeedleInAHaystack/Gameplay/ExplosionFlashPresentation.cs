@@ -289,9 +289,10 @@ namespace NeedleInAHaystack.Gameplay
         Color original;
         MaterialPropertyBlock tint;
         LineRenderer outer;
-        internal static Vector3 Ground(Vector3 position)
+        internal static Vector3 Ground(Vector3 position, Terrain[] terrains = null)
         {
-            foreach(var terrain in Terrain.activeTerrains){
+            foreach(var terrain in terrains ?? Terrain.activeTerrains){
+                if (!terrain) continue;
                 var local=position-terrain.transform.position;
                 var size=terrain.terrainData.size;
                 if(local.x>=0 && local.z>=0 && local.x<=size.x && local.z<=size.z){
@@ -302,6 +303,25 @@ namespace NeedleInAHaystack.Gameplay
             if(Physics.Raycast(position+Vector3.up*.1f,Vector3.down,out var hit,100f,~0,QueryTriggerInteraction.Ignore)) position.y=hit.point.y+.12f;
             return position;
         }
+        internal static void MatchBombDiameter(Transform bomb, PhysicsPlayerController target)
+        {
+            var controller = target.GetComponentInChildren<CharacterController>();
+            float diameter = Mathf.Max(1.8f, controller ? controller.bounds.size.y : 1.8f) * 1.5f;
+            float width = 0f;
+            foreach (var mesh in bomb.GetComponentsInChildren<MeshRenderer>())
+                if (mesh.enabled) width = Mathf.Max(width, mesh.bounds.size.x, mesh.bounds.size.z);
+            if (width > .001f) bomb.localScale *= diameter / width;
+        }
+
+        internal static void PlayDetonation(Vector3 center, float radius, float sizeMultiplier, bool onGround, bool mushroomCloud = true)
+        {
+            if (onGround) center = Ground(center);
+            HotPotatoShockwave.Play(center, radius);
+            PotatoCloud.ThrowDebris(center, sizeMultiplier);
+            PotatoCloud.Play(center, radius, mushroomCloud);
+            GameplayVfxRouter.Play(GameplayVfxEvent.ShovelHarvestChaff, center + Vector3.up * .45f, Vector3.up, 2.4f);
+        }
+
         static LineRenderer Arc(Transform parent,float radius,float from,float to,float width,Color color,int count){
             var line=GiftCastArt.Line(parent,color,width,count);
             for(int i=0;i<count;i++){
@@ -416,10 +436,11 @@ namespace NeedleInAHaystack.Gameplay
             }
             return Mathf.Max(.1f,widest);
         }
-        internal static void Play(Vector3 origin,float radius){
+        internal static void Play(Vector3 origin,float radius,bool mushroomCloud = true){
             SahurImpactFeedback.BlastShake();
             float cloudScale=3f*Mathf.Clamp(radius*.38f,1.8f,3f);
             ReleaseSmoke(origin,cloudScale);
+            if (!mushroomCloud) return;
             if(frames==null){
                 string path=System.IO.Path.Combine(GiftCastArt.Folder,"HotPotatoCloud.png");
                 if(!System.IO.File.Exists(path))return;

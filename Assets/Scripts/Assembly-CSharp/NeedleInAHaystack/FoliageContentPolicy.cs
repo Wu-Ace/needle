@@ -9,9 +9,14 @@ namespace NeedleInAHaystack
 		{
 			if (prefab != null)
 			{
-				return prefab.name.StartsWith("Lupin", StringComparison.OrdinalIgnoreCase);
+				return prefab.name.StartsWith("Lupin", StringComparison.OrdinalIgnoreCase) || IsGroundBush(prefab.name);
 			}
 			return false;
+		}
+
+		public static bool IsGroundBush(string name)
+		{
+			return name.StartsWith("Bush", StringComparison.OrdinalIgnoreCase);
 		}
 	}
 }

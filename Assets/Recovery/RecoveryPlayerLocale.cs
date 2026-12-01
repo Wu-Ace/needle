@@ -42,6 +42,11 @@ public static class RecoveryPlayerLocale {
  static string lastCode;
  static string[] labels;
  static string[] Labels(string code){switch(code){
+case "ar": return new[]{"متابعة اللعبة","سجل الإبر","اكتمل الإصلاح","المهمة التالية"};
+case "he": return new[]{"המשך המשחק","יומן המחטים","התיקון הושלם","המשימה הבאה"};
+case "hr": return new[]{"Nastavi igru","Dnevnik igala","Popravak dovršen","Sljedeći zadatak"};
+case "az": return new[]{"Oyuna davam et","İynə gündəliyi","Təmir tamamlandı","Növbəti tapşırıq"};
+case "my": return new[]{"ဂိမ်းဆက်ကစားရန်","အပ်မှတ်တမ်း","ပြုပြင်ပြီးပါပြီ","နောက်အလုပ်"};
 case "bg": return new[]{"Продължи","Игли","Ремонтът завърши","Следваща задача"};
 case "cs": return new[]{"Pokračovat","Přehled jehel","Oprava dokončena","Další úkol"};
 case "da": return new[]{"Fortsæt","Nålebog","Reparation fuldført","Næste opgave"};
@@ -86,6 +91,11 @@ case "zh-hant": return new[]{"繼續遊戲","針圖鑑","修復完成","下一�
  return null;}
  public static string Credits(string original){switch((GameLocalization.CurrentCode??"en").ToLowerInvariant()){
 case "en": return "Asset Credits";
+case "ar": return "شكر لمساهمي الأصول";
+case "he": return "קרדיטים לנכסי המשחק";
+case "hr": return "Zasluge za resurse";
+case "az": return "Resurs müəllifləri";
+case "my": return "ဂိမ်းအရင်းအမြစ် ဖန်တီးသူများ";
 case "zh-hans": return "素材鸣谢";
 case "zh-hant": return "素材鳴謝";
 case "ja": return "素材クレジット";

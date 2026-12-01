@@ -10,13 +10,14 @@ using UnityEngine.SceneManagement;
 public static class RecoveryEditorProbe
 {
     static double nextPoll, captureAt;
-    static string Root=>Path.GetFullPath(Path.Combine(Application.dataPath,"../../../Evidence"));
+    static string Root=>Path.GetFullPath(Path.Combine(Application.dataPath,"../Temp/RecoveryEditorProbe"));
     static RecoveryEditorProbe(){EditorApplication.update+=Update;}
     static void Update()
     {
         if(EditorApplication.isCompiling||EditorApplication.isUpdating)return;
         if(EditorApplication.timeSinceStartup<nextPoll)return;
         nextPoll=EditorApplication.timeSinceStartup+1;
+        Directory.CreateDirectory(Root);
         string command=Path.Combine(Root,"editor-command.txt");
         if(File.Exists(command))
         {

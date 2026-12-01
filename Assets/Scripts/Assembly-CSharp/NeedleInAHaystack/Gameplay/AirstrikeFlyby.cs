@@ -462,12 +462,6 @@ namespace NeedleInAHaystack.Gameplay
 		private float nextBlastAccent;
 
 
-		private Volume stormVolume;
-		private VolumeProfile stormProfile;
-		private Light adjustedSun;
-		private float savedSunIntensity;
-		private float savedAmbientIntensity;
-		private float stormWeight;
 		private const float IntroShotSeconds = 3.1f;
         private float dropCloseupUntil;
         private bool sawDrop;
@@ -540,15 +534,6 @@ namespace NeedleInAHaystack.Gameplay
 			right = Vector3.Cross(Vector3.up, this.forward);
 
 			firstPersonMask = LayerMask.GetMask("OwnerFirstPerson", "OwnerFirstPersonFeet");
-			stormProfile = ScriptableObject.CreateInstance<VolumeProfile>();
-			var grade = stormProfile.Add<ColorAdjustments>();
-			grade.postExposure.Override(-1.45f);
-			grade.saturation.Override(-22f);
-			stormVolume = gameObject.AddComponent<Volume>();
-			stormVolume.isGlobal = true;
-			stormVolume.priority = 100f;
-			stormVolume.sharedProfile = stormProfile;
-			stormVolume.weight = 0f;
 		}
 
 		private void OnEnable()
@@ -565,13 +550,11 @@ namespace NeedleInAHaystack.Gameplay
 			RenderPipelineManager.beginCameraRendering -= BeginCamera;
 			RenderPipelineManager.endCameraRendering -= EndCamera;
 			if (activeShot == this) activeShot = null;
-			if (stormVolume) stormVolume.weight = 0f;
 			RestoreCamera();
 		}
 
 		private void OnDestroy()
 		{
-			if (stormProfile) Destroy(stormProfile);
 		}
 
 		internal void EndStrike(bool complete)
@@ -601,22 +584,11 @@ namespace NeedleInAHaystack.Gameplay
 				returnStarted = Time.unscaledTime;
 			}
 
-			float elapsed = strike ? strike.GiftElapsed : 1.1f;
             if (strike && strike.HasDropped && !sawDrop)
             {
                 sawDrop = true;
                 dropCloseupUntil = Time.unscaledTime + 3.5f;
             }
-			stormWeight = RecoveryWinterPalette.Enabled ? 0f : Mathf.SmoothStep(0f, 1f, elapsed / 1.1f);
-			if (returnStarted >= 0f)
-			{
-				stormWeight *= 1f - Mathf.SmoothStep(0f, 1f, (Time.unscaledTime - returnStarted) / 0.9f);
-			}
-			if (stormVolume)
-			{
-				stormVolume.weight = LocalPauseSettingsService.Instance?.IsPauseMenuOpen == true
-					|| global::RecoveryStrawAscension.HideHud ? 0f : stormWeight;
-			}
 		}
 
 		private void BeginCamera(ScriptableRenderContext context, Camera camera)
@@ -680,14 +652,6 @@ namespace NeedleInAHaystack.Gameplay
 			}
 
 			applied = true;
-			adjustedSun = RenderSettings.sun;
-			savedAmbientIntensity = RenderSettings.ambientIntensity;
-			RenderSettings.ambientIntensity = savedAmbientIntensity * Mathf.Lerp(1f, 0.60f, stormWeight);
-			if (adjustedSun)
-			{
-				savedSunIntensity = adjustedSun.intensity;
-				adjustedSun.intensity = savedSunIntensity * Mathf.Lerp(1f, 0.42f, stormWeight);
-			}
 
 			camera.transform.SetPositionAndRotation(position, rotation);
 			camera.fieldOfView = fov;
@@ -724,9 +688,6 @@ namespace NeedleInAHaystack.Gameplay
 			if (!applied) return;
 			applied = false;
 
-			RenderSettings.ambientIntensity = savedAmbientIntensity;
-			if (adjustedSun) adjustedSun.intensity = savedSunIntensity;
-			adjustedSun = null;
 
 
 			if (!gameplayCamera) return;

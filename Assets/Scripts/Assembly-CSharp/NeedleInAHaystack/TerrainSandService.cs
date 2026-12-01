@@ -156,9 +156,15 @@ namespace NeedleInAHaystack
 			List<Terrain> activeTerrainScratch = ActiveTerrainScratch;
 			activeTerrainScratch.Clear();
 			Terrain.GetActiveTerrains(activeTerrainScratch);
-			for (int i = 0; i < activeTerrainScratch.Count; i++)
+			return TryGetTerrainHeight(point, activeTerrainScratch, out height);
+		}
+
+		internal static bool TryGetTerrainHeight(Vector3 point, IReadOnlyList<Terrain> terrains, out float height)
+		{
+			height = 0f;
+			for (int i = 0; i < terrains.Count; i++)
 			{
-				Terrain terrain = activeTerrainScratch[i];
+				Terrain terrain = terrains[i];
 				TerrainData terrainData = ((terrain != null) ? terrain.terrainData : null);
 				if (!(terrainData == null))
 				{

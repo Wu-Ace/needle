@@ -2154,7 +2154,7 @@ namespace NeedleInAHaystack
 					RestoreVisualLocalPose();
 				}
 			}
-			else if (IsFilmedObserverView() || this is PigNpcItem { IsChestCarryPig: true })
+			else if (IsFilmedObserverView() || (this is PigNpcItem { IsChestCarryPig: true } && holder.BroadcastShowsWorldBody))
 			{
 				DestroyOwnerShadowProxy();
 				RestoreOwnerViewmodelLayers();

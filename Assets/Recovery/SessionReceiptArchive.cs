@@ -24,32 +24,38 @@ namespace RecoveryTikTok
 
         private int Bucket(string id) => StringComparer.Ordinal.GetHashCode(id) & (heads.Length - 1);
 
-        internal void Add(string id, bool result)
+        internal void Add(string id, bool result, int accepted, string route, string viewer)
         {
             int bucket = Bucket(id);
             long offset = file.Seek(0, SeekOrigin.End);
             writer.Write(heads[bucket]);
             writer.Write(result);
+            writer.Write(accepted);
+            writer.Write(route ?? string.Empty);
+            writer.Write(viewer ?? string.Empty);
             // Preserve exact UTF-16 code units (including unpaired surrogates).
             writer.Write((ushort)id.Length);
             foreach (char ch in id) writer.Write((ushort)ch);
             heads[bucket] = offset;
         }
 
-        internal bool TryGet(string id, out bool result)
+        internal bool TryGet(string id, out bool result, out int accepted, out string route, out string viewer)
         {
             for (long offset = heads[Bucket(id)]; offset != 0;)
             {
                 file.Position = offset;
                 offset = reader.ReadInt64();
                 bool value = reader.ReadBoolean();
+                int count = reader.ReadInt32();
+                string gift = reader.ReadString();
+                string sender = reader.ReadString();
                 int length = reader.ReadUInt16();
                 if (length != id.Length) continue;
                 int i = 0;
                 while (i < length && reader.ReadUInt16() == id[i]) i++;
-                if (i == length) { result = value; return true; }
+                if (i == length) { result = value; accepted = count; route = gift; viewer = sender; return true; }
             }
-            result = false;
+            accepted = 0; route = viewer = null; result = false;
             return false;
         }
 

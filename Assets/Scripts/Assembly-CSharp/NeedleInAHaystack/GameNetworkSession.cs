@@ -1012,6 +1012,41 @@ namespace NeedleInAHaystack
 			}
 		}
 
+#if UNITY_EDITOR
+		private static void RemoveDuplicateEditorMessageRegistrations()
+		{
+			const System.Reflection.BindingFlags flags = System.Reflection.BindingFlags.Static |
+				System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic;
+			Type provider = typeof(NetworkManager).Assembly.GetType("Unity.Netcode.ILPPMessageProvider");
+			var registrations = provider?.GetField("__network_message_types", flags)?.GetValue(null) as System.Collections.IList;
+			if (registrations == null) return;
+
+			var expected = provider.GetMethod("GetMessageTypesMap", flags)?.Invoke(null, null) as System.Collections.IDictionary;
+			if (expected == null || registrations.Count <= expected.Count) return;
+
+			var messageType = registrations[0].GetType().GetField("MessageType",
+				System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic);
+			var unique = new Dictionary<Type, object>(expected.Count);
+			var duplicates = new List<int>();
+			for (int i = 0; i < registrations.Count; i++)
+			{
+				object entry = registrations[i];
+				if (entry == null || !(messageType?.GetValue(entry) is Type type) || !expected.Contains(type)) return;
+				if (unique.TryGetValue(type, out object existing))
+				{
+					if (!existing.Equals(entry)) return;
+					duplicates.Add(i);
+				}
+				else unique.Add(type, entry);
+			}
+			if (unique.Count != expected.Count) return;
+
+			// The vendored Netcode registration callback can run again in the same editor domain.
+			for (int i = duplicates.Count - 1; i >= 0; i--) registrations.RemoveAt(duplicates[i]);
+			Debug.Log($"[GameNetworkSession] Removed {duplicates.Count} duplicate editor Netcode registrations.");
+		}
+#endif
+
 		private bool TryPrepareForStart(bool requireNetworkManagerSingleton)
 		{
 			if (isBusy || _isStopping || shutdownRequested)
@@ -1019,6 +1054,9 @@ namespace NeedleInAHaystack
 				SetFailure("A session operation is already in progress.");
 				return false;
 			}
+#if UNITY_EDITOR
+			RemoveDuplicateEditorMessageRegistrations();
+#endif
 			ResolveReferences();
 			if (networkManager == null || (!requireNetworkManagerSingleton && unityTransport == null))
 			{

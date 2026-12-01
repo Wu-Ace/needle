@@ -31,7 +31,7 @@ namespace NeedleInAHaystack.Gameplay
 			public Bounds LocalBounds;
 		}
 
-		private sealed class Chunk
+        private sealed class Chunk
 		{
 			public GameObject GameObject;
 

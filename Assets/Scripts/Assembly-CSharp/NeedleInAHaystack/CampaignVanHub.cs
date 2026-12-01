@@ -1308,7 +1308,7 @@ namespace NeedleInAHaystack
 					if (!(component != null) || !component.IsDeveloperSpectator)
 					{
 						num++;
-						bool eliminated = !playerVitals.AwaitingGiftAirstrikeRevive && (playerVitals.IsDowned || playerVitals.IsDead);
+						bool eliminated = !playerVitals.AwaitingGiftBlastRevive && (playerVitals.IsDowned || playerVitals.IsDead);
                         flag |= eliminated;
                         flag2 &= eliminated;
 					}

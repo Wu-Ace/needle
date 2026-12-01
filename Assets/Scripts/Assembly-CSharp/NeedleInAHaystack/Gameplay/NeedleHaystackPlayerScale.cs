@@ -68,7 +68,7 @@ namespace NeedleInAHaystack.Gameplay
 
 		public static bool UsesNewRunCurve(byte version)
 		{
-			if (version != 3 && version != 8 && version != 9 && version != 10)
+			if (version != 3 && version != 8 && version != 9 && version != 10 && version != 11)
 			{
 				return IsMultiHaystackVersion(version);
 			}
@@ -140,7 +140,8 @@ namespace NeedleInAHaystack.Gameplay
 			{
 				return 3;
 			}
-			if (saved.pileScaleVersion == 10) return 10;
+			if (saved.pileScaleVersion == 11) return 11;
+            if (saved.pileScaleVersion == 10) return 10;
 			if (saved.pileScaleVersion == 9) return 9;
 			if (saved.pileScaleVersion == 4)
 			{

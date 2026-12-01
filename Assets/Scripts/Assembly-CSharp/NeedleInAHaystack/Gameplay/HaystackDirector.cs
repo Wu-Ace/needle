@@ -1960,7 +1960,6 @@ namespace NeedleInAHaystack.Gameplay
 
 		private readonly HashSet<uint> loosePressStroked = new HashSet<uint>();
 
-		private readonly HashSet<uint> loosePressOutletBlocked = new HashSet<uint>();
 
 		private static readonly Vector3 LoosePressIntakeCenter = new Vector3(0f, 0.9f, 0f);
 
@@ -1970,7 +1969,6 @@ namespace NeedleInAHaystack.Gameplay
 
 		internal const float LoosePressWaitLimitZ = 0.6f;
 
-		private readonly HashSet<Rigidbody> loosePressBatchBodies = new HashSet<Rigidbody>();
 
 		private readonly HashSet<Rigidbody> loosePressHeldBodies = new HashSet<Rigidbody>();
 
@@ -2484,7 +2482,6 @@ namespace NeedleInAHaystack.Gameplay
 		private int physicsSettleStepVisits;
 
 		private int physicsSettleStepLeft;
-        private int lastSettleFrame = -1;
 
 		internal const float HandPickupSoundReach = 0.55f;
 
@@ -4768,7 +4765,7 @@ namespace NeedleInAHaystack.Gameplay
 		{
 			get
 			{
-				if (!SupportsExtraPhysicsHay)
+				if (!SupportsExtraPhysicsHay && !UsesLayeredFarmGiftReserve)
 				{
 					return TotalHayPieces;
 				}
@@ -5165,12 +5162,12 @@ namespace NeedleInAHaystack.Gameplay
             get
             {
                 if (trackingServerCellHay && cachedCellHay >= 0)
-                    return FallenChunkHay + cachedCellHay;
+                    return FallenChunkHay + cachedCellHay + bulkGiftHay;
                 long cells = 0;
                 for (int i=0; i<networkCellRemaining.Count; i++)
                     cells += networkCellRemaining[i];
                 if (trackingServerCellHay) cachedCellHay = cells;
-                return FallenChunkHay + cells;
+                return FallenChunkHay + cells + bulkGiftHay;
             }
         }
 
@@ -5256,11 +5253,13 @@ namespace NeedleInAHaystack.Gameplay
 
 		internal int PhysicsRareGlintCount => networkPhysicsRareGlints.Count;
 
+		private long bulkGiftHay;
+
 		private long PhysicsLedgerHay
 		{
 			get
 			{
-				long num = 0L;
+				long num = bulkGiftHay;
 				for (int i = 0; i < networkCellRemaining.Count; i++)
 				{
 					num += networkCellRemaining[i];
@@ -14637,7 +14636,7 @@ namespace NeedleInAHaystack.Gameplay
 				}
 				if (value.Count > count)
 				{
-					clutcherEmptyStrokes.Remove(dropId);
+                    clutcherEmptyStrokes.Remove(dropId);
 					clutcherResting.Remove(dropId);
 				}
 				else
@@ -14706,6 +14705,8 @@ namespace NeedleInAHaystack.Gameplay
 			nextAutomationSearch[dropId] = networkTimeNow + 0.5;
 		}
 
+		private long HudPileCount => PhysicsHay?.TotalPieces ?? RemainingPileHay;
+
 		private void HarvestAutomationPatch(HayInventoryWorldItem machine, List<int> cargo, Ray ray, HayStrandPose strand, float distance)
 		{
 			using (AutoHarvestMarker.Auto())
@@ -14730,7 +14731,9 @@ namespace NeedleInAHaystack.Gameplay
 						(num4, num3) = AutomationBalance.PhysicsBite(num5, physicsHay.PiecesPerCubicMetre, num4, num3);
 					}
 				}
+				long beforeHarvest = HudPileCount;
 				RemoveCameraForwardHayPatchServer(ray, strand, distance, num3, num4, num2, cargo, allowSingleAtomicOverfill: false, clearToGround: false, keepExactRayContact: false, strand.LogicalIndex % CellCount, domeRenderer.ResolveLogicalStrandVerticalSlice(strand.LogicalIndex), 0L, num5, separateRareHay: true);
+				RecoveryHayCountHud.RecordPassiveRemoval(this, beforeHarvest - HudPileCount);
 				int num6 = cargo.Count - count;
 				if (num6 <= 0)
 				{
@@ -14744,6 +14747,11 @@ namespace NeedleInAHaystack.Gameplay
 					int num7 = CountNonNeedleLogical(cargo) - num;
 					networkLooseHay.Value += num7;
 					RecordAutomationHarvestServer(machine.DropId, num7);
+                    if (num7 > 0 && machine.Tool == HayTool.Clutcher && IsFixedFarmMachine(machine.DropId))
+                    {
+                        fixedFarmAutomationCleared += num7;
+                        MarkRunDirty();
+                    }
 					if (num7 < num6)
 					{
 						networkPhase.Value = HayRunPhase.NeedleExposed;
@@ -17666,6 +17674,7 @@ namespace NeedleInAHaystack.Gameplay
 			int count = list.Count;
 			int num3 = CountNonNeedleLogical(list);
 			int num4 = Mathf.Min(num, 6000);
+			long beforeGrab = HudPileCount;
 			Vector3 centre = vector;
 			CarryCraneFindsServer(runtime, vector + Vector3.down * (num2 * 0.3f), num2);
 			if (UsesPhysicsPile)
@@ -17703,6 +17712,7 @@ namespace NeedleInAHaystack.Gameplay
 					SetCarriedFindCollidersServer(runtime, enabled: true);
 				}
 			}
+			if (driver == ulong.MaxValue) RecoveryHayCountHud.RecordPassiveRemoval(this, beforeGrab - HudPileCount);
 			int num6 = list.Count - count;
 			CarryCraneFindsServer(runtime, centre, num2);
 			if (num6 <= 0)
@@ -26083,7 +26093,7 @@ namespace NeedleInAHaystack.Gameplay
 					return newHeapPreview;
 				}
 			}
-			newHeapPreview = ((num2 == num) ? BuildPhysicsPile(num3) : HayHeightfield.Generate(DomeCenterWorld, radius, height, (int)Math.Max(1L, num3), rendererLayout.seed));
+			newHeapPreview = ((num2 == num) ? BuildPhysicsPile(num3) : HayHeightfield.Generate(DomeCenterWorld, radius, height, (int)Math.Max(1L, num3), rendererLayout.seed, skirt: 9.2f));
 			newHeapPreviewKey = tuple;
 			return newHeapPreview;
 		}
@@ -27783,6 +27793,7 @@ namespace NeedleInAHaystack.Gameplay
 
 		private void LateUpdate()
 		{
+			TickReturnToHayArrow();
 			TickPredictedHandPickups();
 			TickToolCargoPredictions();
 			TickContinuousToolPrediction();
@@ -30489,17 +30500,17 @@ namespace NeedleInAHaystack.Gameplay
 
 		private HayInventoryWorldItem MachineSnappedAtPort(HayInventoryWorldItem machine, int port)
 		{
-			Vector3 vector = machine.transform.TransformPoint(FactoryCatalog.Port(machine.Tool, port));
-			foreach (HayInventoryWorldItem activeWorldTool in activeWorldTools)
+			if (!ConveyorSocket(machine, port, out var outlet, out var outward)) return null;
+			foreach (HayInventoryWorldItem candidate in activeWorldTools)
 			{
-				if (!(activeWorldTool == null) && !(activeWorldTool == machine) && activeWorldTool.IsSpawned && activeWorldTool.ToolActive && !activeWorldTool.IsHeld && FactoryCatalog.IsMachine(activeWorldTool.Tool) && ConveyorFlow.IsDeck(activeWorldTool) && !(Vector3.Dot(activeWorldTool.transform.forward, machine.transform.forward) < 0.9f))
-				{
-					Vector3 vector2 = activeWorldTool.transform.TransformPoint(FactoryCatalog.Port(activeWorldTool.Tool, 0));
-					if (Mathf.Abs(vector2.y - vector.y) <= 0.25f && new Vector2(vector2.x - vector.x, vector2.z - vector.z).sqrMagnitude <= 0.040000003f)
-					{
-						return activeWorldTool;
-					}
-				}
+				if (!candidate || candidate == machine || !candidate.IsSpawned || !candidate.ToolActive ||
+					candidate.IsHeld || !ConveyorFlow.IsDeck(candidate) || FactoryPortRole(candidate.Tool, 0) != -1 ||
+					!ConveyorSocket(candidate, 0, out var intake, out var intakeOutward)) continue;
+
+				Vector3 gap = intake - outlet;
+				if (Vector3.ProjectOnPlane(gap, Vector3.up).sqrMagnitude <= .04f &&
+					Mathf.Abs(gap.y) <= .25f && Vector3.Dot(outward, -intakeOutward) >= .9f)
+					return candidate;
 			}
 			return null;
 		}
@@ -30594,7 +30605,7 @@ namespace NeedleInAHaystack.Gameplay
 				pressLogicalScratch.Clear();
 				componentInParent.CopyLogicalStrandIndicesServer(pressLogicalScratch);
 				bool flag3 = FitsLooseHayPressBatch(loosePressHay.Count, pressLogicalScratch.Count, pressBatchSize);
-				if ((!flag3 && (vector.z > 0.6f || loosePressOutletBlocked.Contains(machine.DropId))) || !ConveyorCargoStabilizer.PauseForProcessing(componentInParent.Body, machine, flag3))
+				if ((!flag3 && vector.z > LoosePressWaitLimitZ) || !ConveyorCargoStabilizer.PauseForProcessing(componentInParent.Body, machine, flag3))
 				{
 					continue;
 				}
@@ -30626,27 +30637,18 @@ namespace NeedleInAHaystack.Gameplay
 			if (!LooseHayPressReady(loosePressHay.Count, networkTimeNow2 - value2.Item2, pressBatchSize))
 			{
 				loosePressStroked.Remove(machine.DropId);
-				loosePressOutletBlocked.Remove(machine.DropId);
 				TidyFinishedPressStrokeServer(machine, networkTimeNow2);
 				return;
 			}
 			Vector3 vector2 = machine.transform.TransformPoint(FactoryCatalog.Port(machine.Tool, 1) + Vector3.up * 1.1450001f);
-			loosePressBatchBodies.Clear();
-			foreach (HayPiecePickup loosePressActor in loosePressActors)
+			HayInventoryWorldItem receiver = MachineSnappedAtPort(machine, 1);
+			const float baleEdge = 1.25f;
+			if (receiver && receiver.Tool == HayTool.Conveyor)
 			{
-				if (loosePressActor != null && loosePressActor.Body != null)
-				{
-					loosePressBatchBodies.Add(loosePressActor.Body);
-				}
+				// Leave room for following loose cargo before handing the finished bale to the outfeed.
+				float t = Mathf.Min(.5f, (baleEdge * .5f + .12f) / receiver.ConveyorLength);
+				vector2 = receiver.ConveyorSurface(t) + receiver.transform.up * (baleEdge * .5f + .025f);
 			}
-			HayInventoryWorldItem hayInventoryWorldItem = null;
-			if (!AutomationCargoPoseClear(machine, vector2, machine.transform.rotation, Vector3.one * 1.25f * 0.5f, null, loosePressBatchBodies) && ((hayInventoryWorldItem = MachineSnappedAtPort(machine, 1)) == null || !AutomationCargoPoseClear(machine, vector2, machine.transform.rotation, Vector3.one * 1.25f * 0.5f, null, loosePressBatchBodies, hayInventoryWorldItem)))
-			{
-				loosePressStroked.Remove(machine.DropId);
-				loosePressOutletBlocked.Add(machine.DropId);
-				return;
-			}
-			loosePressOutletBlocked.Remove(machine.DropId);
 			if (PressStrokeRunning(machine.Automation, networkTimeNow2))
 			{
 				loosePressStroked.Add(machine.DropId);
@@ -30657,13 +30659,13 @@ namespace NeedleInAHaystack.Gameplay
 			}
 			else
 			{
-				if (!TryGetCargoPose(loosePressHay[0], out var pose) || !TrySpawnHayBaleServer(pose, loosePressHay, vector2, machine.transform.rotation, registerLogicalIndices: false, usesRendererCompensation: false, out var pickup, 1.25f) || pickup == null)
+				if (!TryGetCargoPose(loosePressHay[0], out var pose) || !TrySpawnHayBaleServer(pose, loosePressHay, vector2, machine.transform.rotation, registerLogicalIndices: false, usesRendererCompensation: false, out var pickup, baleEdge) || pickup == null)
 				{
 					return;
 				}
-				if (hayInventoryWorldItem != null && pickup.Body != null)
+				if (receiver != null && pickup.Body != null)
 				{
-					ConveyorRider.TryAttach(pickup.Body, machine);
+					ConveyorRider.TryAttach(pickup.Body, receiver);
 				}
 				foreach (HayPiecePickup loosePressActor2 in loosePressActors)
 				{
@@ -32814,13 +32816,14 @@ namespace NeedleInAHaystack.Gameplay
                 snapshot.wheelReadyUtcMs = wheelReadyUtcMs;
                 snapshot.wheelGiftSenders = new List<string>(wheelSenders).ToArray();
                 snapshot.waitingLikeChests = waitingChests;
+                snapshot.initialOrdinaryChestsPlaced = initialOrdinaryChestsPlaced;
                 snapshot.hasBuriedChestLayout = true;
                 snapshot.variedChestDepths = true;
                 snapshot.thirtyChestLayout=true; snapshot.timedDigChests=true; snapshot.visibleChestsInitialized=true; snapshot.visibleChestsPending=visibleChestsToPlace;
                 snapshot.chestOriginsSaved=true; snapshot.naturalChestCount=naturalChests;
                 snapshot.buriedChestLikeProgress = eggChestLikes;
                 CaptureFarmNeedleChests(snapshot);
-                snapshot.buriedChestSpots = buriedChests.ConvertAll(c=>new NeedleRunSaveData.ChestSpot{position=c.model.position,result=c.result,fromLikes=c.fromLikes,tiltedCorner=c.tiltedCorner,uncovered=c.uncovered}).ToArray();
+                snapshot.buriedChestSpots = buriedChests.ConvertAll(c=>new NeedleRunSaveData.ChestSpot{position=c.model.position,result=c.result,fromLikes=c.fromLikes,tiltedCorner=c.tiltedCorner,uncovered=c.uncovered,timedDig=c.timedDig}).ToArray();
                 snapshot.queuedDrawPrizes = prizeQueue.ToArray();
                 snapshot.remainingDrawPrizes = Array.Empty<int>();
                 snapshot.equipmentLikeRemainder = likeRemainder;
@@ -36895,7 +36898,7 @@ namespace NeedleInAHaystack.Gameplay
 
 		private HayHeightfield BuildPhysicsPile(long pieces)
 		{
-			return OnTerrain(rendererLayout.HasMultiplePiles ? HayHeightfield.GenerateMany(DomeCenterWorld, rendererLayout.pileCenters, domeRadius * 1.15f, Mathf.Min(domeHeight, domeRadius * 1.15f * 1.1f), (int)Math.Max(1L, pieces), rendererLayout.seed) : HayHeightfield.Generate(DomeCenterWorld, domeRadius, domeHeight, (int)Math.Max(1L, pieces), rendererLayout.seed));
+			return OnTerrain(rendererLayout.HasMultiplePiles ? HayHeightfield.GenerateMany(DomeCenterWorld, rendererLayout.pileCenters, domeRadius * 1.15f, Mathf.Min(domeHeight, domeRadius * 1.15f * 1.1f), (int)Math.Max(1L, pieces), rendererLayout.seed, skirt: 9.2f) : HayHeightfield.Generate(DomeCenterWorld, domeRadius, domeHeight, (int)Math.Max(1L, pieces), rendererLayout.seed, skirt: 9.2f));
 		}
 
 		private static HayHeightfield OnTerrain(HayHeightfield heap)
@@ -36931,6 +36934,7 @@ namespace NeedleInAHaystack.Gameplay
 
 		private void ClearPhysicsBookkeeping()
 		{
+			bulkGiftHay = 0;
 			physicsCellCursor = null;
 			physicsIdPositions.Clear();
 			physicsIdPositionOrder.Clear();
@@ -36953,6 +36957,7 @@ namespace NeedleInAHaystack.Gameplay
 				networkPhysicsHay.SetField(null);
 				return;
 			}
+			bulkGiftHay = Math.Max(0L, snapshot.bulkGiftHay);
 			HayHeightfield hayHeightfield = null;
 			if (!string.IsNullOrEmpty(snapshot.physicsPile))
 			{
@@ -36997,6 +37002,7 @@ namespace NeedleInAHaystack.Gameplay
 		{
 			if (snapshot != null)
 			{
+				snapshot.bulkGiftHay = 0;
 				snapshot.physicsPile = null;
 				snapshot.physicsIdCursor = null;
 			}
@@ -37006,9 +37012,18 @@ namespace NeedleInAHaystack.Gameplay
 		{
 			if (snapshot != null)
 			{
+				snapshot.bulkGiftHay = bulkGiftHay;
 				snapshot.pileKind = networkPileKind.Value;
 				HayHeightfield physicsHay = PhysicsHay;
 				snapshot.physicsIdCursor = ((physicsHay != null && physicsCellCursor != null) ? ((int[])physicsCellCursor.Clone()) : null);
+			}
+		}
+
+		internal void RefreshLocalPlayerHaySupport(Vector3 position)
+		{
+			if (physicsHayCollider != null && physicsHayCollider.PendingChunks != 0)
+			{
+				physicsHayCollider.RebuildNear(position);
 			}
 		}
 
@@ -37142,11 +37157,11 @@ namespace NeedleInAHaystack.Gameplay
 		{
 			if (physicsHayRoot == null)
 			{
-				physicsHayRoot = new GameObject("Physics Haystack")
-				{
-					hideFlags = (HideFlags.HideInHierarchy | HideFlags.DontSaveInEditor)
-				};
-				SceneManager.MoveGameObjectToScene(physicsHayRoot, base.gameObject.scene);
+				#if UNITY_EDITOR
+                PhysicsHayCollider.DisableOrphanedEditorColliders();
+#endif
+                physicsHayRoot = new GameObject("Physics Haystack");
+                SceneManager.MoveGameObjectToScene(physicsHayRoot, base.gameObject.scene);
 				physicsHayRoot.transform.SetPositionAndRotation(Vector3.zero, Quaternion.identity);
 				physicsHayRenderer = physicsHayRoot.AddComponent<PhysicsHayRenderer>();
 				physicsHayCollider = physicsHayRoot.AddComponent<PhysicsHayCollider>();
@@ -37232,7 +37247,14 @@ namespace NeedleInAHaystack.Gameplay
 			{
 				return 0;
 			}
-			if (physicsCellCursor == null)
+			// Materialize ordinary gift hay identities in batches when tools need cargo IDs.
+            if (bulkGiftHay > 0 && reserveCount < pieces)
+            {
+                CollectStreamerLiveCargoServer();
+                int batch = (int)Math.Min(bulkGiftHay, Math.Max(1024, pieces));
+                bulkGiftHay -= ReserveGiftHayServer(batch, new System.Random(near.GetHashCode()));
+            }
+            if (physicsCellCursor == null)
 			{
 				physicsCellCursor = ((physicsIdCursorRestore != null && physicsIdCursorRestore.Length == CellCount) ? ((int[])physicsIdCursorRestore.Clone()) : new int[CellCount]);
 			}
@@ -37447,7 +37469,7 @@ namespace NeedleInAHaystack.Gameplay
 			bool hasNeedlePosition = ClearingFarm && TryGetFarmNeedleZone(out needlePosition);
 			using (PhysicsDigCutMarker.Auto())
 			{
-				num = (skimSurface ? physicsHay.RemoveSurfaceLayer((from + to) * 0.5f, radius, budget, physicsHits) : physicsHay.RemoveCapsule(from, to, radius, budget, -1f, loosenDepth, physicsHits));
+				num = (skimSurface ? physicsHay.RemoveSurfaceLayer((from + to) * 0.5f, radius, budget, physicsHits) : physicsHay.RemoveCapsule(from, to, radius, budget, -1f, loosenDepth, physicsHits, false, sideCut: IsRimSideDig(physicsHay, from, to - from)));
 			}
 			if (num <= 0 && physicsHits.Count == 0)
 			{
@@ -37570,16 +37592,36 @@ namespace NeedleInAHaystack.Gameplay
             if(ploughed){physicsHayCollider?.RebuildNear(end);MarkRunDirty();}
             return cleared;
         }
-	    internal const int StandardFarmHandCut = 6;
+	    internal const int StandardFarmBucketCut = 1680;
+        internal const int StandardFarmHandCut = 1400;
+        internal const float FarmHandDigDepth = 0.95f;
+        internal const float FarmHandDigRadius = 0.42f;
+        private const int FarmHandPullBudget = 280;
 
-    internal bool TryFeedChestPigServer(Vector3 point, Vector3 forward)
+    internal bool TryFeedChestPigServer(Vector3 point, Vector3 forward, out Vector3 biteDirection, out int eaten)
     {
+        eaten = 0;
+        biteDirection = Vector3.zero;
         if (!ClearingFarm || IsVictory || IsPileResetting || PhysicsHay == null) return false;
-        Vector3 snout = point + Vector3.ProjectOnPlane(forward, Vector3.up).normalized * .45f;
-        snout.y = PhysicsHay.SurfaceHeight(snout);
-        point.y = PhysicsHay.SurfaceHeight(point);
-        if (Mathf.Abs(snout.y - point.y) > 1f) snout = point;
-        return BlastPhysicsHayServer(point, snout, 1.02f, StandardFarmHandCut, loosen: false) > 0;
+        Vector3 heading = Vector3.ProjectOnPlane(forward, Vector3.up).normalized;
+        if (heading.sqrMagnitude < .01f) heading = Vector3.forward;
+        for (int i = 0; i < 24; i++)
+        {
+            float reach = .75f * (1 + i / 8);
+            Vector3 probe = point + Quaternion.AngleAxis(i * 45f, Vector3.up) * heading * reach;
+            if (PhysicsHay.HayDepth(probe) <= 0f) continue;
+            float surface = PhysicsHay.SurfaceHeight(probe);
+            probe.y = Mathf.Min(surface - .08f, point.y + .35f);
+            long beforeBite = HudPileCount;
+            eaten = BlastPhysicsHayServer(probe, probe, .65f, FarmHandPullBudget, loosen: false);
+            RecoveryHayCountHud.RecordPassiveRemoval(this, beforeBite - HudPileCount);
+            if (eaten > 0)
+            {
+                biteDirection = Vector3.ProjectOnPlane(probe - point, Vector3.up);
+                return true;
+            }
+        }
+        return false;
     }
 
     private int BlastPhysicsHayServer(Vector3 start, Vector3 end, float radius, int budget, bool loosen)
@@ -37587,7 +37629,7 @@ namespace NeedleInAHaystack.Gameplay
             return BlastPhysicsHayServer(start, end, radius, budget, loosen, halfYield: false);
         }
 
-        private int BlastPhysicsHayServer(Vector3 start, Vector3 end, float radius, int budget = int.MaxValue, bool loosen = true, bool halfYield = false, Dictionary<int,int> roverFloors = null, float retainedFraction = 0f)
+        private int BlastPhysicsHayServer(Vector3 start, Vector3 end, float radius, int budget = int.MaxValue, bool loosen = true, bool halfYield = false, Dictionary<int,int> roverFloors = null, float retainedFraction = 0f, bool sideCut = false)
 		{
 			physicsBlastCommonTaken = 0;
 			HayHeightfield physicsHay = PhysicsHay;
@@ -37602,7 +37644,7 @@ namespace NeedleInAHaystack.Gameplay
 			physicsHits.Clear();
 			Vector3 needlePosition = default;
 			bool hasNeedlePosition = ClearingFarm && TryGetFarmNeedleZone(out needlePosition);
-			int num = physicsHay.RemoveCapsule(start, end, radius, budget, loosen ? (radius * 0.5f) : 0f, loosen ? (radius * 0.2f) : 0f, physicsHits, halfYield, roverFloors, retainedFraction);
+			int num = physicsHay.RemoveCapsule(start, end, radius, budget, loosen ? (radius * 0.5f) : 0f, loosen ? (radius * 0.2f) : 0f, physicsHits, halfYield, roverFloors, retainedFraction, sideCut);
 			Vector3 vector = (start + end) * 0.5f;
 			int num2 = 0;
 			foreach (int physicsHit in physicsHits)
@@ -37652,7 +37694,7 @@ namespace NeedleInAHaystack.Gameplay
 			}
 		}
 
-		private void BlowPhysicsHayServer(Ray ray, Transform source, ulong client, int budget, float range = -1f)
+		private void BlowPhysicsHayServer(Ray ray, Transform source, ulong client, int budget, float range = -1f, bool playerTool = false)
 		{
 			if (range <= 0f)
 			{
@@ -37663,7 +37705,12 @@ namespace NeedleInAHaystack.Gameplay
 				return;
 			}
 			Vector3 normalized = ray.direction.normalized;
-			BlowSurfaceHayServer(strand.Root, normalized, client, budget, 0.45f * PillReach(client), normalized * 2f + Vector3.up * 0.4f);
+			int removed = BlowSurfaceHayServer(strand.Root, normalized, client, budget, 0.45f * PillReach(client), normalized * 2f + Vector3.up * 0.4f);
+			if (playerTool)
+            {
+                RecoveryHayCountHud.RecordPlayerRemoval(this, removed);
+                CreditPlayerClearing(removed);
+            }
 		}
 
 		private int BlowSurfaceHayServer(Vector3 surface, Vector3 direction, ulong client, int budget, float radius, Vector3 velocity)
@@ -37774,6 +37821,27 @@ namespace NeedleInAHaystack.Gameplay
 			}
 		}
 
+        private void ResolveFarmHandOpenCut(Ray aim, Vector3 contact, out Vector3 top, out Vector3 bottom, out float radius)
+        {
+            HayHeightfield heap = PhysicsHay;
+            // Concentrate a hand pull near the contact instead of spreading its budget over a tool-width patch.
+            radius = FarmHandDigRadius * 2f;
+            Vector3 forward = Vector3.ProjectOnPlane(aim.direction, Vector3.up).normalized;
+            bottom = contact + forward * 0.18f;
+            float surface = heap.SurfaceHeight(bottom);
+            bottom.y = Mathf.Max(heap.GroundHeight(bottom), Mathf.Min(contact.y, surface) - 0.6f);
+            top = bottom;
+            top.y = Mathf.Max(contact.y, surface);
+            for (int i = 0; i < 8; i++)
+            {
+                float angle = i * Mathf.PI * 0.25f;
+                Vector3 sample = bottom + new Vector3(Mathf.Cos(angle), 0f, Mathf.Sin(angle)) * radius;
+                top.y = Mathf.Max(top.y, heap.SurfaceHeight(sample));
+            }
+            top.y += radius;
+        }
+
+
 		private void DigPhysicsAimedServer(Ray ray, HayStrandPose contact, int budget, float depth, float radius, List<int> removed)
 		{
 			Vector3 normalized = ray.direction.normalized;
@@ -37807,6 +37875,11 @@ namespace NeedleInAHaystack.Gameplay
 				{
 					SendResult(sender, accepted: false, "No hay remains in that patch");
 					return;
+				}
+				if (ClearingFarm)
+				{
+					foreach (int logical in list)
+						if (!IsNeedleLogical(logical)) CreditStrand(logical);
 				}
 				if (ClearingFarm && !list.Exists(id => IsNeedleLogical(id) || IsRareLogical(id)))
                 {
@@ -37857,13 +37930,29 @@ namespace NeedleInAHaystack.Gameplay
 			}
 		}
 
-		private void DigPhysicsHandGrabServer(Ray serverRay, float reach, Vector3 contact, int pieces, List<int> ids)
+		private static bool IsRimSideDig(HayHeightfield heap, Vector3 contact, Vector3 direction)
+        {
+            if (direction.sqrMagnitude < .000001f || Mathf.Abs(direction.normalized.y) > .65f) return false;
+            Vector3 local = contact - heap.Origin;
+            float size = heap.Width * HayHeightfield.CellSize;
+            float edgeDistance = Mathf.Min(Mathf.Min(local.x, size - local.x), Mathf.Min(local.z, size - local.z));
+            return edgeDistance < 4f;
+        }
+
+        private void DigPhysicsHandGrabServer(Ray serverRay, float reach, Vector3 contact, int pieces, List<int> ids)
 		{
             if (IsDownwardHandDig(serverRay)) return;
 			HayHeightfield physicsHay = PhysicsHay;
 			if (physicsHay != null)
 			{
-				Vector3 vector = PhysicsHandGrabCentre(physicsHay, physicsHay, serverRay, reach, contact, out var _);
+				if (IsRimSideDig(physicsHay, contact, serverRay.direction))
+                {
+                    Vector3 axis = serverRay.direction.normalized;
+                    DigPhysicsHayServer(contact - axis * .05f, contact + axis * .3f,
+                        physicsHay.SkimRadius(pieces), pieces, ids, rareAlone: true);
+                    return;
+                }
+                Vector3 vector = PhysicsHandGrabCentre(physicsHay, physicsHay, serverRay, reach, contact, out var _);
 				DigPhysicsHayServer(vector + Vector3.up * 0.05f, vector - Vector3.up * 0.05f, physicsHay.SkimRadius(pieces), pieces, ids, rareAlone: true, 0f, skimSurface: true);
 			}
 		}
@@ -39304,22 +39393,22 @@ namespace NeedleInAHaystack.Gameplay
 				physicsSettleHeap = heap;
 				physicsSettleStepVisits = (physicsSettleStepLeft = 0);
 			}
-			if (lastSettleFrame == Time.frameCount) return;
-            lastSettleFrame = Time.frameCount;
-            float deltaTime = Time.deltaTime;
-            physicsSettleAccumulator += deltaTime;
-            if (physicsSettleAccumulator >= .1f)
-            {
-                physicsSettleAccumulator %= .1f;
-                // Unvisited cells remain queued. Never flush missed steps in a slow frame.
-                physicsSettleStepVisits = physicsSettleStepLeft = Mathf.Min(12000, heap.PendingSettleCells);
-            }
-            // Preserve normal 60 Hz throughput while bounding recovery work after a hitch.
-            int num = Mathf.Min(2000, PhysicsSettleShare(physicsSettleStepVisits, physicsSettleStepLeft, deltaTime));
-            if (num > 0)
-            {
-                heap.Settle(num);
-				physicsSettleStepLeft -= heap.LastSettleVisits;
+			float deltaTime = Time.deltaTime;
+			physicsSettleAccumulator = Mathf.Min(physicsSettleAccumulator + deltaTime, 0.3f);
+			while (physicsSettleAccumulator >= 0.1f)
+			{
+				physicsSettleAccumulator -= 0.1f;
+				if (physicsSettleStepLeft > 0)
+				{
+					heap.Settle(physicsSettleStepLeft);
+				}
+				physicsSettleStepVisits = (physicsSettleStepLeft = Mathf.Min(12000, heap.PendingSettleCells));
+			}
+			int num = PhysicsSettleShare(physicsSettleStepVisits, physicsSettleStepLeft, deltaTime);
+			if (num > 0)
+			{
+				heap.Settle(num);
+				physicsSettleStepLeft -= num;
 			}
 		}
 
@@ -41451,8 +41540,9 @@ namespace NeedleInAHaystack.Gameplay
 				{
 					continue;
 				}
-				bool flag2 = false;
-				if (powerSeen.Contains(activeWorldTool4.DropId))
+				bool flag2 = FarmAutomationUnlocked && activeWorldTool4.ToolActive &&
+                    activeWorldTool4.Tool is HayTool.Clutcher or HayTool.Conveyor or HayTool.BalePress or HayTool.ConveyorTJunction;
+				if (!flag2 && powerSeen.Contains(activeWorldTool4.DropId))
 				{
 					uint value14;
 					if (powerRoots.TryGetValue(activeWorldTool4.DropId, out var value12))
@@ -44430,7 +44520,7 @@ namespace NeedleInAHaystack.Gameplay
 			ClearPhysicsBookkeeping();
 			int seed = rendererLayout.seed + (networkRoyale.Value.Match + 1) * 104729;
 			long physicsLedgerHay = PhysicsLedgerHay;
-			HayHeightfield heap = (rendererLayout.HasMultiplePiles ? HayHeightfield.GenerateMany(DomeCenterWorld, rendererLayout.pileCenters, domeRadius * 1.15f, Mathf.Min(domeHeight, domeRadius * 1.15f * 1.1f), (int)Math.Max(1L, physicsLedgerHay), seed) : HayHeightfield.Generate(DomeCenterWorld, domeRadius, domeHeight, (int)Math.Max(1L, physicsLedgerHay), seed));
+			HayHeightfield heap = (rendererLayout.HasMultiplePiles ? HayHeightfield.GenerateMany(DomeCenterWorld, rendererLayout.pileCenters, domeRadius * 1.15f, Mathf.Min(domeHeight, domeRadius * 1.15f * 1.1f), (int)Math.Max(1L, physicsLedgerHay), seed, skirt: 9.2f) : HayHeightfield.Generate(DomeCenterWorld, domeRadius, domeHeight, (int)Math.Max(1L, physicsLedgerHay), seed, skirt: 9.2f));
 			networkPhysicsHay.SetField(OnTerrain(heap));
 			SyncPhysicsMarkersServer(force: true);
 			MarkRunDirty();
@@ -48310,21 +48400,7 @@ namespace NeedleInAHaystack.Gameplay
 			ExplosiveFindItemBase explosiveFindItemBase = BuriedFindRuntimeCoordinator.SpawnPurchasedExplosiveServer(this, BuriedFindType.Bomb, new Pose(position, Quaternion.identity), out var _) as ExplosiveFindItemBase;
 			if (explosiveFindItemBase != null)
 			{
-				var controller = target.GetComponentInChildren<CharacterController>();
-				float playerHeight = controller != null ? controller.bounds.size.y : 1.8f;
-				float diameter = Mathf.Max(1.8f, playerHeight) * 1.5f;
-				float bodyWidth = 0f;
-				foreach (var mesh in explosiveFindItemBase.GetComponentsInChildren<MeshRenderer>())
-				{
-					if (mesh.enabled)
-					{
-						bodyWidth = Mathf.Max(bodyWidth, mesh.bounds.size.x, mesh.bounds.size.z);
-					}
-				}
-				if (bodyWidth > 0.001f)
-				{
-					explosiveFindItemBase.transform.localScale *= diameter / bodyWidth;
-				}
+				PotatoWarning.MatchBombDiameter(explosiveFindItemBase.transform, target);
 				return explosiveFindItemBase.TryLightFuseServer(target.OwnerClientId);
 			}
 			return false;
@@ -48406,11 +48482,30 @@ namespace NeedleInAHaystack.Gameplay
 			int num = 0;
 			for (int i = 0; i < 3; i++)
 			{
-				Vector3 at = GroundNear(target.transform.position, 5f, random) + Vector3.up * 0.15f;
+				Vector3 feet = target.transform.position;
+				Vector3 at = feet + Vector3.up * .15f;
+				for (int attempt = 0; attempt < 12; attempt++)
+				{
+					float angle = (float)random.NextDouble() * Mathf.PI * 2f;
+					float distance = attempt < 6 ? 4f : 1.8f;
+					Vector3 nearby = feet + new Vector3(Mathf.Cos(angle), 0f, Mathf.Sin(angle)) * distance;
+					int layers = CrewRagdoll.ExcludeFrom(-1);
+					if (!Physics.Raycast(nearby + Vector3.up * 1.2f, Vector3.down, out var ground, 2.5f, layers, QueryTriggerInteraction.Ignore) ||
+						ground.rigidbody != null || ground.normal.y < .6f)
+						continue;
+					Vector3 spawn = ground.point + Vector3.up * .15f;
+					if (Physics.CheckSphere(spawn, .09f, layers, QueryTriggerInteraction.Ignore) ||
+						Physics.Linecast(feet + Vector3.up * .6f, spawn + Vector3.up * .2f, layers, QueryTriggerInteraction.Ignore))
+						continue;
+					at = spawn;
+					break;
+				}
 				int seed = random.Next();
 				if (RuntimeNetworkSpawner.SpawnServer(gameObject, at, Quaternion.Euler(0f, (float)random.NextDouble() * 360f, 0f), (GameObject instance) =>
 				{
-					instance.GetComponent<SnakeAgent>()?.ConfigureChatServer(at, seed, 60f);
+					if (instance.scene != target.gameObject.scene)
+						SceneManager.MoveGameObjectToScene(instance, target.gameObject.scene);
+					instance.GetComponent<SnakeAgent>()?.ConfigureChatServer(at, seed, 60f, target.NetworkObject);
 				}) != null)
 				{
 					num++;
@@ -48810,7 +48905,7 @@ namespace NeedleInAHaystack.Gameplay
 				streamerHayToAdd = (streamerHayToRemove = 0L);
 				streamerHayGeneration = networkFreePlayResetCount.Value;
 			}
-			long val = (add ? (TotalHayPieces - RemainingPileHay - streamerHayToAdd + streamerHayToRemove) : (RemainingPileHay - streamerHayToRemove + streamerHayToAdd));
+			long val = add && SupportsExtraPhysicsHay ? amount : (add ? (TotalHayPieces - RemainingPileHay - streamerHayToAdd + streamerHayToRemove) : (RemainingPileHay - streamerHayToRemove + streamerHayToAdd));
 			int num = (int)Math.Min(amount, Math.Max(0L, val));
 			if (num <= 0)
 			{
@@ -48871,7 +48966,8 @@ namespace NeedleInAHaystack.Gameplay
 				applyingStreamerEffect = true;
 				try
 				{
-					num2 = (add ? AddStreamerHayServer(amount) : RemoveStreamerHayServer(amount));
+					num2 = add && SupportsExtraPhysicsHay ? DepositBulkGiftHay(DomeCenterWorld, 3f, amount)
+                        : (add ? AddStreamerHayServer(amount) : RemoveStreamerHayServer(amount));
 				}
 				finally
 				{
@@ -49083,7 +49179,7 @@ namespace NeedleInAHaystack.Gameplay
 
         internal HayPiecePickup SpawnHayRainStrandServer(Vector3 landing, System.Random random, bool fallFromSky = true)
         {
-            if (!CanDepositHayRain) return null;
+            if (!CanDepositHayRain || PhysicsHay == null) return null;
             var ids = new List<int>(1);
             if (GrowFreshEndlessHayServer(1, random, allowExtra: true, grownIds: ids) == 0) return null;
 
@@ -49113,7 +49209,68 @@ namespace NeedleInAHaystack.Gameplay
             return pickup;
         }
 
-		internal bool CanDepositHayRain => HorsesMayEatServer && SupportsExtraPhysicsHay && PhysicsHay != null && !IsPileResetting;
+		internal bool CanDepositHayRain => HorsesMayEatServer && !IsPileResetting &&
+            (SupportsExtraPhysicsHay && PhysicsHay != null || CanRestoreLayeredGiftHay);
+
+        private bool UsesLayeredFarmGiftReserve => UsesFarmTasks && !IsFreePlay && !UsesPhysicsPile && PileMode == SearchPileMode.NeedleInHay;
+        private bool CanRestoreLayeredGiftHay => !UsesPhysicsPile && UsesFarmTasks &&
+            PileMode == SearchPileMode.NeedleInHay && domeRenderer != null && CellCount > 0 &&
+            networkCellRemaining.Count == CellCount;
+
+        internal int RestoreLayeredGiftHay(Vector3 landing, float radius, int amount)
+        {
+            if (!HorsesMayEatServer || IsVictory || IsPileResetting || !CanRestoreLayeredGiftHay || amount <= 0)
+                return 0;
+            EnsureDroneColumnGeometry();
+            float radiusSquared = radius * radius;
+            int local = AddStreamerHayServer(amount, cell =>
+            {
+                Vector3 offset = droneColumnGeometry[cell] - landing;
+                return offset.x * offset.x + offset.z * offset.z <= radiusSquared;
+            });
+            return local + SpawnLayeredFarmGiftOverflow(landing, amount - local);
+        }
+
+        private int SpawnLayeredFarmGiftOverflow(Vector3 landing, int amount)
+        {
+            if (!UsesLayeredFarmGiftReserve || amount <= 0) return 0;
+            CollectStreamerLiveCargoServer();
+            var random = new System.Random(landing.GetHashCode());
+            const int piecesPerBundle = 32000;
+            var ids = new List<int>(Mathf.Min(amount, piecesPerBundle));
+            int deposited = 0;
+            float surface = ClearingSurface(landing);
+            for (int batch = 0; deposited < amount; batch++)
+            {
+                ids.Clear();
+                if (GrowFreshEndlessHayServer(Mathf.Min(piecesPerBundle, amount - deposited), random,
+                    allowExtra: true, grownIds: ids) == 0) break;
+
+                // A bundle carries the overflow as world hay without occupying any dome slice.
+                float angle = (float)random.NextDouble() * 2f * Mathf.PI;
+                float distance = .6f + Mathf.Sqrt(batch) * .35f;
+                var at = new Vector3(landing.x + Mathf.Cos(angle) * distance, surface + 1f,
+                    landing.z + Mathf.Sin(angle) * distance);
+                at.y = Mathf.Max(at.y, ClearingSurface(at) + .6f);
+                var rotation = Quaternion.Euler(0f, angle * Mathf.Rad2Deg, 0f);
+                float edge = Mathf.Clamp(.24f * Mathf.Pow(ids.Count, 1f / 3f), .28f, 2.7f);
+                bool spawned = TryGetCargoPose(ids[0], out var pose) &&
+                    TrySpawnHayBaleServer(pose, ids, at, rotation, registerLogicalIndices: false,
+                        usesRendererCompensation: false, out _, toolCubeEdge: edge, toolHandful: true);
+                foreach (int id in ids)
+                {
+                    RemoveReservePresent(id);
+                    networkCellRemaining[id % CellCount]--;
+                    if (spawned) ReserveHiddenStrandServer(id);
+                }
+                if (!spawned) break;
+                PublishReservedHiddenStrandsServer(ids);
+                networkLooseHay.Value += ids.Count;
+                deposited += ids.Count;
+            }
+            if (deposited > 0) MarkRunDirty();
+            return deposited;
+        }
 
         private readonly List<(int cell,int units)> rainColumns = new List<(int,int)>(1024);
         private float rainSample;
@@ -49152,10 +49309,15 @@ namespace NeedleInAHaystack.Gameplay
         internal int GrowHayRainPileServer(int pieces, System.Random random)
         {
             if (!CanDepositHayRain || pieces <= 0) return 0;
+            if (!UsesPhysicsPile)
+            {
+                int restored = AddStreamerHayServer(pieces);
+                return restored + SpawnLayeredFarmGiftOverflow(DomeCenterWorld, pieces - restored);
+            }
             var center = DomeCenterWorld;
-            CollectStreamerLiveCargoServer();
-            int added = ReserveGiftHayServer(pieces, random);
-            DepositRainSlice(center, added);
+            long before = PhysicsHay.TotalPieces;
+            DepositRainSlice(center, pieces);
+            int added = RecordBulkGiftHay(before);
             if (added > 0)
             {
                 // Dirty chunks follow the normal collider baking queue.
@@ -49173,27 +49335,26 @@ namespace NeedleInAHaystack.Gameplay
         internal int AddGiftGroundHayServer(Vector3 landing, int heapPieces, int loosePieces, out HayPiecePickup firstPickup, float bundleEdge = .33f, float heapSpread = 1f, bool looseAsPile = false)
 		{
 			firstPickup = null;
-			if (!HorsesMayEatServer || !SupportsExtraPhysicsHay || PhysicsHay == null)
+            if (CanRestoreLayeredGiftHay)
+                return RestoreLayeredGiftHay(landing, heapSpread, Mathf.Max(heapPieces, loosePieces));
+            if (!HorsesMayEatServer || !SupportsExtraPhysicsHay || PhysicsHay == null)
 				return 0;
 
 			bool withinHeap = PhysicsHay.TryCellAt(landing, out int x, out int z) &&
 				!PhysicsHay.IsBlocked(z * PhysicsHay.Width + x);
-			CollectStreamerLiveCargoServer();
-			var random = new System.Random(landing.GetHashCode());
-			var grown = withinHeap ? null : new List<int>(loosePieces);
-			int added = GrowFreshEndlessHayServer(withinHeap ? heapPieces : loosePieces, random, allowExtra: true, grownIds: grown);
-			if (added <= 0) return 0;
-
-			int deposited = added;
 			if (withinHeap)
-			{
-				PhysicsHay.AddPieces(landing, heapSpread, added);
-				physicsHayCollider?.RebuildNear(landing);
-			}
-			else
-			{
-				deposited = 0;
-				int batchSize = looseAsPile ? loosePieces : 80;
+            {
+                int accepted = DepositBulkGiftHay(landing, heapSpread, heapPieces);
+                if (accepted > 0) physicsHayCollider?.RebuildNear(landing);
+                return accepted;
+            }
+            CollectStreamerLiveCargoServer();
+            var random = new System.Random(landing.GetHashCode());
+            var grown = new List<int>(loosePieces);
+            int added = GrowFreshEndlessHayServer(loosePieces, random, allowExtra: true, grownIds: grown);
+            if (added == 0) return DepositBulkGiftHay(DomeCenterWorld, heapSpread, loosePieces);
+            int deposited = 0;
+            int batchSize = looseAsPile ? loosePieces : 80;
 				var ids = new List<int>(batchSize);
 				for (int offset = 0; offset < grown.Count; offset += batchSize)
 				{
@@ -49220,10 +49381,14 @@ namespace NeedleInAHaystack.Gameplay
 					PublishReservedHiddenStrandsServer(ids);
 					deposited += ids.Count;
 				}
-				if (deposited < added) PlaceStreamerHayOnHeapServer(added - deposited, random);
 				networkLooseHay.Value += deposited;
-			}
-			fallingHayDirty = true;
+            if (deposited < added)
+            {
+                PlaceStreamerHayOnHeapServer(added - deposited, random);
+                deposited = added;
+            }
+            deposited += DepositBulkGiftHay(DomeCenterWorld, heapSpread, loosePieces - added);
+            fallingHayDirty = true;
 			MarkRunDirty();
 			return deposited;
 		}
@@ -49236,18 +49401,42 @@ namespace NeedleInAHaystack.Gameplay
 			{
 				return 0;
 			}
-			CollectStreamerLiveCargoServer();
-			int num2 = ReserveGiftHayServer(pieces, random);
+			long before = physicsHay.TotalPieces;
+			int num2 = pieces;
 			if (num2 > 0)
 			{
 				physicsHay.AddPackedRidge(columns, units, num2);
+                num2 = RecordBulkGiftHay(before);
 				fallingHayDirty = true;
 				MarkRunDirty();
 			}
 			return num2;
 		}
 
-		private int ReserveGiftHayServer(int amount, System.Random random)
+		private int RecordBulkGiftHay(long before)
+        {
+            int deposited = checked((int)(PhysicsHay.TotalPieces - before));
+            bulkGiftHay += deposited;
+            return deposited;
+        }
+
+        private int DepositBulkGiftHay(Vector3 landing, float radius, int amount)
+        {
+            var heap = PhysicsHay;
+            long before = heap.TotalPieces;
+            heap.AddPieces(landing, radius, amount);
+            int remaining = amount - (int)(heap.TotalPieces - before);
+            if (remaining > 0) heap.AddPieces(DomeCenterWorld, radius, remaining);
+            int deposited = RecordBulkGiftHay(before);
+            if (deposited > 0)
+            {
+                fallingHayDirty = true;
+                MarkRunDirty();
+            }
+            return deposited;
+        }
+
+        private int ReserveGiftHayServer(int amount, System.Random random)
 		{
 			int num = GrowFreshEndlessHayServer(amount, random, allowExtra: true);
 			if (num < amount && RecycleClearedReserveServer(amount - num) > 0)
@@ -49279,30 +49468,17 @@ namespace NeedleInAHaystack.Gameplay
             return restored + grown;
         }
 
-        internal int AddCourierHayServer(Vector3 landing, int amount)
+        internal GameObject CourierWheelbarrowPrefab => ResolveRegisteredWheelbarrowPrefab();
+
+        internal int AddCourierHayServer(Vector3 landing, int amount, float radius = 1f)
 		{
 			if (!HorsesMayEatServer)
 				return 0;
-			if (PhysicsHay == null || !SupportsExtraPhysicsHay)
-				return AddStreamerHayServer(amount);
+			if (!UsesPhysicsPile) return CanRestoreLayeredGiftHay
+                ? RestoreLayeredGiftHay(landing, radius, amount) : AddStreamerHayServer(amount);
+            if (PhysicsHay == null || !SupportsExtraPhysicsHay) return 0;
 
-			CollectStreamerLiveCargoServer();
-			var random = new System.Random((int)(NetworkTimeNow * 997.0));
-			int added = ReserveGiftHayServer(amount, random);
-			if (added < amount)
-            {
-                // Air drops can occupy all reserve identities while harvested ordinary hay
-                // still leaves room. Restore only eligible cleared identities at this landing.
-                streamerTouchedCells.Clear();
-                added += RestoreRecentStreamerHayServer(amount - added, false, useExtraCapacity: true);
-            }
-            if (added > 0)
-			{
-				PhysicsHay.AddPieces(landing, 1f, added);
-				fallingHayDirty = true;
-				MarkRunDirty();
-			}
-			return added;
+			return DepositBulkGiftHay(landing, radius, amount);
 		}
 
 		private int AddStreamerHayServer(int amount, Func<int, bool> includeCell = null)
@@ -51806,7 +51982,8 @@ namespace NeedleInAHaystack.Gameplay
 
 		internal static bool CanTurnPlaced(HayInventoryWorldItem item)
 		{
-			if (item != null && item.IsSpawned && item.ToolActive && !item.IsHeld && PlacedTurnDegrees(item.Tool) > 0f)
+			if (item != null && item.IsSpawned && item.ToolActive && !item.IsHeld && PlacedTurnDegrees(item.Tool) > 0f &&
+                !(ActiveLocalDirector?.IsFixedFarmMachine(item.DropId) ?? false))
 			{
 				Vector3 start;
 				Vector3 end;
@@ -51924,7 +52101,7 @@ namespace NeedleInAHaystack.Gameplay
 
 		internal bool TryTurnPlacedServer(HayInventoryWorldItem item)
 		{
-			if (!base.IsServer || !CanTurnPlaced(item))
+			if (!base.IsServer || !CanTurnPlaced(item) || IsFixedFarmMachine(item.DropId))
 			{
 				return false;
 			}
@@ -51952,7 +52129,6 @@ namespace NeedleInAHaystack.Gameplay
 			ConveyorRider.ResumeOthers(item, null);
 			loosePressIdle.Remove(item.DropId);
 			loosePressStroked.Remove(item.DropId);
-			loosePressOutletBlocked.Remove(item.DropId);
 			item.transform.rotation = rotation;
 			if (item.TryGetComponent<Rigidbody>(out var component))
 			{
@@ -53485,7 +53661,7 @@ namespace NeedleInAHaystack.Gameplay
 			bool normalHand = FarmTasksActive && giftSender == null && tool == HayTool.Hands;
 			if (normalHand && !CanGrabFarmHay(actor)) return 0;
 			contact = aim.GetPoint(distance);
-			int budget = giftSender != null ? 280 : 140;
+			int budget = giftSender != null ? 280 : FarmHandPullBudget / 2;
 			float radius = tool switch
 			{
 				HayTool.Pitchfork => 0.60f,
@@ -53495,19 +53671,25 @@ namespace NeedleInAHaystack.Gameplay
 				_ => 0.34f,
 			};
 			int common;
-			if (UsesPhysicsPile)
+			if (normalHand || (FarmTasksActive && giftSender == null && tool == HayTool.Bucket))
+            {
+                common = DigFarmCommonHay(aim, strand, tool, normalHand ? StandardFarmHandCut : StandardFarmBucketCut);
+            }
+            else if (UsesPhysicsPile)
 			{
 				Vector3 start = contact + aim.direction * 0.08f;
 				bool handPull = FarmTasksActive && giftSender == null;
-                Vector3 stroke = handPull ? outward.normalized * .62f + aim.direction * .13f : outward * .24f;
-                BlastPhysicsHayServer(start, start + stroke, (handPull ? Mathf.Max(.52f,radius) : radius) * (giftSender == null ? PlayerHarvestWidthScale : 1f),
-                    handPull ? budget * 2 : budget, loosen: false);
+                float pullDepth = tool is HayTool.Hands or HayTool.Bucket or HayTool.Shovel ? .75f : .13f;
+                    Vector3 stroke = handPull ? outward.normalized * .62f + aim.direction * pullDepth : outward * .24f;
+                    float cutRadius = handPull ? Mathf.Max(.52f, radius) : radius;
+                    BlastPhysicsHayServer(start, start + stroke, cutRadius * (giftSender == null ? PlayerHarvestWidthScale : 1f),
+                        handPull ? budget * 2 : budget, loosen: false);
 				common = physicsBlastCommonTaken;
 			}
 			else
 			{
 				streamerScratch.Clear();
-				RemoveCameraForwardHayPatchServer(aim, strand, distance, 0.3f, radius * (giftSender == null ? PlayerHarvestWidthScale : 1f), budget, streamerScratch, maximumCollected: budget);
+				RemoveCameraForwardHayPatchServer(aim, strand, distance, normalHand ? FarmHandDigDepth : 0.3f, (normalHand ? FarmHandDigRadius : radius) * (giftSender == null ? PlayerHarvestWidthScale : 1f), budget, streamerScratch, maximumCollected: budget);
 				common = 0;
 				foreach (int id in streamerScratch)
 					if (!IsNeedleLogical(id) && !IsRareLogical(id)) common++;
@@ -53520,6 +53702,11 @@ namespace NeedleInAHaystack.Gameplay
             {
                 localToolUseAnimationStartedAt[actor] = Time.unscaledTime;
                 physicsHayCollider?.RebuildNear(contact);
+            }
+            if (giftSender == null)
+            {
+                RecoveryHayCountHud.RecordPlayerRemoval(this, common);
+                CreditPlayerClearing(common);
             }
             if (normalHand && common > 0){RecordFarmHandGrab(actor);TrackDigChest(actor,contact);}
             if(!normalHand && common>0 && giftSender==null && FarmTasksActive)TrackDigChest(actor,contact);
@@ -53551,6 +53738,7 @@ namespace NeedleInAHaystack.Gameplay
                 fallingHayDirty=true;
                 RefreshNeedleExposureAfterDepletionServer();
             }
+            RecoveryHayCountHud.RecordPlayerRemoval(this, common);
             CreditViewerGiftHayServer(common);
             return common;
         }
@@ -53802,7 +53990,12 @@ internal int BurnHarvestPatch(Ray ray, int budget, out Vector3 contact, float ra
 						float num10 = Mathf.Min(0.45f, num6 * 0.45f + 0.12f);
 						Vector3 vector5 = start + vector * ((sqrMagnitude > 1E-06f) ? Mathf.Clamp01(Vector3.Dot(vector4 - start, vector) / sqrMagnitude) : 0f);
 						outwardNormal = vector4 - vector5;
-						if (outwardNormal.sqrMagnitude <= (num + num10) * (num + num10))
+						float sliceDistance = outwardNormal.sqrMagnitude;
+                        if (capsuleImpactCell < rendererLayout.cellGrid.x && UsesFarmTasks &&
+                            Mathf.Abs(vector.y) <= new Vector2(vector.x, vector.z).magnitude * .5f)
+                            sliceDistance = Mathf.Min(sliceDistance, FarmRimSliceDistanceSquared(
+                                capsuleImpactCell, i, vector3, start, end));
+                        if (sliceDistance <= (num + num10) * (num + num10))
 						{
 							num7 |= num8;
                         burnContacts?.Add(vector4);
@@ -53867,7 +54060,31 @@ internal int BurnHarvestPatch(Ray ray, int budget, out Vector3 contact, float ra
 			return num2;
 		}
 
-		private static int CountSetBits(ushort value)
+		private float FarmRimSliceDistanceSquared(int cell, int slice, Vector3 projected, Vector3 start, Vector3 end)
+        {
+            Vector3 center = rendererLayout.CenterForCell(cell);
+            Vector3 radial = Vector3.ProjectOnPlane(projected - center, Vector3.up).normalized;
+            if (radial.sqrMagnitude < .5f) return float.PositiveInfinity;
+            float rim = rendererLayout.radius;
+            float inner = rim * rendererLayout.RadiusAtRing(1f / rendererLayout.cellGrid.y);
+            float innerTop = rendererLayout.height * Mathf.Sqrt(Mathf.Max(0f, 1f - (inner / rim) * (inner / rim)));
+            float best = float.PositiveInfinity;
+            // Each layer in the outer ring slopes from nearly zero height at the rim.
+            // Test across that face rather than considering just one column sample.
+            int steps = Mathf.Clamp(Mathf.CeilToInt((rim - inner + innerTop / SliceCountForFarmRim) / .25f), 4, 24);
+            for (int sample = 0; sample <= steps; sample++)
+            {
+                float blend = sample / (float)steps;
+                Vector3 point = center + radial * Mathf.Lerp(rim, inner, blend);
+                point.y += innerTop * blend * ((slice + .5f) / SliceCountForFarmRim);
+                best = Mathf.Min(best, DistanceSquaredToSegment(point, start, end));
+            }
+            return best;
+        }
+
+        private const float SliceCountForFarmRim = 16f;
+
+        private static int CountSetBits(ushort value)
 		{
 			int num = 0;
 			while (value != 0)
@@ -54442,6 +54659,7 @@ internal int BurnHarvestPatch(Ray ray, int budget, out Vector3 contact, float ra
 		public override void OnNetworkSpawn()
 		{
 			base.OnNetworkSpawn();
+			if (IsServer) Application.wantsToQuit += CheckpointBeforePlayerQuit;
             if (IsServer && !GetComponent<RecoveryHayEngraving>()) gameObject.AddComponent<RecoveryHayEngraving>().PrepareFilm();
 			sessionCheckpointClosed = false;
 			fanPaidUntil.Clear();
@@ -54559,8 +54777,12 @@ internal int BurnHarvestPatch(Ray ray, int budget, out Vector3 contact, float ra
 			StateChanged?.Invoke();
 		}
 
+		internal Coroutine SurfaceRockPlacement;
+
 		public override void OnNetworkDespawn()
 		{
+			SurfaceRockPopulation.Cancel(this);
+			Application.wantsToQuit -= CheckpointBeforePlayerQuit;
 			ReleaseEconomyStatics();
 			if (pillsPresentation != null)
 			{
@@ -59316,6 +59538,7 @@ internal int BurnHarvestPatch(Ray ray, int budget, out Vector3 contact, float ra
 					SendResult(sender, accepted: false, "The bucket is full");
 					return;
 				}
+				bulkRemovedLogical.Clear();
 				bool num7 = trustedManualLogicalIds != null && trustedManualLogicalIds.Length != 0 && !UsesPhysicsPile;
 				int num8 = 0;
 				Vector3 firstCollectedPosition = default;
@@ -59362,6 +59585,11 @@ internal int BurnHarvestPatch(Ray ray, int budget, out Vector3 contact, float ra
 							StoreRemovedHayInSlotServer(sender, num, num2, bulkRemovedLogical, report: false);
 						}
 					}
+				}
+				if (ClearingFarm)
+				{
+					foreach (int logical in bulkRemovedLogical)
+						if (!IsNeedleLogical(logical)) CreditStrand(logical);
 				}
 				int num13 = networkPlayerTools[num].GetStoredHay(num2) - storedHay;
 				if (num13 <= 0)
@@ -60954,7 +61182,7 @@ internal int BurnHarvestPatch(Ray ray, int budget, out Vector3 contact, float ra
 			}
 			if (UsesPhysicsPile)
 			{
-				BlowPhysicsHayServer(new Ray(player.ServerEyePosition, vector), player.transform, clientId, PillWorkBudget(clientId, HayTool.Blower, 400), 4.2f);
+				BlowPhysicsHayServer(new Ray(player.ServerEyePosition, vector), player.transform, clientId, PillWorkBudget(clientId, HayTool.Blower, 400), 4.2f, playerTool: true);
 			}
 			else
 			{
@@ -64178,6 +64406,11 @@ internal int BurnHarvestPatch(Ray ray, int budget, out Vector3 contact, float ra
 				return false;
 			}
 			uint dropId = item.DropId;
+            if (IsFixedFarmMachine(dropId))
+            {
+                result = GameLocalization.Text("This farm machine is fixed in place");
+                return false;
+            }
 			if (!AllowsTool(item.Tool))
 			{
 				return false;
@@ -64717,7 +64950,47 @@ internal int BurnHarvestPatch(Ray ray, int budget, out Vector3 contact, float ra
 			SendResult(sender, accepted: true, GameLocalization.Format("Sold {0} hay · +${1}", EconomyDisplay.Hay(num3), EconomyDisplay.Money(num2)));
 		}
 
-		internal bool TryDepositHayPieceServer(HayBalerStationMarker station, HayPiecePickup pickup)
+		internal bool TryUnloadFarmBaleServer(HayInventoryWorldItem belt, HayPiecePickup pickup, Vector3 travel)
+        {
+            if (!IsServer || !FarmAutomationUnlocked || !belt || !belt.ToolActive ||
+                !pickup || !pickup.Body || pickup.IsHeld || pickup.IsSecuredAsCargo ||
+                pickup.SourceDirector != this || !compactionSales.Contains(pickup.LogicalStrandIndex))
+                return false;
+
+            Vector3 endpoint = belt.ConveyorSurface(1f);
+            Vector3 flow = Vector3.ProjectOnPlane(belt.ConveyorTangent(1f), Vector3.up).normalized;
+            Vector3 gap = Vector3.ProjectOnPlane(endpoint - pickup.Body.worldCenterOfMass, Vector3.up);
+            float along = Vector3.Dot(gap, flow);
+            if (along < -.15f || along > .95f || (gap - flow * along).sqrMagnitude > .2025f ||
+                Vector3.Dot(travel, flow) < .9f || ConveyorSocketOccupied(belt, 1) ||
+                PickupContainsNeedleServer(pickup))
+                return false;
+
+            Vector3 side = Vector3.Cross(Vector3.up, flow);
+            float half = Mathf.Max(.36f, pickup.ToolCubeEdge * .5f);
+            for (int index = 0; index < 35; index++)
+            {
+                Vector3 point = endpoint + flow * (1.35f + (index / 7) * 1.15f) +
+                    side * ((index % 7 - 3) * 1.15f);
+                if (!TryFarmChestGround(point, out float floor)) continue;
+                point.y = floor + half + .09f;
+                if (!AutomationCargoPoseClear(belt, point, pickup.transform.rotation,
+                    Vector3.one * half, pickup.Body)) continue;
+
+                ConveyorRider.Detach(pickup.Body);
+                pickup.Body.position = point;
+                pickup.transform.position = point;
+                pickup.Body.linearVelocity = Vector3.zero;
+                pickup.Body.angularVelocity = Vector3.zero;
+                Physics.SyncTransforms();
+                MarkRunDirty();
+                return true;
+            }
+
+            return false;
+        }
+
+        internal bool TryDepositHayPieceServer(HayBalerStationMarker station, HayPiecePickup pickup)
 		{
 			if (!base.IsServer || station == null || !station.HasPower || pickup == null || pickup.Mode != HandheldItemMode.World || pickup.IsCarriedByBird || pickup.IsFallenChunk || pickup.NetworkObject == null || !pickup.NetworkObject.IsSpawned || station.gameObject.scene.handle != base.gameObject.scene.handle || (!promotedHayPiecePool.Contains(pickup) && !AdoptCompetitiveHay(pickup)))
 			{
@@ -65895,7 +66168,14 @@ internal int BurnHarvestPatch(Ray ray, int budget, out Vector3 contact, float ra
 						float num12 = num4 / 32f;
 						float num13 = Mathf.Max(0.05f, patchRadius) + num8 + Mathf.Min(0.12f, num12 * 0.35f);
 						bool flag2 = num2 == preferredCell && j == preferredSlice;
-						if (!(((flag2 | flag) ? 0f : (clearToGround ? DistanceSquaredToGroundedTunnelSegment(vector6, vector, vector2) : DistanceSquaredToSegment(vector6, vector, vector2))) > num13 * num13))
+						float distanceSquared = (flag2 || flag) ? 0f : clearToGround
+                            ? DistanceSquaredToGroundedTunnelSegment(vector6, vector, vector2)
+                            : DistanceSquaredToSegment(vector6, vector, vector2);
+                        if (!clearToGround && num5 == 0 && UsesFarmTasks &&
+                            Mathf.Abs(normalized.y) <= .45f)
+                            distanceSquared = Mathf.Min(distanceSquared, FarmRimSliceDistanceSquared(
+                                num2, j, vector5, vector, vector2));
+                        if (distanceSquared <= num13 * num13)
 						{
 							Vector3 vector7 = vector6 - vector;
 							float num14 = Vector3.Dot(vector7, normalized);
@@ -66718,7 +66998,7 @@ internal int BurnHarvestPatch(Ray ray, int budget, out Vector3 contact, float ra
 			if ((snapshot == null || !snapshot.initialized) && !IsCompetitive && networkPlayerScaleVersion.Value == 3
 				&& instance != null && instance.ActiveNeedleMap == NeedleMap.Haystack && instance.ActiveGameplayPileMode == SearchPileMode.NeedleInHay)
 			{
-				networkPlayerScaleVersion.Value = 10;
+				networkPlayerScaleVersion.Value = (byte)(instance.SelectedPhysicsHaystack && !IsFreePlay && !instance.ActiveChillMode && !instance.ActiveEndlessHaystack ? 11 : 10);
 			}
 			networkPileMode.Value = (byte)((instance != null) ? instance.ActiveGameplayPileMode : SearchPileMode.NeedleInHay);
 			networkTargetPlayerCount.Value = (byte)(IsCompetitive ? 1u : ((uint)NeedleHaystackPlayerScale.Normalize(num)));
@@ -68608,6 +68888,14 @@ internal int BurnHarvestPatch(Ray ray, int budget, out Vector3 contact, float ra
 			}
 		}
 
+		private bool CheckpointBeforePlayerQuit()
+		{
+			// Network shutdown can despawn the director before OnApplicationQuit runs.
+			if (IsSpawned && IsServer && runInitializationComplete && !sessionCheckpointClosed)
+				SaveRunServer(immediate: true);
+			return true;
+		}
+
 		private void OnApplicationQuit()
 		{
 			if (base.IsSpawned && base.IsServer)
@@ -70127,6 +70415,11 @@ internal int BurnHarvestPatch(Ray ray, int budget, out Vector3 contact, float ra
 			for (int i = 0; i < num2; i++)
 			{
 				RaycastHit raycastHit = toolVisibilityHits[i];
+				// Movement meshes can protrude beyond the diggable heightfield.
+				if (raycastHit.collider != null && raycastHit.collider.GetComponentInParent<PhysicsHayCollider>() != null)
+				{
+					continue;
+				}
 				if (!(raycastHit.collider == null) && (!ignoreLooseHay || !raycastHit.collider.isTrigger) && !BelongsToDome(raycastHit.collider) && (!ignoreLooseHay || !(raycastHit.collider.GetComponentInParent<HayPiecePickup>() != null)) && (!(ignoredRoot != null) || !raycastHit.collider.transform.IsChildOf(ignoredRoot)) && !(raycastHit.collider.GetComponentInParent<PhysicsPlayerController>() != null))
 				{
 					num3 = Mathf.Min(num3, raycastHit.distance - 0.02f);
@@ -71681,7 +71974,8 @@ internal int BurnHarvestPatch(Ray ray, int budget, out Vector3 contact, float ra
 		{
 			if (pickup != null && pickup.IsSpawned && pickup.CanExpireAsGroundHayServer && pickup.gameObject.scene.handle == base.gameObject.scene.handle && !activeShredderIntakePickups.Contains(pickup))
 			{
-				return !IsHayInsideAnyBucket(pickup.transform.position);
+				return !(FarmAutomationUnlocked && compactionSales.Contains(pickup.LogicalStrandIndex)) &&
+                    !IsHayInsideAnyBucket(pickup.transform.position);
 			}
 			return false;
 		}

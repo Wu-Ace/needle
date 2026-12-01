@@ -495,6 +495,15 @@ namespace NeedleInAHaystack
 			else
 			{
 				HandheldItem handheldItem = FindFirstVisibleItem();
+				if (handheldItem is HayInventoryWorldItem installed && HaystackDirector.ActiveLocalDirector is HaystackDirector farm && farm.IsFixedFarmMachine(installed.DropId))
+				{
+					hoveredPickupItem = null;
+					hoveredWorldItem = null;
+					UpdateStructurePickupHold();
+					return;
+				}
+				if (handheldItem == null && !HasAnyHeldItem)
+					handheldItem = PigNpcItem.FindNearbyChestCarryPig(transform.position);
 				hoveredPickupItem = ((handheldItem != null && handheldItem.IsWorldPickup) ? handheldItem : null);
 				hoveredWorldItem = ((handheldItem != null && handheldItem.AllowsWorldInteract) ? handheldItem : null);
 				ReportUnpickableFindOwner(handheldItem);
@@ -953,7 +962,21 @@ namespace NeedleInAHaystack
 			return true;
 		}
 
-		public HandheldItem GetHeldItem(HandSide hand)
+		internal bool BroadcastShowsWorldBody => FarmBroadcastView.LocalView && player && player.CanFrameBroadcast;
+
+        internal bool TryPickUpChestPigOwner()
+        {
+            if (!IsOwner || !player || !player.AcceptGameplayInput || HasAnyHeldItem) return false;
+            var target = hoveredPickupItem as PigNpcItem;
+            if (!target && !hoveredPickupItem)
+                target = PigNpcItem.FindNearbyChestCarryPig(transform.position);
+            if (!target || !target.IsChestCarryPig || !target.IsWorldPickup || !CanOwnerReserveHandsFor(target))
+                return false;
+            RequestPickupOwner(target, target.PickupHand);
+            return true;
+        }
+
+        public HandheldItem GetHeldItem(HandSide hand)
 		{
 			return HandheldItem.FindHeldItem(base.OwnerClientId, hand);
 		}

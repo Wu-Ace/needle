@@ -5,9 +5,9 @@ namespace NeedleInAHaystack
 {
 	public static class SnakePopulationPolicy
 	{
-		public const int MinimumSnakeCount = 2;
+		public const int MinimumSnakeCount = 10;
 
-		public const int MaximumSnakeCount = 12;
+		public const int MaximumSnakeCount = 2 * MinimumSnakeCount;
 
 		public const float MinimumNormalizedHeight = 0.18f;
 
@@ -23,7 +23,7 @@ namespace NeedleInAHaystack
 
 		public static int ResolveSnakeCount(int targetPlayers)
 		{
-			return Mathf.Max(2, Mathf.Min(6, NeedleHaystackPlayerScale.Normalize(targetPlayers)));
+			return MinimumSnakeCount;
 		}
 
 		public static bool IsSafeNormalizedLocation(float normalizedHeight, float normalizedRadius)

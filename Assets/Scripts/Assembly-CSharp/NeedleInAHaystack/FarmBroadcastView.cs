@@ -10,6 +10,13 @@ namespace NeedleInAHaystack
     internal sealed class FarmBroadcastView : MonoBehaviour
     {
         internal static FarmBroadcastView LocalView;
+        private static bool IsPigCameraCollider(Collider candidate)
+        {
+            // Carrying and dropping pigs changes their colliders within the follow-camera arm.
+            // Their movement should not shorten the camera arm like a wall does.
+            return candidate.GetComponentInParent<PigNpcItem>() != null;
+        }
+
         internal void PrepareHayCamera(ScriptableRenderContext context, Camera camera)
         {
             if(player && player.IsOwner && camera==player.ViewCamera && !reframedCamera && !filmCamera)BeginCamera(context,camera);
@@ -89,19 +96,32 @@ namespace NeedleInAHaystack
                 stingHead.SetBlendShapeWeight(swell,125*Mathf.SmoothStep(0,1,t));
                 return;
             }
-            if(!popped){
-                stungMole.BeeShakePivot.localRotation = Quaternion.identity;
-                popped=true;poppedAt=Time.unscaledTime;
-                var p=stungMole.BeeHead.TransformPoint(new Vector3(0,.14f,.05f));
-                BeeHeadBurst.Play(p,stungMole.BeeHead.lossyScale.y*.76f);
-                GameplayVfxRouter.Play(GameplayVfxEvent.BeeNestBreakBurst,p,Vector3.up,2f);
-                RecoveryGiftSound.Play("bomb-impact",p,volume:.45f);
-                stingHead.SetBlendShapeWeight(swell,0);
-            }
+            if(!popped) PopStungHead();
             float elapsed=Time.unscaledTime-poppedAt;
             stungMole.BeeHeadSize=Mathf.SmoothStep(0,1,Mathf.InverseLerp(.67f,1.52f,elapsed));
             if(elapsed>=1.52f)ResetSting();
         }
+        internal void PopStungHeadNow(float burstScale = 1f,int renderLayer = -1)
+        {
+            if (!stingHead) Sting();
+            if (!stingHead || !stungMole) return;
+            PopStungHead(burstScale,renderLayer);
+            stungMole.BeeHeadSize = 0f;
+            if (RecoveryIsolation.ReviewRun)
+                Debug.Log($"[SahurHead] popped frame={Time.frameCount}");
+        }
+
+        private void PopStungHead(float burstScale = 1f,int renderLayer = -1)
+        {
+            stungMole.BeeShakePivot.localRotation = Quaternion.identity;
+            popped=true;poppedAt=Time.unscaledTime;
+            var p=stungMole.BeeHead.TransformPoint(new Vector3(0,.14f,.05f));
+            BeeHeadBurst.Play(p,stungMole.BeeHead.lossyScale.y*.76f*burstScale,renderLayer:renderLayer);
+            GameplayVfxRouter.Play(GameplayVfxEvent.BeeNestBreakBurst,p,Vector3.up,2f);
+            RecoveryGiftSound.Play("bomb-impact",p,volume:.45f);
+            stingHead.SetBlendShapeWeight(swell,0);
+        }
+
         private void ResetSting(){
             if(stungMole){stungMole.BeeHeadSize=1;stungMole.BeeShakePivot.localRotation=Quaternion.identity;}
             if(stingHead)stingHead.SetBlendShapeWeight(swell,0);
@@ -222,7 +242,7 @@ namespace NeedleInAHaystack
         private RiftMouth lastPortalReturn;
         private void BeginCamera(ScriptableRenderContext context, Camera camera)
         {
-            if(camera==reframedCamera || camera==filmCamera)return;
+            if(camera==reframedCamera || camera==filmCamera || RecoveryStrawAscension.CameraActive)return;
             var farm = HaystackDirector.ActiveLocalDirector;
             if (camera == player.ViewCamera && farm && farm.IsFarmOpeningPlaying)
             {
@@ -316,6 +336,21 @@ namespace NeedleInAHaystack
             }
             float sweepBlend = Mathf.SmoothStep(0f, 1f, sweepCameraProgress);
             Vector3 sweepArm = -yaw*4.8f + Vector3.Cross(Vector3.up,yaw)*5.8f + Vector3.up*2.95f;
+            int sweepTier = powered && powered.gameObject == player.gameObject && powered.Playing ? powered.ComboTier : 0;
+            float auraFraming = sweepTier >= 50 ? 1f : sweepTier >= 10 ? .60f : 0f;
+            float flameFraming = auraFraming;
+            sweepArm *= 1f + 1.95f * auraFraming + .48f * flameFraming;
+            if (sweepTier == 50)
+            {
+                float sweepOrbit = Mathf.SmoothStep(81f, -81f, powered.StrokeTime / powered.ActiveDuration);
+                var activePile = HaystackDirector.ActiveLocalDirector;
+                Vector3 outward = activePile
+                    ? Vector3.ProjectOnPlane(player.transform.position - activePile.DomeCenterWorld, Vector3.up).normalized : -yaw;
+                if (outward.sqrMagnitude < .01f) outward = -yaw;
+                float horizontalReach = Vector3.ProjectOnPlane(sweepArm, Vector3.up).magnitude;
+                sweepArm = Quaternion.AngleAxis(sweepOrbit, Vector3.up) * outward * horizontalReach
+                    + Vector3.up * sweepArm.y;
+            }
             arm = Vector3.Lerp(arm, sweepArm, sweepBlend);
             var rover = RecoveryViewerGiftActor.DrivenRover;
             if (rover)
@@ -336,7 +371,7 @@ namespace NeedleInAHaystack
             for (int i = 0; i < count; i++)
             {
                 var hit = obstacles[i];
-                if ((sweepBlend <= 0f && (hit.collider.GetComponentInParent<PhysicsHayCollider>() || hit.collider.GetComponentInParent<HayExcavationCollider>())) || hit.collider.transform.IsChildOf(player.transform) || (blower && hit.collider.transform.IsChildOf(blower)) || (rover && hit.collider.transform.IsChildOf(rover.transform)) || hit.collider.GetComponentInParent<RecoveryCageVisual>() || hit.collider.GetComponentInParent<HayPiecePickup>())
+                if ((sweepBlend <= 0f && (hit.collider.GetComponentInParent<PhysicsHayCollider>() || hit.collider.GetComponentInParent<HayExcavationCollider>())) || hit.collider.transform.IsChildOf(player.transform) || (blower && hit.collider.transform.IsChildOf(blower)) || (rover && hit.collider.transform.IsChildOf(rover.transform)) || hit.collider.GetComponentInParent<RecoveryCageVisual>() || hit.collider.GetComponentInParent<HayPiecePickup>() || IsPigCameraCollider(hit.collider))
                     continue;
                 distance = Mathf.Min(distance, Mathf.Max(0f, hit.distance - .18f));
             }
@@ -344,12 +379,12 @@ namespace NeedleInAHaystack
             obstructionLift = Mathf.MoveTowards(obstructionLift,wantedLift,Time.unscaledDeltaTime*3f);
 
             cameraDistance = cameraDistance <= 0f ? distance :
-                Mathf.Min(distance, Mathf.MoveTowards(cameraDistance, distance, Time.unscaledDeltaTime * 5f));
+                Mathf.Min(distance, Mathf.MoveTowards(cameraDistance, distance, Time.unscaledDeltaTime * (5f + 20f * auraFraming)));
             Vector3 eye = anchor + direction * cameraDistance + Vector3.up * (2.6f*obstructionLift);
             if(celestialView && view.forward.y<.04f) celestialView=false;
             Vector3 focus = gameplayPose.position + view.forward * (celestialView?45f:2.7f);
             focus = Vector3.Lerp(focus,eye+view.forward*45f,lookUp);
-            focus = Vector3.Lerp(focus, anchor + Vector3.up * .45f + yaw * .45f, sweepBlend);
+            focus = Vector3.Lerp(focus, anchor + Vector3.up * (.45f + 6.1f * auraFraming + 2.7f * flameFraming) + yaw * .45f, sweepBlend);
 
             var field=HaystackDirector.ActiveLocalDirector;
             float surface=field ? field.GiftHaySurfaceY(player.transform.position) : float.NegativeInfinity;
@@ -388,6 +423,15 @@ namespace NeedleInAHaystack
                 // Keep the player as the vertical reference even while the cage is in the air.
                 focus = anchor+Vector3.up*(Mathf.Clamp(frame.center.y-anchor.y,0f,1.15f) + (RecoveryLicensedCage.AdAvailable ? 1.05f : 0f));
                 float radius = Mathf.Max(Mathf.Max(frame.extents.x, frame.extents.z) * 1.65f + 3.3f, frame.extents.y * 2.9f);
+                var jailAd = risingCage ? risingCage : nearCage ? cage.AdDisplay : null;
+                if (jailAd)
+                {
+                    // Keep the ad between the record banners above and the jail timer below.
+                    focus = jailAd.FramingPoint;
+                    Vector2 size = jailAd.ScreenSize;
+                    float viewHeight = Mathf.Max(size.y / .25f, size.x / (.34f * camera.aspect));
+                    radius = Mathf.Max(radius, .5f * viewHeight / Mathf.Tan(camera.fieldOfView * Mathf.Deg2Rad * .5f));
+                }
                 if (jailLookFrame < 0)
                 {
                     Vector3 side = risingCage ? risingCage.CameraSide : nearCage ? cage.transform.TransformDirection(new Vector3(.72f, 0, 1).normalized) : -yaw;
@@ -422,7 +466,7 @@ namespace NeedleInAHaystack
             }
             focus = Vector3.Lerp(focus, anchor + Vector3.up*.48f + yaw*.12f, sweepBlend);
             var mouth=RiftMouth.Current;
-            if(mouth && (mouth.Wide>0f || mouth.FilmBlend>0f) && farm && !rover && !nearCage && !player.IsRagdollActive){
+            if(mouth && mouth.FramingPortal && farm && !rover && !nearCage && !player.IsRagdollActive){
                 var center=farm.DomeCenterWorld;
                 Vector3 outwards=Vector3.ProjectOnPlane(anchor-center,Vector3.up).normalized;
                 Vector3 wide=anchor-yaw*(farm.DomeRadius*1.7f)+Vector3.up*(farm.DomeHeight*.45f+3);
@@ -584,6 +628,7 @@ namespace NeedleInAHaystack
                 eye=subject+lifted;
             }
             view.SetPositionAndRotation(eye,orientation);
+            RecoveryViewerGifts.CaptureBroadcast(camera);
             SahurImpactFeedback.Capture(camera);
             HayPullFeel.CaptureBroadcastProjection(camera);
             RecoveryNeedleZone.CaptureBroadcastCamera(camera);
@@ -737,8 +782,9 @@ namespace NeedleInAHaystack
         float started,radius;
         Transform anchor;
         Vector3 localContact;
-        internal static void Play(Vector3 center,float radius,Transform anchor=null){
+        internal static void Play(Vector3 center,float radius,Transform anchor=null,int renderLayer=-1){
             var obj=new GameObject("Bee head comic burst");
+            if (renderLayer >= 0) obj.layer = renderLayer;
             obj.transform.position=center;
             if(!art)art=BuildBurst();
             obj.AddComponent<MeshFilter>().sharedMesh=art;

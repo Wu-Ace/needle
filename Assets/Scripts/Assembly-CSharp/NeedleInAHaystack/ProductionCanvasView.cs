@@ -1224,7 +1224,7 @@ namespace NeedleInAHaystack
 
 		private Transform hudCrosshair;
 
-		private CanvasCircleGraphic structurePickupRing;
+
 
 		private DroppedItemDots droppedItemDots;
 
@@ -9283,35 +9283,7 @@ namespace NeedleInAHaystack
 			RefreshCleanHud();
 			UpdatePillsHudPulse();
 			bool flag = gameplayHudVisible && activeScreenName == "gameplay" && hudCrosshair != null;
-			float structurePickupProgress = HandheldItemController.StructurePickupProgress;
-			if (hudCrosshair != null)
-			{
-				ToggleCluster(hudCrosshair, flag && gameplayCrosshairRequested && structurePickupProgress <= 0f);
-			}
-			if (structurePickupProgress > 0f && structurePickupRing == null && hudCrosshair != null)
-			{
-				GameObject gameObject = new GameObject("Structure pickup progress", typeof(RectTransform));
-				gameObject.transform.SetParent(hudCrosshair.parent, worldPositionStays: false);
-				RectTransform rectTransform = (RectTransform)gameObject.transform;
-				if (hudCrosshair is RectTransform rectTransform2)
-				{
-					rectTransform.anchorMin = rectTransform2.anchorMin;
-					rectTransform.anchorMax = rectTransform2.anchorMax;
-					rectTransform.pivot = rectTransform2.pivot;
-					rectTransform.anchoredPosition = rectTransform2.anchoredPosition;
-				}
-				structurePickupRing = gameObject.AddComponent<CanvasCircleGraphic>();
-				structurePickupRing.rectTransform.sizeDelta = new Vector2(17f, 17f);
-				structurePickupRing.ConfigureRing(0.64f, 48);
-				Graphic component = hudCrosshair.GetComponent<Graphic>();
-				structurePickupRing.color = ((component != null) ? new Color(component.color.r, component.color.g, component.color.b, 1f) : Color.white);
-				structurePickupRing.raycastTarget = false;
-			}
-			if (structurePickupRing != null)
-			{
-				structurePickupRing.gameObject.SetActive(flag && structurePickupProgress > 0f);
-				structurePickupRing.SetFill(structurePickupProgress);
-			}
+			ToggleCluster(hudCrosshair, flag && gameplayCrosshairRequested);
 		}
 
 		private static void ToggleCluster(Transform cluster, bool visible)

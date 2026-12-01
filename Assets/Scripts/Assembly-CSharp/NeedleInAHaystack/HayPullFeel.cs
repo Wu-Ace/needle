@@ -50,7 +50,7 @@ namespace NeedleInAHaystack
             internal Vector3 Point;
             internal float Time;
             internal int Side;
-            internal bool Released;
+            internal bool Released, HandGrab;
         }
 
         private static HayPullFeel active;
@@ -103,9 +103,12 @@ namespace NeedleInAHaystack
             feel.Pull(point,hand,handGrab);
         }
 
-        internal static void RapidSpray(PhysicsPlayerController owner,Vector3 point,int side)
+        internal static void RapidSpray(PhysicsPlayerController owner,Vector3 point,int side, int comboTier)
         {
-            For(owner)?.Spray(point,side,true);
+            var feel = For(owner);
+            if (!feel) return;
+            if (comboTier >= 10) feel.StartCoroutine(feel.SprayCombo(point, side, comboTier));
+            else feel.Spray(point, side, true);
         }
 
         private static HayPullFeel For(PhysicsPlayerController owner)
@@ -224,15 +227,15 @@ namespace NeedleInAHaystack
             if (handGrab) handZoomAt = now;
             int side=NextSide(view);
             LastStrokeSide=side;
-            var stroke = new Stroke { Point = point, Time = now, Side = side };
+            var stroke = new Stroke { Point = point, Time = now, Side = side, HandGrab = handGrab };
             if (side < 0) left = stroke; else right = stroke;
         }
 
         private void ReleaseHay(ref Stroke stroke, float now)
         {
-            if (stroke.Side == 0 || stroke.Released || now - stroke.Time < .049f) return;
+            if (stroke.Side == 0 || stroke.Released || now - stroke.Time < (stroke.HandGrab ? .018f : .049f)) return;
             stroke.Released = true;
-            sound.PlayOneShot(rip, GameplaySfxPlayback.ResolveSfxVolume(.44f));
+            sound.PlayOneShot(rip, GameplaySfxPlayback.ResolveSfxVolume(stroke.HandGrab ? .55f : .44f));
             Spray(stroke.Point, stroke.Side);
         }
 
@@ -264,7 +267,7 @@ namespace NeedleInAHaystack
                     particle.startSize*=1.25f;
                     particle.startLifetime*=1.12f;
                 }
-                fountain.Emit(particle, 1);
+                HayVisualBudget.Emit(fountain, particle, 1, true);
                 if (i < (rapid ? 72 : 36))
                 {
                     var hop = particle;
@@ -272,15 +275,49 @@ namespace NeedleInAHaystack
                     hop.position = point + new Vector3(patch.x, 0, patch.y);
                     hop.velocity = Vector3.up * 1.25f;
                     hop.startLifetime = .22f;
-                    fountain.Emit(hop, 1);
+                    HayVisualBudget.Emit(fountain, hop, 1, true);
                 }
                 if (tuft)
                 {
                     particle.rotation3D += new Vector3(0, 0, 53);
-                    fountain.Emit(particle, 1);
+                    HayVisualBudget.Emit(fountain, particle, 1, true);
                 }
             }
         }
+
+        private System.Collections.IEnumerator SprayCombo(Vector3 point, int side, int tier)
+        {
+            Vector3 lateral = view.transform.right * side;
+            Vector3 away = Vector3.ProjectOnPlane(view.transform.forward, Vector3.up).normalized;
+            float size = tier switch { 100 => 1.80f, 50 => 1.52f, _ => 1.22f };
+            float spread = tier switch { 100 => 1.48f, 50 => 1.31f, _ => 1.14f };
+            int frames = tier switch { 100 => 4, 50 => 3, _ => 2 };
+            int tailCount = tier switch { 100 => 90, 50 => 66, _ => 42 };
+            for (int frame = 0; frame < frames; frame++)
+            {
+                if (frame > 0) yield return null;
+                if (!fountain || !view) yield break;
+                int count = HayVisualBudget.Reserve(fountain, frame == 0 ? HayVisualBudget.StartsPerFrame : tailCount, true);
+                for (int i = 0; i < count; i++)
+                {
+                    bool tuft = i % 3 == 0;
+                    Vector2 offset = UnityEngine.Random.insideUnitCircle * (.15f * frame * spread);
+                    Vector3 velocity = lateral * UnityEngine.Random.Range(1.5f, 7.4f)
+                        + Vector3.up * UnityEngine.Random.Range(tuft ? 7.4f : 4.4f, tuft ? 9.8f : 8.8f)
+                        - away * UnityEngine.Random.Range(1.75f, 5.8f);
+                    fountain.Emit(new ParticleSystem.EmitParams
+                    {
+                        position = point - away * .09f + new Vector3(offset.x, 0f, offset.y),
+                        velocity = velocity * spread,
+                        startSize = (tuft ? UnityEngine.Random.Range(.32f, .60f) : UnityEngine.Random.Range(.08f, .21f)) * size,
+                        startLifetime = UnityEngine.Random.Range(.58f, tuft ? 1.10f : .88f),
+                        rotation3D = UnityEngine.Random.insideUnitSphere * 180f,
+                        startColor = Color.Lerp(new Color(.70f, .37f, .09f), new Color(1f, .84f, .33f), UnityEngine.Random.value)
+                    }, 1);
+                }
+            }
+        }
+
 
         internal static void ArmPose(Camera camera, bool isLeft, out Vector3 offset, out float size, out float roll)
         {

@@ -159,10 +159,10 @@ namespace NeedleInAHaystack.Gameplay
 			}
 			Vector4 parameters = look.Parameters;
 			uint num2 = SlotState(heap, x, z, slot, parameters);
-			float num3 = num * 16.666668f + Hash01(num2 + 11);
-			float num4 = Mathf.Floor(num3);
-			float num5 = Mathf.SmoothStep(0f, 1f, (num3 - num4) / 0.12f);
-			uint num6 = Hash(num2 + (uint)((int)num4 * -1640531535));
+			// Keep each strand stable as the supporting surface moves. Match the player shader.
+			float slotPhase = Hash01(num2 + 11);
+			float num5 = Mathf.SmoothStep(0f, 1f, Mathf.Repeat(slotPhase, 1f) / 0.12f);
+			uint num6 = Hash(num2 + (uint)Mathf.FloorToInt(slotPhase) * 2654435761u);
 			float num7 = 0.2f;
 			Vector3 vector = heap.Origin + new Vector3(((float)x + Hash01(num6 + 1)) * num7, 0f, ((float)z + Hash01(num6 + 2)) * num7);
 			vector.y = heap.GroundHeight(vector);

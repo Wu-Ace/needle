@@ -81,7 +81,6 @@ namespace NeedleInAHaystack
 				vefectsWind?.Apply(source, (atmospherePolish != null) ? atmospherePolish.AmbientWeatherMix : 1f);
 				const float rain = 0f;
                 float cloud = 0;
-                float lightning = 0;
                 var farm = Gameplay.HaystackDirector.ActiveLocalDirector;
                 if (farm && farm.ClearingFarm)
                 {
@@ -93,8 +92,6 @@ namespace NeedleInAHaystack
                     cloud = Mathf.Max(.48f*WeatherEnvelope(phase,35,70),.87f*thunderstorm);
 
                     float beat = Mathf.Repeat(phase-64f,8.5f);
-                    if (thunderstorm > .65f && beat < .65f)
-                        lightning = .85f*(1f-Mathf.SmoothStep(0f,1f,beat/.65f));
                     int strike = Mathf.FloorToInt(farmWeatherTime / 115)*20 + Mathf.FloorToInt((phase-64f)/8.5f);
                     if(thunderstorm > .65f && beat >= .7f && beat < 1.8f && lastThunder != strike)
                     {
@@ -113,7 +110,6 @@ namespace NeedleInAHaystack
 				}
 				latchedStormGrade = ResolveOrderedStormGrade(latchedStormGrade, source.CombinedStormWarningActive, warningGrade, source.CombinedStormActive, activeGrade, flag || Time.unscaledTime < stormGradeReleaseEligibleAt);
 				storm?.SetWeatherStrength(Mathf.Max(cloud, rain, latchedStormGrade), source.CurrentWindStrength);
-                if(storm) storm.Lightning = lightning;
 				cozyBridge?.Apply(source,rain);
 			}
 		}

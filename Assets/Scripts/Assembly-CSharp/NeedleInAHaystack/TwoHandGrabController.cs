@@ -848,6 +848,7 @@ namespace NeedleInAHaystack
 			{
 				return true;
 			}
+			if (handheldItems && handheldItems.TryPickUpChestPigOwner()) return true;
 			if (HorseNpcItem.TryHandleAimedOwner(player))
 			{
 				return true;
@@ -1342,6 +1343,7 @@ namespace NeedleInAHaystack
 			{
 				if (current != null)
 				{
+
 					if (!RecoveryGiftPanel.ReservesNumberKeys && current.digit1Key.wasPressedThisFrame)
 					{
 						TrySelectHotbarSlotOwner(0);
@@ -1464,9 +1466,11 @@ namespace NeedleInAHaystack
 						ownerRotationOffset = Vector2.zero;
 					}
 				}
-				bool courierLeft = flag4 || current2?.leftButton.wasPressedThisFrame == true;
+				PigNpcItem carriedPig = handheldItems?.GetHeldItem(HandSide.Right) as PigNpcItem
+                    ?? handheldItems?.GetHeldItem(HandSide.Left) as PigNpcItem;
+                bool courierLeft = flag4 || current2?.leftButton.wasPressedThisFrame == true;
 				bool courierRight = flag5 || current2?.rightButton.wasPressedThisFrame == true;
-				if ((courierLeft || courierRight) && RecoveryHayCourier.TryHit(player, courierLeft ? HandSide.Left : HandSide.Right))
+				if (!carriedPig && (courierLeft || courierRight) && RecoveryHayCourier.TryHit(player, courierLeft ? HandSide.Left : HandSide.Right))
 					return;
 				handheldItems?.UpdateOwnerTargeting();
 				UpdateHoverTargets();
@@ -1478,7 +1482,14 @@ namespace NeedleInAHaystack
                     !leftLocalGrip.Active && !leftHover.Valid && !handheldItems?.HoveredWorldItem && !handheldItems?.HoveredPickupItem &&
                     farmTool is HayTool.Hands or HayTool.Bucket or HayTool.Shovel or HayTool.Pitchfork &&
                     player.ViewCamera && activeLocalDirector.TryRapidSweepContact(player.ViewCamera.ViewportPointToRay(new Vector3(.5f,.5f)),out _);
-                if (farmPull)
+                if (carriedPig)
+                {
+                    if (flag5) carriedPig.BeginChargedThrowOwner(handheldItems);
+                    if (flag7) carriedPig.ReleaseChargedThrowOwner(handheldItems);
+                    consumeRight = true;
+                    consumeLeft = true;
+                }
+                else if (farmPull)
                 {
                     consumeLeft = true;
                     if (Time.unscaledTime >= nextLeftHarvestAt)

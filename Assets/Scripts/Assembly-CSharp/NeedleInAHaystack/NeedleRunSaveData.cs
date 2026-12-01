@@ -116,6 +116,8 @@ namespace NeedleInAHaystack
 
 		public string physicsPile;
 
+        public long bulkGiftHay;
+
 		public int[] physicsIdCursor;
 
 		public int farmTaskStage;
@@ -130,12 +132,30 @@ namespace NeedleInAHaystack
         public int naturalChestCount;
         public bool visibleChestsInitialized;
         public int visibleChestsPending;
+        public int initialOrdinaryChestsPlaced;
         public bool thirtyChestLayout,cornerChestPending,timedDigChests;
         public int buriedChestLikeProgress;
-        [System.Serializable] public struct ChestSpot { public bool fromLikes,tiltedCorner,uncovered; public UnityEngine.Vector3 position; public int result; }
+        [System.Serializable] public struct ChestSpot { public bool fromLikes,tiltedCorner,uncovered,timedDig; public UnityEngine.Vector3 position; public int result; }
         public ChestSpot[] buriedChestSpots;
         public bool farmNeedleChestLayout;
         public int farmChestNeedlesFound;
+        public int[] farmChestNeedleTypes;
+        [Serializable]
+        public sealed class FixedFarmPartSave
+        {
+            public HayTool tool;
+            public Vector3 position;
+            public Quaternion rotation;
+            public float length;
+        }
+
+        public uint[] fixedFarmAutomationIds;
+        public FixedFarmPartSave[] fixedFarmAutomationPlan;
+        public bool fixedFarmPreviewUnlocked;
+        public bool fixedFarmPreviewExpansionUnlocked;
+        public long fixedFarmAutomationCleared;
+        public bool fixedFarmAutomationExpanded;
+        public int fixedFarmExpansionCount;
         public ChestSpot[] farmNeedleChestSpots;
         public int[] queuedDrawPrizes;
         public int[] remainingDrawPrizes;

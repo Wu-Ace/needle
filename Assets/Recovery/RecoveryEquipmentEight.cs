@@ -87,22 +87,6 @@ public static class RecoveryEquipmentEight
         var p=All<PhysicsPlayerController>().First(x=>x.IsOwner);
         var holder=p.GetComponent<HandheldItemController>();
         var market=GameObject.Find("Tool Market").transform;
-        var sign=market.Find(RecoveryMarketFixtures.SignName);
-        if(sign && PlayerSpawnPoint.TryGetPose(0,market.gameObject.scene,out var spawn)){
-            var arrow=sign.Find("Market arrow");
-            Log("Sign spawn distance="+Vector3.Distance(sign.position,spawn.position)+" market direction dot="+Vector3.Dot(arrow.forward,Vector3.ProjectOnPlane(market.position-sign.position,Vector3.up).normalized));
-            p.ServerCommandTeleport(spawn.position,spawn.rotation.eulerAngles.y);
-            yield return new WaitForSecondsRealtime(.6f);
-            Capture(sign,"spawn-view");
-            var van=All<CampaignVanHub>().FirstOrDefault();
-            if(van && van.TryGetMarketExit(out var door,out var outward)){
-                var cam=p.ViewCamera;var loc=cam.transform.position;var rotation=cam.transform.rotation;
-                cam.transform.position=door+outward*.8f+Vector3.up*1.45f;
-                cam.transform.LookAt(sign.position+Vector3.up*2.1f);
-                Capture(sign,"van-exit");cam.transform.SetPositionAndRotation(loc,rotation);
-            }
-            var camera=p.ViewCamera;var old=camera.transform.rotation;camera.transform.LookAt(sign.position+Vector3.up*1.75f);Capture(sign,"sign-view");camera.transform.rotation=old;
-        }
         var near=market.GetComponentsInChildren<HayToolStationMarker>().Where(x=>x.IsPurchaseDisplay && x.InteractionCollider && x.DisplayVisual && x.DisplayVisual.Find("Market counter/Merchandise")).ToArray();
         if(near.Length>0){
             var center=near.Aggregate(Vector3.zero,(v,x)=>v+x.InteractionCollider.bounds.center)/near.Length;

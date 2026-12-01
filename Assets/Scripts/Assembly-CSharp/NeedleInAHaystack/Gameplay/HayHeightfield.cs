@@ -406,7 +406,13 @@ namespace NeedleInAHaystack.Gameplay
 					}
 					float num3 = GroundAt(num2);
 					low -= num3;
-					high -= num3;
+                    high -= num3;
+                    if(openings.TryGetValue(num2,out var opening))
+                    {
+                        float floor=opening.floor*MetresPerUnit, gap=opening.gap*MetresPerUnit;
+                        low -= Mathf.Clamp(low-floor,0,gap);
+                        high -= Mathf.Clamp(high-floor,0,gap);
+                    }
 					float b2 = (float)units[num2] * MetresPerUnit;
 					if (retainedFraction > 0f && !roverFloors.ContainsKey(num2))
                         roverFloors.Add(num2, Mathf.CeilToInt(units[num2] * retainedFraction));
@@ -642,8 +648,8 @@ namespace NeedleInAHaystack.Gameplay
 		private void WriteFields(BinaryWriter writer, bool serverState)
 		{
 			writer.Write(1497450576u);
-			writer.Write(1);
-			writer.Write(serverState);
+			writer.Write(openings.Count==0 ? 1 : 2);
+            writer.Write(serverState);
 			writer.Write(Width);
 			writer.Write(Origin.x);
 			writer.Write(Origin.y);
@@ -697,6 +703,10 @@ namespace NeedleInAHaystack.Gameplay
 				}
 			}
 			writer.Write(serializationVarints, 0, serializationLength);
+            if(openings.Count>0){
+                writer.Write(openings.Count);
+                foreach(var c in openings){writer.Write(c.Key);writer.Write(c.Value.floor);writer.Write(c.Value.gap);}
+            }
 			serializationLength = 0;
 		}
 
@@ -717,7 +727,7 @@ namespace NeedleInAHaystack.Gameplay
 					return null;
 				}
 				int num = binaryReader.ReadInt32();
-				if (num < 1 || num > 1)
+				if (num < 1 || num > 2)
 				{
 					return null;
 				}
@@ -788,8 +798,17 @@ namespace NeedleInAHaystack.Gameplay
 						}
 					}
 				}
-				hayHeightfield.RecomputeSteps();
-				hayHeightfield.ClearDirty();
+				if(num==2){
+                    int count=binaryReader.ReadInt32();
+                    if(count<0 || count>hayHeightfield.CellCount)return null;
+                    for(int i=0;i<count;i++){
+                        int cell=binaryReader.ReadInt32(),floor=binaryReader.ReadInt32(),gap=binaryReader.ReadInt32();
+                        if((uint)cell>=hayHeightfield.CellCount || floor<0 || floor>=hayHeightfield.units[cell] || gap<=0 || (long)gap+hayHeightfield.units[cell]>int.MaxValue)return null;
+                        hayHeightfield.openings.Add(cell,(floor,gap));
+                    }
+                }
+                hayHeightfield.RecomputeSteps();
+                hayHeightfield.ClearDirty();
 				hayHeightfield.ClearReplicaChanges();
 				return hayHeightfield;
 			}
@@ -1237,7 +1256,13 @@ namespace NeedleInAHaystack.Gameplay
 			return z * Width + x;
 		}
 
-		public int UnitsAt(int cell)
+		// For an undercut column, units[cell] remains the solid volume. The interval
+        // [floor, floor + gap) is air. The remaining solid sits above the opening.
+        internal readonly Dictionary<int,(int floor,int gap)> openings = new();
+        internal float FloorDepth(int cell) => openings.TryGetValue(cell,out var opening)
+            ? opening.floor * MetresPerUnit : HeightAt(cell);
+
+        public int UnitsAt(int cell)
 		{
 			return units[cell];
 		}
@@ -1270,7 +1295,7 @@ namespace NeedleInAHaystack.Gameplay
 				int num5 = offset + i * 32;
 				for (int j = 0; j < 32; j++)
 				{
-					destination[num5 + j] = (float)array[num4 + j] * metresPerUnit;
+					destination[num5 + j] = openings.Count == 0 ? (float)array[num4+j]*metresPerUnit : FloorDepth(num4+j);
 				}
 			}
 		}
@@ -1402,7 +1427,12 @@ namespace NeedleInAHaystack.Gameplay
 
 		public bool InHay(Vector3 point)
 		{
-			float num = HayDepth(point);
+			if(openings.Count>0 && TryCellAt(point,out int x,out int z) && openings.TryGetValue(CellIndex(x,z),out var cut))
+            {
+                float height=(point.y-Origin.y-GroundAt(CellIndex(x,z)))/MetresPerUnit;
+                return height <= cut.floor || (height >= cut.floor+cut.gap && height <= units[CellIndex(x,z)]+cut.gap);
+            }
+            float num = HayDepth(point);
 			if (num > 0.005f)
 			{
 				return point.y <= GroundHeight(point) + num;
@@ -1465,7 +1495,7 @@ namespace NeedleInAHaystack.Gameplay
 		private readonly List<int> capsuleTops = new List<int>();
 		private int[] capsuleShares = Array.Empty<int>();
 
-		internal int RemoveCapsule(Vector3 a, Vector3 b, float radius, int maxPieces, float loosenReach, float loosenDepth, List<int> hitMarkers, bool halfYield, Dictionary<int,int> roverFloors = null, float retainedFraction = 0f)
+		internal int RemoveCapsule(Vector3 a, Vector3 b, float radius, int maxPieces, float loosenReach, float loosenDepth, List<int> hitMarkers, bool halfYield, Dictionary<int,int> roverFloors = null, float retainedFraction = 0f, bool sideCut = false)
 		{
 			if (maxPieces <= 0 || radius <= 0f)
 			{
@@ -1513,7 +1543,7 @@ namespace NeedleInAHaystack.Gameplay
 			}
 			if (num7 > 0)
 			{
-				TakeExactly(list, take, cutTops, num6, num7, hitMarkers);
+				TakeExactly(list, take, cutTops, num6, num7, hitMarkers, sideCut, Origin.y+(a.y+b.y)*.5f);
 			}
 			if (num9 != 0)
 			{
@@ -1760,7 +1790,7 @@ namespace NeedleInAHaystack.Gameplay
 			crumbDonorShares.Clear();
 		}
 
-		private void TakeExactly(List<int> cells, List<int> take, List<int> cutTops, long available, long wanted, List<int> hitMarkers)
+		private void TakeExactly(List<int> cells, List<int> take, List<int> cutTops, long available, long wanted, List<int> hitMarkers, bool sideCut = false, float cutY = 0)
 		{
 			if (capsuleShares.Length < cells.Count) Array.Resize(ref capsuleShares, Mathf.NextPowerOfTwo(cells.Count));
 			var array = capsuleShares;
@@ -1770,7 +1800,16 @@ namespace NeedleInAHaystack.Gameplay
 				if (array[i] > 0)
 				{
 					CutMarkers(cells[i], cutTops[i] - array[i], cutTops[i], hitMarkers);
-					RemoveFromColumn(cells[i], array[i], cutTops[i]);
+					int cell = cells[i], amount = array[i], top = cutTops[i];
+                    bool hadOpening = openings.TryGetValue(cell,out var opening);
+                    bool retainRoof = sideCut && (hadOpening || (units[cell]-top)*MetresPerUnit >= .06f);
+                    RemoveFromColumn(cell, amount, top);
+                    if (retainRoof && units[cell]>0)
+                    {
+                        int mid=Mathf.RoundToInt((cutY-Origin.y-GroundAt(cell))/MetresPerUnit);
+                        int floor=hadOpening ? Mathf.Max(0,opening.floor-amount/2) : Mathf.Clamp(mid-amount/2,0,units[cell]-1);
+                        if(floor<units[cell]) openings[cell]=(floor,opening.gap+amount);
+                    }
 				}
 			}
 			TotalUnits -= wanted;
@@ -1791,21 +1830,51 @@ namespace NeedleInAHaystack.Gameplay
 			}
 		}
 
-		internal void AddPackedRidge(IReadOnlyList<(int cell, int units)> columns, long requestedUnits, int pieces)
+		private int RoomForDeposit(int cell)
+        {
+            int gap = openings.TryGetValue(cell, out var opening) ? opening.gap : 0;
+            return int.MaxValue - units[cell] - gap;
+        }
+
+        // Keep the column format compatible with existing saves. Move excess volume
+        // into other writable columns before a local 32-bit column could overflow.
+        private long SpreadExcessUnits(long excess, int start, bool looseHay)
+        {
+            long left = excess;
+            int cell = start;
+            for (int i = 0; left > 0 && i < units.Length; i++)
+            {
+                if (!IsBlocked(cell))
+                {
+                    int accepted = (int)Math.Min(left, RoomForDeposit(cell));
+                    if (looseHay) AddLoose(cell, accepted);
+                    else ChangeUnits(cell, accepted);
+                    left -= accepted;
+                }
+                if (++cell == units.Length) cell = 0;
+            }
+            return excess - left;
+        }
+
+        internal void AddPackedRidge(IReadOnlyList<(int cell, int units)> columns, long requestedUnits, int pieces)
 		{
 			long available = (long)pieces * UnitsPerPiece;
 			long weight = 0;
 			long distributed = 0;
+            long excess = 0;
 			foreach (var column in columns)
 			{
 				weight += column.units;
 				long target = weight == requestedUnits ? available : (long)((double)weight * available / requestedUnits);
-				int added = (int)(target - distributed);
+				long share = target - distributed;
+                int added = (int)Math.Min(share, RoomForDeposit(column.cell));
+                excess += share - added;
 				// AirDrop deposits an already shaped, packed ridge.
 				ChangeUnits(column.cell, added);
 				distributed = target;
 			}
-			TotalUnits += distributed;
+			TotalUnits += distributed - excess;
+            if (excess > 0) TotalUnits += SpreadExcessUnits(excess, columns[0].cell, false);
 		}
 
 		public void AddPieces(Vector3 world, float radius, int pieces)
@@ -1839,11 +1908,16 @@ namespace NeedleInAHaystack.Gameplay
 			if (list.Count != 0)
 			{
 				long num4 = (long)pieces * 64L;
+                long excess = 0;
 				for (int k = 0; k < list.Count; k++)
 				{
-					AddLoose(list[k], (int)(num4 / list.Count + ((k < num4 % list.Count) ? 1 : 0)));
+					long share = num4 / list.Count + (k < num4 % list.Count ? 1 : 0);
+                    int accepted = (int)Math.Min(share, RoomForDeposit(list[k]));
+                    AddLoose(list[k], accepted);
+                    excess += share - accepted;
 				}
-				TotalUnits += num4;
+				TotalUnits += num4 - excess;
+                if (excess > 0) TotalUnits += SpreadExcessUnits(excess, list[0], true);
 			}
 		}
 
@@ -1873,7 +1947,7 @@ namespace NeedleInAHaystack.Gameplay
 			{
 				if (units[j] > 0 && !IsBlocked(j))
 				{
-					int num4 = (int)Math.Min(int.MaxValue - units[j], units[j] * num / num2);
+					int num4 = (int)Math.Min(RoomForDeposit(j), (double)units[j] * num / num2);
 					if (num4 > 0)
 					{
 						ChangeUnits(j, num4);
@@ -1883,17 +1957,17 @@ namespace NeedleInAHaystack.Gameplay
 				}
 			}
 			int num5 = 0;
-			while (num3 < num)
+			while (num3 < num && num5 < units.Length)
 			{
-				if (units[num5] > 0 && !IsBlocked(num5))
+				if (units[num5] > 0 && !IsBlocked(num5) && RoomForDeposit(num5) > 0)
 				{
 					ChangeUnits(num5, 1);
 					EnqueueWithNeighbors(num5);
 					num3++;
 				}
-				num5 = (num5 + 1) % units.Length;
+				num5++;
 			}
-			TotalUnits += num;
+			TotalUnits += num3 + SpreadExcessUnits(num - num3, 0, false);
 		}
 
 		private void AddLoose(int cell, int amount)
@@ -2133,28 +2207,13 @@ namespace NeedleInAHaystack.Gameplay
             occupiedX=nextX;occupiedZ=nextZ;
         }
 
-        internal int LastSettleVisits { get; private set; }
-        internal static double SettleMillisecondsThisFrame => settleTicks * 1000.0 / System.Diagnostics.Stopwatch.Frequency;
-        static int settleFrame = -1;
-        static long settleTicks;
-        internal const double SettleFrameBudgetMilliseconds = 1.5;
-
-        private int Settle(int visitBudget, bool shedLoose)
+		private int Settle(int visitBudget, bool shedLoose)
 		{
-            LastSettleVisits = 0;
-            bool timed = shedLoose && visitBudget != int.MaxValue && Application.isPlaying;
-            if (settleFrame != Time.frameCount) { settleFrame = Time.frameCount; settleTicks = 0; }
-            long started = timed ? System.Diagnostics.Stopwatch.GetTimestamp() : 0;
-            long allowance = (long)(System.Diagnostics.Stopwatch.Frequency * SettleFrameBudgetMilliseconds / 1000.0);
             if(shedLoose)UpdateExcavationFootprint();
 			int num = 0;
 			int num2 = queue.Length;
 			for (int i = 0; i < visitBudget && queueCount > 0; i++)
 			{
-                // Leave all unvisited cells queued. Check in small blocks, never discard debt.
-                if (timed && (i & 63) == 0 && (i > 0 || settleTicks > 0) &&
-                    settleTicks + System.Diagnostics.Stopwatch.GetTimestamp() - started >= allowance) break;
-                LastSettleVisits++;
 				int num3 = queue[queueHead];
 				if (++queueHead == num2)
 				{
@@ -2169,8 +2228,7 @@ namespace NeedleInAHaystack.Gameplay
 				}
 				int x = num3 % Width;
 				int z = num3 / Width;
-				// Fully loose cells only need the loose-slope scan below.
-				int num5 = shedLoose && loose[num3] == num4 ? 0 : Mathf.Max(MaxExcess(num3, x, z, num4, packedStep, packedDiagonalStep), CrestExcess(x, z, num4));
+				int num5 = Mathf.Max(MaxExcess(num3, x, z, num4, packedStep, packedDiagonalStep), CrestExcess(x, z, num4));
 				if (num5 > 0)
 				{
 					int num6 = Mathf.Min(num4 - loose[num3], (num5 + 1) / 2);
@@ -2195,7 +2253,6 @@ namespace NeedleInAHaystack.Gameplay
 					}
 				}
 			}
-            if (timed) settleTicks += System.Diagnostics.Stopwatch.GetTimestamp() - started;
 			return num;
 		}
 
@@ -2451,11 +2508,21 @@ namespace NeedleInAHaystack.Gameplay
 			return 0;
 		}
 
-		private void ChangeUnits(int cell, int delta)
+		internal int GiftPeak;
+        internal string PeakHolder;
+        internal RecoveryViewerGifts.Sender Contributor;
+
+        private void ChangeUnits(int cell, int delta)
 		{
 			if (delta != 0)
 			{
 				units[cell] += delta;
+                if (delta > 0 && Contributor != null)
+                {
+                    int height = Mathf.RoundToInt(HeightAt(cell) * 10f);
+                    if (height > GiftPeak) { GiftPeak = height; PeakHolder = Contributor.Name; }
+                }
+                if(openings.TryGetValue(cell,out var cut) && units[cell]<=cut.floor) openings.Remove(cell);
 				MarkDirty(cell);
 				NoteReplicaChange(cell);
 			}
@@ -2705,12 +2772,29 @@ namespace NeedleInAHaystack.Gameplay
 
 		private void MarkDirty(int cell)
 		{
-			int num = cell / Width;
-			int num2 = num / 32 * chunksPerSide + (cell - num * Width) / 32;
-			if (!dirtyChunks[num2])
+			int z = cell / Width;
+			int x = cell - z * Width;
+			int chunkX = x / ChunkCells;
+			int chunkZ = z / ChunkCells;
+			int chunk = chunkZ * chunksPerSide + chunkX;
+			MarkChunkDirty(chunk);
+
+			// Corner height samples straddle each chunk boundary.
+            int dx = x % ChunkCells == 0 ? -1 : x % ChunkCells == ChunkCells - 1 ? 1 : 0;
+            int dz = z % ChunkCells == 0 ? -1 : z % ChunkCells == ChunkCells - 1 ? 1 : 0;
+            if (chunkX + dx < 0 || chunkX + dx >= chunksPerSide) dx = 0;
+            if (chunkZ + dz < 0 || chunkZ + dz >= chunksPerSide) dz = 0;
+            if (dx != 0) MarkChunkDirty(chunk + dx);
+            if (dz != 0) MarkChunkDirty(chunk + dz * chunksPerSide);
+            if (dx != 0 && dz != 0) MarkChunkDirty(chunk + dx + dz * chunksPerSide);
+        }
+
+        private void MarkChunkDirty(int chunk)
+		{
+			if (!dirtyChunks[chunk])
 			{
-				dirtyChunks[num2] = true;
-				dirtyChunkList.Add(num2);
+				dirtyChunks[chunk] = true;
+				dirtyChunkList.Add(chunk);
 			}
 		}
 

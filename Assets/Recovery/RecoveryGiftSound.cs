@@ -7,6 +7,9 @@ using UnityEngine;
 internal static class RecoveryGiftSound
 {
     private const int Rate = 24000;
+    internal static readonly string[] SahurMelodyCues =
+        { "sahur-do", "sahur-re", "sahur-mi", "sahur-sol", "sahur-la", "sahur-high-do", "sahur-low-do" };
+    static readonly double[] SahurMelodyPitch = { 523.251, 587.330, 659.255, 783.991, 880, 1046.502, 261.626 };
     private static readonly Dictionary<string, AudioClip> Clips = new Dictionary<string, AudioClip>();
     private static readonly Dictionary<string, float> LastPlayed = new Dictionary<string, float>();
     private static readonly List<AudioSource> Voices = new List<AudioSource>();
@@ -15,6 +18,8 @@ internal static class RecoveryGiftSound
     internal static AudioClip Clip(string cue)
     {
         if (Clips.TryGetValue(cue, out var clip) && clip) return clip;
+        int note = Array.IndexOf(SahurMelodyCues,cue);
+        if (note >= 0) return StoreSynthesized(cue,SynthesizeSahurNote(note));
         if(cue=="sahur-knocks" || cue=="croc-entrance" || cue=="shark-entrance"){
             var file=System.IO.Path.Combine(GiftCastArt.Folder,cue=="shark-entrance"?"Shark-intro.pcm":cue=="croc-entrance"?"Croc-intro.pcm":"Sahur-intro.pcm");
             if(System.IO.File.Exists(file)){
@@ -29,6 +34,23 @@ internal static class RecoveryGiftSound
             }
         }
         if(cue=="croc-entrance" || cue=="shark-entrance")return null;
+        return StoreSynthesized(cue, Synthesize(cue));
+    }
+
+    internal static System.Collections.IEnumerator PrepareBurstSounds()
+    {
+        foreach (string cue in new[] { "airdrop-engine", "airdrop-land", "courier-whistle" })
+        {
+            if (Clips.TryGetValue(cue, out var existing) && existing) continue;
+            var job = System.Threading.Tasks.Task.Run(() => Synthesize(cue));
+            while (!job.IsCompleted) yield return null;
+            if (job.IsFaulted) { Debug.LogException(job.Exception); continue; }
+            if (!Clips.TryGetValue(cue, out existing) || !existing) StoreSynthesized(cue, job.Result);
+        }
+    }
+
+    static float[] Synthesize(string cue)
+    {
         var recipe = Recipes[cue];
         var random = new System.Random(recipe.Seed);
         var samples = new float[(int)(Rate * recipe.Seconds)];
@@ -52,6 +74,7 @@ internal static class RecoveryGiftSound
             double body = Math.Sin(phase) + .24 * Math.Sin(phase * 2.01) + .10 * Math.Sin(phase * 3.03);
             double sample = burst * (recipe.Tone * body + recipe.Noise * (1.6 * slow + .5 * (fast - slow)));
             if(cue=="sahur-knocks") sample=t<.45 ? Math.Exp(-(t%.15)*30)*(.55*Math.Sin(t*990)+.26*Math.Sin(t*1710)+.09*white):0;
+            if (cue=="sahur-charge") sample=(.17*body + .61*fast) * Math.Pow(u,.7) * (.85+.15*Math.Sin(30*t));
             if(cue=="flame") sample=(1.9*slow+.52*fast+.12*white)*(1+.17*Math.Sin(2.5*t));
             if (recipe.Score)
             {
@@ -70,7 +93,12 @@ internal static class RecoveryGiftSound
             float headroom = cue is "bomb-impact" or "meteor-hit" or "haystack-impact" ? .42f : 1f;
             samples[i] = (float)(fade * sample) * headroom;
         }
-        clip = AudioClip.Create("Gift cue / " + cue, samples.Length, 1, Rate, false);
+        return samples;
+    }
+
+    static AudioClip StoreSynthesized(string cue, float[] samples)
+    {
+        var clip = AudioClip.Create("Gift cue / " + cue, samples.Length, 1, Rate, false);
         clip.SetData(samples, 0);
         Clips[cue] = clip;
         RecoveryAudio.RegisterGenerated(clip);
@@ -81,7 +109,7 @@ internal static class RecoveryGiftSound
     {
         if (!RecoveryArt.Ready) return null;
         float now = Time.unscaledTime;
-        float spacing = cue == "airdrop-land" ? .46f : .16f;
+        float spacing = cue == "airdrop-land" ? .46f : cue == "hot-potato-combo-drum" ? .035f : .16f;
         if (LastPlayed.TryGetValue(cue, out var last) && now >= last && now - last < spacing) return null;
         LastPlayed[cue] = now;
         Voices.RemoveAll(source => !source || !source.isPlaying);
@@ -121,16 +149,76 @@ internal static class RecoveryGiftSound
         UnityEngine.Object.Destroy(source.gameObject);
     }
 
-    internal static void StartSahur(Vector3 point)
+    internal static void StartSahur(Vector3 point,float volume = .85f)
     {
+        if (volume <= 0f)
+        {
+            StopSahurSource(sahurIntro);
+            StopSahurSource(sahurImpact);
+            sahurIntro = null;
+            sahurImpact = null;
+            return;
+        }
         bool playingIntro = sahurIntro && sahurIntro.isPlaying;
         StopSahurSource(sahurImpact);
-        if (!playingIntro) sahurIntro = PlayClip(Clip("sahur-knocks"), point, null, .85f, 48, true);
+        if (!playingIntro) sahurIntro = PlayClip(Clip("sahur-knocks"), point, null, volume, 48, true);
     }
 
-    internal static void SahurImpact(Vector3 point)
+    static float[] SynthesizeSahurNote(int note)
     {
-        if (RecoveryArt.Ready) sahurImpact = PlayClip(Clip("courier-impact"), point, null, .7f, 112, false);
+        bool final = note == SahurMelodyPitch.Length-1;
+        var samples = new float[(int)(Rate*(final ? .58f : .24f))];
+        double pitch = SahurMelodyPitch[note];
+        for (int i = 0; i < samples.Length; i++)
+        {
+            double t = (double)i/Rate;
+            double phase = 2*Math.PI*pitch*t;
+            double wood = .75*Math.Sin(phase)*Math.Exp(-14*t)
+                + .21*Math.Sin(phase*3.99)*Math.Exp(-44*t);
+            double drum = final ? .66*Math.Sin(2*Math.PI*(51*t + 3.2*(1-Math.Exp(-19*t))))*Math.Exp(-9*t) : 0;
+            double envelope = Math.Min(1,Math.Min(i/(Rate*.003),(samples.Length-i)/(Rate*.025)));
+            samples[i] = (float)(envelope*(wood+drum)*.71);
+        }
+        return samples;
+    }
+
+    internal static void SahurMelodyNote(int note,Vector3 point)
+    {
+        if (RecoveryArt.Ready)
+            PlayClip(Clip(SahurMelodyCues[note]),point,null,1f,48,true);
+    }
+
+    internal static double StartSahurDrum(Transform host,float lead)
+    {
+        const string cue = "sahur-rock-fill";
+        if (!Clips.TryGetValue(cue,out var clip) || !clip)
+        {
+            string file = System.IO.Path.Combine(GiftCastArt.Folder,"Sahur-rock-fill.pcm");
+            if (!System.IO.File.Exists(file)) return double.NaN;
+            byte[] bytes = System.IO.File.ReadAllBytes(file);
+            if (bytes.Length < 4 || bytes.Length%4 != 0) return double.NaN;
+            var samples = new float[bytes.Length/2];
+            for (int i = 0; i < samples.Length; i++)
+                samples[i] = (short)(bytes[i*2] | bytes[i*2+1]<<8)/32768f;
+            clip = AudioClip.Create(cue,samples.Length/2,2,Rate,false);
+            clip.SetData(samples,0);
+            Clips[cue] = clip;
+            RecoveryAudio.RegisterGenerated(clip);
+        }
+        var audio = host.gameObject.AddComponent<AudioSource>();
+        audio.playOnAwake = false;
+        audio.spatialBlend = 0f;
+        audio.priority = 40;
+        audio.clip = clip;
+        audio.volume = GameplaySfxPlayback.ResolveSfxVolume(.90f);
+        double start = AudioSettings.dspTime + lead;
+        audio.PlayScheduled(start);
+        return start;
+    }
+
+    internal static void SahurImpact(Vector3 point,float volume = .7f)
+    {
+        if (RecoveryArt.Ready) sahurImpact = PlayClip(Clip("courier-impact"),point,null,volume,112,false);
     }
 
     static AudioSource PlayClip(AudioClip clip, Vector3 position, Transform follow, float volume, int priority, bool global)
@@ -175,10 +263,12 @@ internal static class RecoveryGiftSound
     private static readonly Dictionary<string, Recipe> Recipes = new Dictionary<string, Recipe>
     {
         ["weather-thunder"] = new Recipe(2.4, 49, -.38, .13, .83, 0, 302),
+        ["sahur-charge"] = new Recipe(.97,164,2.3,.22,.39,0,212),
         ["sahur-knocks"] = new Recipe(.55,155,-.2,.36,.14,0,81),
         ["haystack-air"] = new Recipe(.55, 90, -.6, .09, .47, 2, 93),
         ["haystack-impact"] = new Recipe(.86, 68, -.63, .24, .44, 0, 11),
         ["rapid-sweep"] = new Recipe(.32, 380, -.48, .02, .52, 7, 12),
+        ["hot-potato-combo-drum"] = new Recipe(.13, 142, -.55, .42, .28, 0, 192),
         ["bomb-fuse"] = new Recipe(1.8, 412, -.07, .014, .41, 18, 13),
         ["bomb-ignition"] = new Recipe(.27, 950, -.61, .055, .53, 0, 14),
         ["bomb-impact"] = new Recipe(1.1, 69, -.49, .30, .33, 0, 15),

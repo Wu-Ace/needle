@@ -6,14 +6,16 @@ using UnityEngine.Rendering;
 // Original gift handler owns all gameplay. This reverses the drone's presentation curve.
 public sealed class RecoveryHayWaterfall : MonoBehaviour
 {
-    const int GatherCapacity=24000, RainCapacity=1400;
-    struct Flight {public Vector3 Source,Intake;public float Angle,Radius,Offset,Life,Size,Tilt;public bool HasSurface;public Color Color;}
+    readonly HayVisualBudget.Flights visualFlights = new();
+    const int GatherCapacity=1280, RainCapacity=1400;
+    struct Flight {public Vector3 Source,Intake;public float Angle,Radius,Offset,Life,Size,Tilt;public Color Color;}
     Flight[] flights=null;
     ParticleSystem.Particle[] particles=null;
     ParticleSystem system;
     Material material;
     Mesh straw;
     float started, nextRefresh;
+    int surfaceSlice;
     HaystackDirector rainPile;
     RecoveryWorldHayRain worldRain;
     public float Duration {get;private set;}
@@ -34,7 +36,7 @@ public sealed class RecoveryHayWaterfall : MonoBehaviour
     static Material rainInk;
     static Mesh rainBlades;
     static Material RainInk => rainInk?rainInk:rainInk=new Material(Shader.Find("Universal Render Pipeline/Particles/Unlit")??Shader.Find("Sprites/Default")){enableInstancing=true};
-    static Mesh RainBlades => rainBlades?rainBlades:rainBlades=RecoveryDroneSuction.BuildHandful();
+    static Mesh RainBlades => rainBlades?rainBlades:rainBlades=RecoveryDroneSuction.BuildScatteredBundle(tuftCount: 6);
     internal static void WarmGraphics(Vector3 eye,Vector3 targetPoint){
         // Exercise the actual mesh-particle variant while the level cover is still up.
         // Only the off-screen camera can see this isolated preview.
@@ -51,16 +53,54 @@ public sealed class RecoveryHayWaterfall : MonoBehaviour
         var target=RenderTexture.GetTemporary(160,90,24,camera.allowHDR?RenderTextureFormat.DefaultHDR:RenderTextureFormat.Default);var previous=RenderTexture.active;
         try{camera.targetTexture=target;camera.Render();}
         finally{camera.targetTexture=null;RenderTexture.active=previous;RenderTexture.ReleaseTemporary(target);Destroy(preview);}
-    }    public static RecoveryHayWaterfall Play(string payload)
+    }
+
+    Transform portalMount;
+    System.Collections.IEnumerator preparation;
+    int generation;
+
+    internal static RecoveryHayWaterfall PrepareRain(HaystackDirector d,string payload,Transform owner)
     {
-        var d=HaystackDirector.ActiveLocalDirector;if(!d)return null;
-        var old=FindFirstObjectByType<RecoveryHayWaterfall>();if(old && !old.gathering){old.gameObject.SetActive(false);Destroy(old.gameObject);}
-        var effect=new GameObject("Hay Rain - golden handful waterfall").AddComponent<RecoveryHayWaterfall>();
-        effect.filmStorm=HayRainIntro.Matching;effect.Duration=10;
+        var root=new GameObject("Hay Rain - golden handful waterfall");
+        root.SetActive(false);
+        root.transform.SetParent(owner,false);
+        var effect=root.AddComponent<RecoveryHayWaterfall>();
+        effect.rainPile=d;
+        effect.generation=d.GiftPileGeneration;
+        effect.Duration=10;
         try {var value=(string)Newtonsoft.Json.Linq.JObject.Parse(payload)["duration"];if(float.TryParse(value,System.Globalization.NumberStyles.Float,System.Globalization.CultureInfo.InvariantCulture,out var seconds)&&seconds>0)effect.Duration=Mathf.Clamp(seconds,3,60);}catch{}
         effect.Focus=d.DomeCenterWorld;
-        effect.transform.position=effect.Focus;
-        effect.Build(Mathf.Clamp(d.DomeRadius,7,18));
+        root.transform.position=effect.Focus;
+        effect.preparation=effect.PrepareVisuals(Mathf.Clamp(d.DomeRadius,7,18));
+        return effect;
+    }
+
+    internal void PrepareWeather(){if(worldRain)worldRain.PrepareDrops();}
+
+    internal bool PrepareStep()
+    {
+        if(preparation==null)return false;
+        if(preparation.MoveNext())return true;
+        preparation=null;
+        return false;
+    }
+
+    public static RecoveryHayWaterfall Play(string payload)
+    {
+        var pile=HaystackDirector.ActiveLocalDirector;if(!pile)return null;
+        var old=FindFirstObjectByType<RecoveryHayWaterfall>();if(old && !old.gathering){old.gameObject.SetActive(false);Destroy(old.gameObject);}
+        var effect=HayRainIntro.TakePreparedRain();
+        if(effect && (effect.rainPile!=pile || effect.generation!=pile.GiftPileGeneration)){
+            Destroy(effect.gameObject);effect=null;
+        }
+        if(!effect)effect=PrepareRain(pile,payload,null);
+        while(effect.PrepareStep()){}
+        effect.transform.SetParent(null,true);
+        effect.filmStorm=HayRainIntro.Matching;
+        effect.gameObject.SetActive(true);
+        RiftMouth.Open(effect.portalMount,Mathf.Clamp(pile.DomeRadius,7,18)*1.25f,effect.Duration);
+        effect.worldRain.StartRain();
+        effect.StartParticles();
         return effect;
     }
     bool gathering, filmStorm;
@@ -71,7 +111,9 @@ public sealed class RecoveryHayWaterfall : MonoBehaviour
         effect.gathering = true;
         effect.Duration = float.PositiveInfinity;
         effect.Focus = director.DomeCenterWorld;
-        effect.Build(Mathf.Max(3f, director.DomeRadius));
+        effect.BuildParticles();
+        effect.SeedGather(Mathf.Max(3f, director.DomeRadius));
+        effect.StartParticles();
         return effect;
     }
 
@@ -87,9 +129,9 @@ public sealed class RecoveryHayWaterfall : MonoBehaviour
         {
             float angle = Sample() * Mathf.PI * 2;
             Vector3 outward = new Vector3(Mathf.Cos(angle), 0, Mathf.Sin(angle));
-            Vector3 source = i < 14000 ? viewer + outward * (6f + 46f * Sample())
+            Vector3 source = i < GatherCapacity * 7 / 12 ? viewer + outward * (6f + 46f * Sample())
                                       : Focus + outward * radius * (1.2f + 5f * Sample());
-            if (i >= 18000 && terrains.Length > 0)
+            if (i >= GatherCapacity * 3 / 4 && terrains.Length > 0)
             {
                 var terrain = terrains[i % terrains.Length];
                 var size = terrain.terrainData.size;
@@ -115,7 +157,7 @@ public sealed class RecoveryHayWaterfall : MonoBehaviour
         }
     }
 
-    void Build(float radius)
+    void BuildParticles()
     {
         int capacity=gathering?GatherCapacity:RainCapacity; flights=new Flight[capacity];particles=new ParticleSystem.Particle[capacity]; system=gameObject.AddComponent<ParticleSystem>();system.Stop(true,ParticleSystemStopBehavior.StopEmittingAndClear);
         var main=system.main;main.playOnAwake=false;main.simulationSpace=ParticleSystemSimulationSpace.World;main.maxParticles=gathering ? GatherCapacity : RainCapacity;main.startRotation3D=true;
@@ -124,19 +166,21 @@ public sealed class RecoveryHayWaterfall : MonoBehaviour
         straw=gathering?RecoveryDroneSuction.BuildHandful():RainBlades;
         material=gathering?new Material(Shader.Find("Universal Render Pipeline/Particles/Unlit")??Shader.Find("Sprites/Default")):RainInk;
         var renderer=system.GetComponent<ParticleSystemRenderer>();renderer.renderMode=ParticleSystemRenderMode.Mesh;renderer.mesh=straw;renderer.enableGPUInstancing=!gathering;renderer.sharedMaterial=material;renderer.shadowCastingMode=ShadowCastingMode.Off;renderer.receiveShadows=false;renderer.alignment=ParticleSystemRenderSpace.World;
-        if (gathering) SeedGather(radius);
-        else
-        {
-        rainPile = HaystackDirector.ActiveLocalDirector;
+    }
+    System.Collections.IEnumerator PrepareVisuals(float radius)
+    {
+        BuildParticles();
+        yield return null;
         var rift=new GameObject("Cosmic hay portal").transform;rift.SetParent(transform,false);
         float summit = Mathf.Max(Focus.y + rainPile.DomeHeight, rainPile.PhysicsHay?.SurfaceHeight(Focus) ?? Focus.y);
         rift.position = new Vector3(Focus.x, summit + Mathf.Max(28f, radius * 2.7f), Focus.z);
         var portalPosition=rift.position;
-        RiftMouth.Open(rift,radius*1.25f,Duration);
+        portalMount=rift;
         var random=new System.Random(8169);
-        for(int i=0;i<(gathering ? GatherCapacity : RainCapacity);i++)
+        for(int i=0;i<RainCapacity;i++)
         {
             float angle=(float)random.NextDouble()*Mathf.PI*2;
+            if(i>0 && i%128==0)yield return null;
             float size=i%13==0?3.1f:1.1f+(float)random.NextDouble()*1.25f;
             int stream=i%4;
             Vector3 anchor=Focus+Vector3.right*((stream-1)*radius*.45f);
@@ -151,7 +195,9 @@ public sealed class RecoveryHayWaterfall : MonoBehaviour
         var weather=new GameObject("Worldwide golden hay rain");weather.transform.SetParent(transform);weather.transform.position=portalPosition;
         worldRain = weather.AddComponent<RecoveryWorldHayRain>();
         worldRain.Initialize(straw,material,Duration,Focus,bed);
-        }
+    }
+    void StartParticles()
+    {
         started=Time.unscaledTime;system.Play();system.Pause();
         Debug.Log("[HayWaterfall] duration="+Duration);
         UpdateParticles();
@@ -175,12 +221,15 @@ public sealed class RecoveryHayWaterfall : MonoBehaviour
         float elapsed=Time.unscaledTime-started;if(elapsed>Duration+4.6f && (!worldRain || worldRain.FinishedLanding)){Destroy(gameObject);return;}
         int live=0;
         var lift=(!gathering && RiftMouth.Current)?RiftMouth.Current.Lift:Vector3.zero;
-        int refreshSlice=Mathf.FloorToInt(elapsed*30)%17;
+        int refreshSlice=surfaceSlice;
+        surfaceSlice=(surfaceSlice+1)%17;
         int activeCapacity=gathering?GatherCapacity:elapsed>=Duration-1.55f?0:Mathf.Clamp(1+Mathf.FloorToInt(RainCapacity*Mathf.Lerp(.025f,1,Mathf.Pow(Mathf.Clamp01((elapsed+(filmStorm?Duration*.67f:0))/(Duration*.78f)),1.65f))),0,RainCapacity);
+        visualFlights.Begin(this);
         for(int i=0;i<activeCapacity;i++)
         {
             ref var f=ref flights[i];float age=elapsed+f.Offset+(filmStorm?2.4f:0);if(age<0)continue;float cycle=Mathf.Floor(age/f.Life);
             if(cycle*f.Life-f.Offset-(filmStorm?2.4f:0)>=Duration)continue;
+            if (!visualFlights.Show(i, (int)cycle)) continue;
             float t=(age-cycle*f.Life)/f.Life;
             Vector3 position;
             if (gathering)
@@ -189,7 +238,7 @@ public sealed class RecoveryHayWaterfall : MonoBehaviour
             {
                 float fall = t * (.48f + .52f * t);
                 var landing = f.Source;
-                if(rainPile && rainPile.PhysicsHay!=null && (!f.HasSurface || (i%17)==refreshSlice)){f.HasSurface=true;landing.y=rainPile.PhysicsHay.SurfaceHeight(landing);f.Source.y=landing.y;}
+                if(rainPile && rainPile.PhysicsHay!=null && (i%17)==refreshSlice){landing.y=rainPile.PhysicsHay.SurfaceHeight(landing);f.Source.y=landing.y;}
                 // Cache the initial surface for the visual descent.
                 position = Vector3.Lerp(f.Intake+lift, landing, fall);
                 position.x += Mathf.Sin(t * 5f + f.Angle) * .8f;
@@ -198,6 +247,7 @@ public sealed class RecoveryHayWaterfall : MonoBehaviour
             p.startSize=f.Size*(gathering ? 1f : .69f)*Mathf.Min(1,(1-t)*10);p.rotation3D=new Vector3(f.Tilt+t*180,f.Angle*Mathf.Rad2Deg-t*320,f.Tilt-t*240);
             p.startColor=f.Color;p.startLifetime=f.Life;p.remainingLifetime=f.Life*(1-t);
         }
+        visualFlights.End();
         system.SetParticles(particles,live);
     }
     Texture2D rainTexture;
@@ -263,13 +313,16 @@ internal sealed class HayRainIntro : MonoBehaviour
         if(!stream)stream=ReadStill("handoff-stream.png");
     }
     internal static void ReleaseStills(){
+        decoderOwner=null;
         Destroy(tail);Destroy(stream);
         if(preparedMovie)Destroy(preparedMovie.gameObject);
         if(preparedScreen){preparedScreen.Release();Destroy(preparedScreen);}
     }
     static UnityEngine.Video.VideoPlayer preparedMovie;
     static RenderTexture preparedScreen;
+    static Transform decoderOwner;
     internal static void PrepareMovie(Transform session){
+        decoderOwner=session;
         if(preparedMovie)return;
         string path=System.IO.Path.Combine(Application.streamingAssetsPath,"HayRain","intro.mp4");
         if(!System.IO.File.Exists(path))return;
@@ -338,14 +391,22 @@ internal sealed class HayRainIntro : MonoBehaviour
     internal static bool Matching {get;private set;}
     Func<bool> readyForGameplay;
     string pendingFinish;
-    internal void Begin(HaystackDirector owner,Func<bool> ready,Action next){
+    RecoveryHayWaterfall stagedRain;
+    static HayRainIntro dispatching;
+    internal static RecoveryHayWaterfall TakePreparedRain(){
+        if(!dispatching)return null;
+        var result=dispatching.stagedRain;dispatching.stagedRain=null;
+        return result;
+    }
+    internal void Begin(HaystackDirector owner,string payload,Func<bool> ready,Action next){
         readyForGameplay=ready;
         pile=owner;dispatch=next;
+        stagedRain=RecoveryHayWaterfall.PrepareRain(owner,payload,transform);
         decay=gameObject.AddComponent<AudioSource>();decay.playOnAwake=false;decay.spatialBlend=0;decay.volume=.85f;
         if(!decayClip)StartCoroutine(LoadDecay());
         string path=System.IO.Path.Combine(Application.streamingAssetsPath,"HayRain","intro.mp4");
         if(!System.IO.File.Exists(path)){Finish("missing");return;}
-        if(preparedMovie && preparedMovie.isPrepared){
+        if(preparedMovie){
             movie=preparedMovie; screen=preparedScreen;
             preparedMovie=null; preparedScreen=null;
             movie.transform.SetParent(transform,false);
@@ -364,7 +425,8 @@ internal sealed class HayRainIntro : MonoBehaviour
         foreground.rectTransform.anchorMin=Vector2.zero;foreground.rectTransform.anchorMax=Vector2.one;
         foreground.rectTransform.offsetMin=foreground.rectTransform.offsetMax=Vector2.zero;foreground.rectTransform.pivot=new Vector2(.5f,.72f);
         if(!movie){
-            movie=gameObject.AddComponent<UnityEngine.Video.VideoPlayer>();
+            var holder=new GameObject("Hay Rain video decoder");holder.transform.SetParent(transform,false);
+            movie=holder.AddComponent<UnityEngine.Video.VideoPlayer>();
             ConfigureMovie(movie,screen,path);
         }
         movie.prepareCompleted+=Ready;movie.loopPointReached+=Ended;movie.errorReceived+=Failed;
@@ -383,12 +445,14 @@ internal sealed class HayRainIntro : MonoBehaviour
         Debug.Log($"[HayRainIntro] handoff={reason} frame={lastFrame}");
         var next=dispatch;dispatch=null;Matching=hadFrame;
         double begin=Time.realtimeSinceStartupAsDouble;
-        try{next?.Invoke();}finally{Matching=false;Debug.Log($"[HayRainIntro] scene setup ms={(Time.realtimeSinceStartupAsDouble-begin)*1000:F1}");}
+        dispatching=this;
+        try{next?.Invoke();}finally{dispatching=null;Matching=false;Debug.Log($"[HayRainIntro] scene setup ms={(Time.realtimeSinceStartupAsDouble-begin)*1000:F1}");}
     }
     void Update(){
         if(!pile || pile!=HaystackDirector.ActiveLocalDirector || pile.IsVictory){dispatch=null;Destroy(gameObject);return;}
+        if(!finished && stagedRain && !stagedRain.PrepareStep())stagedRain.PrepareWeather();
         if(pendingFinish!=null){Finish(pendingFinish);return;}
-        if(finished){if(Time.unscaledTime-fadeStart>1.2f && !decay.isPlaying)Destroy(gameObject);return;}
+        if(finished){if(Time.unscaledTime-fadeStart>1.2f && !decay.isPlaying){ReleaseDecoder(true);Destroy(gameObject);}return;}
         if(started && movie && movie.isPlaying && movie.time>=5.8)
             RiftMouth.SprayBehindFilm(transform,pile);
         if(started && movie && movie.frame>=0 && lastFrame!=movie.frame){
@@ -415,7 +479,17 @@ internal sealed class HayRainIntro : MonoBehaviour
     }    void OnDestroy(){
         RiftMouth.CancelFilmSpray(transform);
         if(visibleIntro==this)visibleIntro=null;
-        if(movie){movie.prepareCompleted-=Ready;movie.loopPointReached-=Ended;movie.errorReceived-=Failed;movie.Stop();movie.targetTexture=null;}
-        if(screen){screen.Release();Destroy(screen);}
+        ReleaseDecoder(false);
+    }
+    void ReleaseDecoder(bool recycle){
+        if(movie){movie.prepareCompleted-=Ready;movie.loopPointReached-=Ended;movie.errorReceived-=Failed;movie.Stop();
+            if(recycle && decoderOwner && !preparedMovie){
+                movie.transform.SetParent(decoderOwner,false);
+                preparedMovie=movie;preparedScreen=screen;screen=null;
+                movie.Prepare();
+            }else movie.targetTexture=null;
+            movie=null;
+        }
+        if(screen){screen.Release();Destroy(screen);screen=null;}
     }
 }

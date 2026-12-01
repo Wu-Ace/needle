@@ -298,7 +298,9 @@ namespace NeedleInAHaystack
 			{
 				throw new InvalidDataException("Damaged cleared-hay data; the original file is retained.");
 			}
-			byte[] buffer = Convert.FromBase64String(packed.Substring(num + 1));
+			byte[] buffer;
+			try { buffer = Convert.FromBase64String(packed.Substring(num + 1)); }
+			catch (FormatException error) { throw new InvalidDataException("Invalid cleared-hay encoding.", error); }
 			byte[] array = new byte[result];
 			using (MemoryStream stream = new MemoryStream(buffer))
 			{
@@ -380,45 +382,35 @@ namespace NeedleInAHaystack
 			List<int> list = new List<int>();
 			using MemoryStream stream = new MemoryStream(buffer);
 			using DeflateStream deflateStream = new DeflateStream(stream, CompressionMode.Decompress);
-			using MemoryStream memoryStream = new MemoryStream();
-			try
+			byte[] chunk = new byte[8192];
+			long previous = 0;
+			ulong delta = 0;
+			int shift = 0;
+			int count;
+			while ((count = deflateStream.Read(chunk, 0, chunk.Length)) > 0)
 			{
-				deflateStream.CopyTo(memoryStream);
-			}
-			catch (Exception ex2) when (ex2 is IOException || ex2 is InvalidDataException)
-			{
-				throw new InvalidDataException("Damaged loose-hay data; the original file is retained.");
-			}
-			byte[] buffer2 = memoryStream.GetBuffer();
-			int num = (int)memoryStream.Length;
-			int num2 = 0;
-			long num3 = 0L;
-			while (num2 < num)
-			{
-				ulong num4 = 0uL;
-				int num5 = 0;
-				while (true)
+				for (int i = 0; i < count; i++)
 				{
-					if (num2 >= num || num5 > 63)
+					byte value = chunk[i];
+					// A delta between two 32-bit IDs fits in 33 zigzag bits.
+					if (shift == 28 && value > 31)
+						throw new InvalidDataException("Invalid loose-hay delta.");
+					delta |= (ulong)(value & 127) << shift;
+					if (value >= 128)
 					{
-						throw new InvalidDataException("Truncated loose-hay data; the original file is retained.");
+						shift += 7;
+						continue;
 					}
-					byte b = buffer2[num2++];
-					num4 |= (ulong)((long)(b & 0x7F) << num5);
-					if (b < 128)
-					{
-						break;
-					}
-					num5 += 7;
+					previous += (long)(delta >> 1) ^ -(long)(delta & 1);
+					if (previous < int.MinValue || previous > int.MaxValue)
+						throw new InvalidDataException("Invalid loose-hay ID.");
+					list.Add((int)previous);
+					delta = 0;
+					shift = 0;
 				}
-				long num6 = num3 + (long)((num4 >> 1) ^ (0L - (num4 & 1)));
-				if (num6 < int.MinValue || num6 > int.MaxValue)
-				{
-					throw new InvalidDataException("Damaged loose-hay data; the original file is retained.");
-				}
-				list.Add((int)num6);
-				num3 = num6;
 			}
+			if (shift != 0)
+				throw new InvalidDataException("Truncated loose-hay delta.");
 			return list;
 		}
 

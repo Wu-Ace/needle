@@ -9,6 +9,50 @@ public static class RecoveryWinterTrees
     static readonly Dictionary<Material, Material> materialsBySource = new Dictionary<Material, Material>();
     static readonly Dictionary<Texture, Texture2D> atlases = new Dictionary<Texture, Texture2D>();
 
+    static readonly Dictionary<Material, Material> natureMaterials = new Dictionary<Material, Material>();
+
+    internal static Material NatureMaterial(Material source)
+    {
+        if (!source || !source.shader) return source;
+        string shaderName = source.shader.name;
+        bool leaves = shaderName == "BK/VegetationLeaves";
+        bool trunk = shaderName == "BK/VegetationTrunk";
+        if (!leaves && !trunk && shaderName != "Workspace/Supplier Nature Surface") return source;
+        if (natureMaterials.TryGetValue(source, out var cached) && cached) return cached;
+        var shader = leaves || trunk ? RecoveryChristmas.OrnamentMaterials[0].shader : RecoveryShaderMigration.SurfaceShader;
+        if (!shader || !shader.isSupported) shader = RecoveryShaderMigration.SurfaceShader;
+        if (!shader) return source;
+
+        var material = new Material(shader) { name = source.name + " (nature surface)", enableInstancing = true };
+        string map = leaves ? "_Diffuse" : trunk ? "_MainTex" : "_BaseMap";
+        var color = source.GetColor(leaves ? "_MainColor" : trunk ? "_Color" : "_BaseColor");
+        if (trunk) color *= new Color(.68f, .52f, .39f);
+        color.a = 1f;
+        material.SetColor("_BaseColor", color);
+        material.SetTexture("_BaseMap", source.GetTexture(map));
+        material.SetTextureScale("_BaseMap", source.GetTextureScale(map));
+        material.SetTextureOffset("_BaseMap", source.GetTextureOffset(map));
+        if (material.HasProperty("_Cull")) material.SetFloat("_Cull", (float)UnityEngine.Rendering.CullMode.Off);
+        if (leaves)
+        {
+            var normal = source.GetTexture("_Normal");
+            if (normal)
+            {
+                material.SetTexture("_BumpMap", normal);
+                material.SetFloat("_BumpScale", source.GetFloat("_NormalPower"));
+                material.EnableKeyword("_NORMALMAP");
+            }
+            if (material.HasProperty("_Smoothness")) material.SetFloat("_Smoothness", 0.16f);
+            if (material.HasProperty("_AlphaClip")) material.SetFloat("_AlphaClip", 1f);
+            material.SetFloat("_Cutoff", source.GetFloat("_AlphaCutoff"));
+            material.EnableKeyword("_ALPHATEST_ON");
+            material.SetOverrideTag("RenderType", "TransparentCutout");
+            material.renderQueue = (int)UnityEngine.Rendering.RenderQueue.AlphaTest;
+        }
+        natureMaterials[source] = material;
+        return material;
+    }
+
     public static int VariantAt(Vector3 position)
     {
         // Mix local exposure with a smaller tree-to-tree variation.
@@ -26,10 +70,10 @@ public static class RecoveryWinterTrees
             return false;
 
         var key = (source, variant);
-        if (!meshes.TryGetValue(key, out winterMesh))
+        if (!meshes.TryGetValue(key, out winterMesh) || (!ReferenceEquals(winterMesh, null) && !winterMesh))
         {
             winterMesh = MakeWinterMesh(source, variant);
-            meshes.Add(key, winterMesh);
+            meshes[key] = winterMesh;
         }
         if (!winterMesh) return false;
 
@@ -46,7 +90,7 @@ public static class RecoveryWinterTrees
     {
         if (!source || !source.shader || !source.shader.isSupported ||
             source.shader.name == "BK/VegetationTrunk") return source;
-        if (materialsBySource.TryGetValue(source, out var cached)) return cached;
+        if (materialsBySource.TryGetValue(source, out var cached) && cached) return cached;
 
         var winter = new Material(source) { name = source.name + " (Winter canopy snow)" };
         // Use the foliage shader and all of its cutout settings. The recolored atlas
@@ -56,10 +100,10 @@ public static class RecoveryWinterTrees
         var sourceAtlas = source.HasProperty(map) ? source.GetTexture(map) : source.mainTexture;
         if (sourceAtlas)
         {
-            if (!atlases.TryGetValue(sourceAtlas, out var snowAtlas))
+            if (!atlases.TryGetValue(sourceAtlas, out var snowAtlas) || !snowAtlas)
             {
                 snowAtlas = RecolorAtlas(sourceAtlas);
-                atlases.Add(sourceAtlas, snowAtlas);
+                atlases[sourceAtlas] = snowAtlas;
             }
             if (winter.HasProperty(map)) winter.SetTexture(map, snowAtlas);
             else winter.mainTexture = snowAtlas;
@@ -71,45 +115,60 @@ public static class RecoveryWinterTrees
         }
         if (winter.HasProperty("_MainColor")) winter.SetColor("_MainColor", RecoveryWinterPalette.RicherMaterials ? new Color(.72f, 1f, .87f) : new Color(.94f, .98f, 1f));
         if (winter.HasProperty("_GradientColor")) winter.SetColor("_GradientColor", RecoveryWinterPalette.RicherMaterials ? new Color(.49f, .88f, .72f) : new Color(.78f, .87f, .94f));
+        // Dim the winter canopy while preserving the cutout alpha.
+        foreach (string property in new[] { "_MainColor", "_GradientColor", "_BaseColor", "_Color" })
+        {
+            if (!winter.HasProperty(property)) continue;
+            Color tint = winter.GetColor(property);
+            winter.SetColor(property, new Color(tint.r * .7f, tint.g * .7f, tint.b * .7f, tint.a));
+        }
         if (winter.HasProperty("_ColorVariationPower")) winter.SetFloat("_ColorVariationPower", 0f);
-        materialsBySource.Add(source, winter);
+        materialsBySource[source] = winter;
         Debug.Log($"[WinterTrees] {source.name}: preserve {source.shader.name} and mask atlas {sourceAtlas?.name}");
         return winter;
     }
 
     static Texture2D RecolorAtlas(Texture source)
     {
+        var copy = new Texture2D(source.width, source.height, TextureFormat.RGBA32, true)
+        {
+            name = source.name + " (snow, original alpha)",
+            wrapMode = source.wrapMode,
+            filterMode = source.filterMode,
+            anisoLevel = source.anisoLevel
+        };
+        // Sample the imported atlas at each mip so snow retains its cutout coverage at distance.
         var previous = RenderTexture.active;
-        var target = RenderTexture.GetTemporary(source.width, source.height, 0, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
-        try
+        for (int mip = 0; mip < copy.mipmapCount; mip++)
         {
-            Graphics.Blit(source, target);
-            RenderTexture.active = target;
-            var copy = new Texture2D(source.width, source.height, TextureFormat.RGBA32, true)
+            int width = Mathf.Max(1, source.width >> mip);
+            int height = Mathf.Max(1, source.height >> mip);
+            var target = RenderTexture.GetTemporary(width, height, 0, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
+            var sample = new Texture2D(width, height, TextureFormat.RGBA32, false);
+            try
             {
-                name = source.name + " (snow, original alpha)",
-                wrapMode = source.wrapMode,
-                filterMode = source.filterMode,
-                anisoLevel = source.anisoLevel
-            };
-            copy.ReadPixels(new Rect(0, 0, source.width, source.height), 0, 0, false);
-            var pixels = copy.GetPixels32();
-            for (int i = 0; i < pixels.Length; i++)
-            {
-                var pixel = pixels[i];
-                int light = (pixel.r * 54 + pixel.g * 183 + pixel.b * 19) / 256;
-                byte shade = (byte)(181 + light * 68 / 255);
-                pixels[i] = new Color32(shade, (byte)(shade + 3), (byte)(shade + 6), pixel.a);
+                Graphics.Blit(source, target);
+                RenderTexture.active = target;
+                sample.ReadPixels(new Rect(0, 0, width, height), 0, 0, false);
+                var pixels = sample.GetPixels32();
+                for (int i = 0; i < pixels.Length; i++)
+                {
+                    var pixel = pixels[i];
+                    int light = (pixel.r * 54 + pixel.g * 183 + pixel.b * 19) / 256;
+                    byte shade = (byte)(143 + light * 106 / 255);
+                    pixels[i] = new Color32(shade, (byte)(shade + 3), (byte)(shade + 6), pixel.a);
+                }
+                copy.SetPixels32(pixels, mip);
             }
-            copy.SetPixels32(pixels);
-            copy.Apply(true, true);
-            return copy;
+            finally
+            {
+                RenderTexture.active = previous;
+                RenderTexture.ReleaseTemporary(target);
+                Object.Destroy(sample);
+            }
         }
-        finally
-        {
-            RenderTexture.active = previous;
-            RenderTexture.ReleaseTemporary(target);
-        }
+        copy.Apply(false, true);
+        return copy;
     }
 
     static Mesh MakeWinterMesh(Mesh source, int variant)
@@ -149,11 +208,21 @@ public static class RecoveryWinterTrees
         }
         if (snowCount == 0) return null;
 
-        var mesh = Object.Instantiate(source);
+        var mesh = new Mesh
+        {
+            indexFormat = source.indexFormat,
+            vertices = vertices,
+            normals = source.normals,
+            tangents = source.tangents,
+            uv = source.uv,
+            colors32 = source.colors32,
+            bounds = bounds
+        };
         mesh.name = source.name + " (snow on canopy)";
         mesh.subMeshCount = surfaces.Length;
         for (int i = 0; i < surfaces.Length; i++)
             mesh.SetTriangles(surfaces[i], i, false);
+        mesh.RecalculateBounds();
         return mesh;
     }
 }

@@ -16,7 +16,7 @@ namespace RecoveryTikTok
   [Serializable] class Payload {public string command,@event;public Data data;}
   [Serializable] class Data {public string interaction_id,play_id,instruction,trigger_avatar_url,trigger_nick_name,trigger_encrypted_id,comment_text;public int count;public Ack ack_data;}
   [Serializable] class Ack {public string interaction_id;public bool result;public long ack_timestamp;}
-  sealed class Result {public bool Completed,Success;public int Deliveries=1;}
+  sealed class Result {public bool Completed,Success;public int Accepted; public string Route,Viewer;}
   ClientWebSocket socket;CancellationTokenSource cancel;
   readonly ConcurrentQueue<string> incoming=new ConcurrentQueue<string>();
   readonly Queue<Message> outgoing=new Queue<Message>();
@@ -24,19 +24,22 @@ namespace RecoveryTikTok
   const int ReceiptLimit = 4096;
   readonly Queue<string> receiptOrder = new Queue<string>();
   SessionReceiptArchive archive;
-  bool ReserveReceipt(string id)
+  bool GetReceipt(string id, out Result receipt)
   {
+   if(results.TryGetValue(id,out receipt))return true;
    try {
-    if(archive != null && archive.TryGet(id,out bool previous)){AckFor(id,previous);return false;}
+    receipt=new Result();
+    if(archive != null && archive.TryGet(id,out receipt.Success,out receipt.Accepted,out receipt.Route,out receipt.Viewer))receipt.Completed=true;
     if(results.Count >= ReceiptLimit){
      string oldest=receiptOrder.Peek();
      var record=results[oldest];
      if(!record.Completed)throw new InvalidOperationException("Receipt still pending");
      if(archive==null)archive=new SessionReceiptArchive();
-     archive.Add(oldest,record.Success);
+     archive.Add(oldest,record.Success,record.Accepted,record.Route,record.Viewer);
      receiptOrder.Dequeue();
      results.Remove(oldest);
     }
+    results.Add(id,receipt);
     receiptOrder.Enqueue(id);
     return true;
    } catch(Exception error){
@@ -103,12 +106,20 @@ namespace RecoveryTikTok
     if(m.type=="DISCONNECT"){BeginClose(false);continue;}
     if(!Authenticated||closing||m.type!="GAME_COMMAND"||m.payload==null||m.payload.command!="TRIGGER_EFFECT"||m.payload.data==null)continue;
     var d=m.payload.data;if(string.IsNullOrEmpty(d.interaction_id)||d.interaction_id.Length>160)continue;
-    Result result;if(results.TryGetValue(d.interaction_id,out result)){if(result.Completed)AckFor(d.interaction_id,result.Success);else result.Deliveries=Math.Min(32,result.Deliveries+1);continue;}
-    // Keep interaction IDs for this session so retries cannot grant a gift twice.
-    if(!ReserveReceipt(d.interaction_id))continue;
-    result=new Result();results.Add(d.interaction_id,result);
-    Action<bool> complete=ok=>{if(result.Completed)return;result.Completed=true;result.Success=ok;for(int n=0;n<result.Deliveries;n++)AckFor(d.interaction_id,ok);};
-    if(d.play_id!=play){complete(false);continue;}
+    if(d.play_id!=play){AckFor(d.interaction_id,false);continue;}
+    if(!GetReceipt(d.interaction_id,out var result))continue;
+    Routes.TryGetValue(d.instruction??"",out var route);
+    string viewer=d.trigger_encrypted_id??string.Empty;
+    if(result.Completed){
+     if(result.Accepted==0){AckFor(d.interaction_id,result.Success);continue;}
+     if(route!=result.Route || viewer!=result.Viewer || d.count<1){AckFor(d.interaction_id,false);continue;}
+     if(d.count<=result.Accepted){AckFor(d.interaction_id,true);continue;}
+    }
+    int copies=d.count-result.Accepted;
+    Action<bool> complete=ok=>{
+     if(ok || result.Accepted==0){result.Completed=true;result.Success=ok;}
+     AckFor(d.interaction_id,ok);
+    };
     if (!panel) panel = FindFirstObjectByType<RecoveryGiftPanel>();
     var pile=NeedleInAHaystack.Gameplay.HaystackDirector.ActiveLocalDirector;
     if (panel && (string.Equals(d.instruction, "AudienceLike", StringComparison.OrdinalIgnoreCase) ||
@@ -119,7 +130,7 @@ namespace RecoveryTikTok
         continue;
     }
     if(!panel||!pile||!pile.IsServer||pile.IsVictory||d.count<1||
-       !Routes.TryGetValue(d.instruction??"",out var route)){complete(false);continue;}
+       route==null){complete(false);continue;}
     try
     {
         var sender=new Newtonsoft.Json.Linq.JObject
@@ -130,13 +141,15 @@ namespace RecoveryTikTok
         };
         var payload=new Newtonsoft.Json.Linq.JObject
         {
-            ["event_id"]=d.interaction_id,
-            ["count"]=d.count,
+            ["event_id"]=result.Accepted==0 ? d.interaction_id : new string('~',161)+d.count.ToString(System.Globalization.CultureInfo.InvariantCulture)+"/"+d.interaction_id,
+            ["count"]=copies,
             ["sender"]=sender
         };
-        bool accepted=panel.QueueCopies(route,payload.ToString(Newtonsoft.Json.Formatting.None),d.count,
-            liveGift: !RecoveryIsolation.ReviewRun);
-        if(accepted) pile.RecordWheelGifter(string.IsNullOrWhiteSpace(d.trigger_encrypted_id) ?
+        bool accepted=panel.QueueCopies(route,payload.ToString(Newtonsoft.Json.Formatting.None),copies,
+            liveGift: !RecoveryIsolation.ReviewRun, liveBatchId: d.interaction_id, liveBatchTotal: d.count);
+        bool first=result.Accepted==0;
+        if(accepted){result.Accepted=d.count;result.Route=route;result.Viewer=viewer;}
+        if(accepted && first) pile.RecordWheelGifter(string.IsNullOrWhiteSpace(d.trigger_encrypted_id) ?
             (string.IsNullOrWhiteSpace(d.trigger_nick_name) ? null : "name:"+d.trigger_nick_name) : "id:"+d.trigger_encrypted_id);
         complete(accepted);
     }
@@ -197,11 +210,14 @@ namespace RecoveryTikTok
   async void BeginClose(bool normalExit)
   {
    if(closing)return;closing=true;End();
+   // A stalled Studio connection must not keep the player alive during shutdown.
+   using var closeDeadline = new CancellationTokenSource(TimeSpan.FromSeconds(4));
+   using var abortOnTimeout = closeDeadline.Token.Register(() => socket?.Abort());
    try{
     if(sending!=null)await sending;
     while(outgoing.Count>0&&socket.State==WebSocketState.Open)await Send(outgoing.Dequeue());
     if(normalExit&&socket!=null&&socket.State==WebSocketState.Open)await Send(new Message{type="DISCONNECT",reason_code=101,reason="GAME_EXIT",message="Game closed",timestamp=Now()});
-    if(socket!=null&&socket.State==WebSocketState.Open)await socket.CloseOutputAsync(WebSocketCloseStatus.NormalClosure,"Session ended",CancellationToken.None);
+    if(socket!=null&&socket.State==WebSocketState.Open)await socket.CloseOutputAsync(WebSocketCloseStatus.NormalClosure,"Session ended",closeDeadline.Token);
    }catch(Exception){}
    if(quitting){quitAllowed=true;Application.Quit();}
   }

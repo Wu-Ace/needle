@@ -41,7 +41,7 @@ namespace NeedleInAHaystack
 			NeedleRunSaveData needleRun = slot.needleRun;
 			if (needleRun != null)
 			{
-				if (needleRun.pileScaleVersion <= 10 && needleRun.hayDistributionVersion <= 1)
+				if (needleRun.pileScaleVersion <= 11 && needleRun.hayDistributionVersion <= 1)
 				{
 					return needleRun.competitiveCargoVersion > 1;
 				}

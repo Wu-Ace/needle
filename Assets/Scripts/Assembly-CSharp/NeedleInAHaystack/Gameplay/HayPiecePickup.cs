@@ -600,11 +600,13 @@ namespace NeedleInAHaystack.Gameplay
 
 		internal bool IsMinimalPhysicsSettled => minimalPhysicsSettled;
 
+		private bool IsPlainHayBale => IsHayBale && !IsNeedle && !IsPackaged && !IsComposted;
+
 		public override bool IsAvailableAsHandheld
 		{
 			get
 			{
-				if (!shredderIntake.Value)
+				if (!IsPlainHayBale && !shredderIntake.Value)
 				{
 					return !IsSecuredInWheelbarrow;
 				}
@@ -2065,7 +2067,7 @@ namespace NeedleInAHaystack.Gameplay
 			{
 				return false;
 			}
-			if (IsFallenChunk)
+			if (IsPlainHayBale || IsFallenChunk)
 			{
 				return false;
 			}

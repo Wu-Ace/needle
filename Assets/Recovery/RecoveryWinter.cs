@@ -145,8 +145,11 @@ public sealed class RecoveryWinter : MonoBehaviour
             sun.color = Color.Lerp(sun.color, RecoveryWinterPalette.Enabled ? new Color(1f, .89f, .76f) : new Color(.87f, .94f, 1f), .35f);
             if (sunnyFarm)
             {
-                sun.color = new Color(1f, .97f, .89f);
-                sun.intensity = Mathf.Max(2.25f, sun.intensity);
+                // Farm daylight measured at the Physics Hay forward pass (linear RGB).
+                sun.useColorTemperature = false;
+                sun.color = new Color(1f, 1.0918505f / 1.86f, .6144394f / 1.86f).gamma;
+                sun.transform.rotation = Quaternion.LookRotation(-new Vector3(.3688881f, .5843049f, .7228483f));
+                sun.intensity = 1.86f;
                 sun.shadowStrength = .34f;
             }
             else if (RecoveryWinterPalette.Enabled && sun.shadows != LightShadows.None)
@@ -188,7 +191,10 @@ public sealed class RecoveryWinter : MonoBehaviour
             var renderer = go.GetComponent<ParticleSystemRenderer>();
             renderer.shadowCastingMode = ShadowCastingMode.Off;
             renderer.maxParticleSize = .012f;
-            RecoveryWeatherArt.Replace(renderer, "Weather/Snow");
+            if (scene.name == "Lobby")
+                renderer.enabled = false;
+            else
+                RecoveryWeatherArt.Replace(renderer, "Weather/Snow");
 
             var random = new System.Random(2411);
             for (int i = 0; i < offsets.Length; ++i)
@@ -219,6 +225,13 @@ public sealed class RecoveryWinter : MonoBehaviour
             p.y = Mathf.Repeat(p.y + half, width) - half;
             p.z = Mathf.Repeat(p.z + half, width) - half;
             snowParticles[i].position = offsets[i] = p;
+        }
+        if (scene.name != "Lobby" && flakes.TryGetComponent<ParticleSystemRenderer>(out var snowRenderer))
+        {
+            var material = snowRenderer.sharedMaterial;
+            if (!material || !material.shader || !material.shader.isSupported ||
+                material.shader.name == "Hidden/InternalErrorShader")
+                RecoveryWeatherArt.Replace(snowRenderer, "Weather/Snow");
         }
         flakes.SetParticles(snowParticles, snowParticles.Length);
     }

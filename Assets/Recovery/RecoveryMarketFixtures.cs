@@ -11,7 +11,6 @@ internal static class RecoveryMarketFixtures
         tool == HayTool.Blower || tool == HayTool.Dynamite || tool == HayTool.Bomb ||
         tool == HayTool.Bucket || tool == HayTool.Wheelbarrow || tool == HayTool.Fan;
     internal static Transform ReadyShop { get; private set; }
-    internal const string SignName="Farm market waypost";
     internal const string SampleName="Merchandise";
     static readonly Dictionary<string,Material> finishes=new Dictionary<string,Material>();
     internal static Material Finish(string hex)
@@ -69,12 +68,6 @@ internal static class RecoveryMarketFixtures
 
     static void RefreshPromptLanguage()
     {
-        foreach(var badge in prizeBadges){
-            if(!badge)continue;
-            var info=badge.GetComponentInChildren<TextMeshPro>();
-            int index=System.Array.IndexOf(prizeBadges,badge);
-            if(info)info.text=PrizeDescription(sectorPrize[index],GameLocalization.CurrentCode.StartsWith("zh"));
-        }
         UpdatePrompt(lastPrompt.near, lastPrompt.credits, lastPrompt.rental, lastPrompt.automatic);
     }
     static readonly System.Collections.Generic.Dictionary<string,string[]> SpinPrompts = new(){
@@ -189,17 +182,6 @@ internal static class RecoveryMarketFixtures
             label.fontStyle=FontStyle.Bold;
             label.characterSize=id==2?.052f:id==4?.050f:.036f;
             label.text=(id==5?RecoveryDrawPrize.Title(id,GameLocalization.CurrentCode.StartsWith("zh"))+"\n":"")+(sectorPercent[i]+"%");
-            var info=new GameObject("Prize effect").AddComponent<TextMeshPro>();
-            info.transform.SetParent(badge,false);
-            bool left=id==4;
-            info.rectTransform.pivot=new Vector2(left?1:0,.5f);
-            info.rectTransform.sizeDelta=new Vector2(2.6f,.52f);
-            info.transform.localPosition=new Vector3(left?-.48f:.48f,0,-.045f);
-            info.font=GameUiTypography.MainFont;
-            GameUiTypography.Apply(info);
-            info.fontSize=id==5?1.18f:1.65f;
-            info.alignment=left?TextAlignmentOptions.Right:TextAlignmentOptions.Left;
-            info.text=PrizeDescription(id,GameLocalization.CurrentCode.StartsWith("zh"));
             prizeBadges[i]=badge;
             edge+=SectorDegrees(i);
         }
@@ -296,19 +278,6 @@ internal static class RecoveryMarketFixtures
         }
         Started=Time.time;
     }
-    static void Lettering(Transform board)
-    {
-        var face = new GameObject("Localized market lettering");
-        face.transform.SetParent(board, false);
-        face.transform.localPosition = new Vector3(0, 0, -.103f);
-        face.AddComponent<RecoveryMarketWaypostLabel>();
-    }
-        static Transform Board(Transform root,Vector3 position,Vector3 towards)
-    {
-        var b=new GameObject("Painted timber board").transform;b.SetParent(root,false);b.position=position;
-        b.rotation=Quaternion.LookRotation(-towards,Vector3.up);
-        Box(b,"Sawn plank",Vector3.zero,new Vector3(2.0f,.48f,.19f),"795039");Lettering(b);var reverse=new GameObject("Reverse face").transform;reverse.SetParent(b,false);reverse.localRotation=Quaternion.Euler(0,180,0);Lettering(reverse);return b;
-    }
     internal static void PlaceByHay(Transform market,HaystackDirector director)
     {
         if(market.Find("Hayfield market placement") || !PlayerSpawnPoint.TryGetPose(0,market.gameObject.scene,out var spawn))return;
@@ -390,33 +359,6 @@ internal static class RecoveryMarketFixtures
         foreach (var upgrade in market.GetComponentsInChildren<HayGloveUpgradeStationMarker>(true))
             upgrade.gameObject.SetActive(false);
         Debug.Log("[EquipmentShop] Walk-in shelter ready; existing market stations=" + displays.Count);
-    }
-    internal static void Sign(Transform market,HaystackDirector director)
-    {
-        if(market.Find(SignName)||!PlayerSpawnPoint.TryGetPose(0,market.gameObject.scene,out var spawn))return;
-        Vector3 forward=Vector3.ProjectOnPlane(spawn.rotation*Vector3.forward,Vector3.up).normalized;
-
-        var point=spawn.position+forward*4.6f;
-        var eye=spawn.position+Vector3.up*1.55f;
-        foreach(float angle in new[]{0f,-25f,25f,-48f,48f,-75f,75f,-105f,105f,180f}){
-            var candidate=spawn.position+Quaternion.AngleAxis(angle,Vector3.up)*forward*4.6f;
-            var delta=candidate+Vector3.up*1.9f-eye;
-            if(Physics.Raycast(eye,delta.normalized,delta.magnitude,-1,QueryTriggerInteraction.Ignore))continue;
-            point=candidate;break;
-        }
-        point = spawn.position + forward * 3f + Vector3.Cross(forward, Vector3.up) * 2.5f;
-        foreach(var hit in Physics.RaycastAll(point+Vector3.up*35,Vector3.down,80,-1,QueryTriggerInteraction.Ignore))
-            if(hit.collider is TerrainCollider){point.y=hit.point.y;break;}
-        var s=new GameObject(SignName).transform;s.SetParent(market,true);s.position=point;
-        Box(s,"Cedar post",new Vector3(0,1.06f,0),new Vector3(.19f,2.12f,.19f),"966943");
-        Box(s,"Cedar crown",new Vector3(0,2.76f,0),new Vector3(.19f,.40f,.19f),"966943");
-        Board(s,point+Vector3.up*2.34f,Vector3.ProjectOnPlane(spawn.position-point,Vector3.up).normalized);
-
-        Vector3 toMarket=Vector3.ProjectOnPlane(market.position-point,Vector3.up).normalized;
-        var arm=new GameObject("Market arrow").transform;arm.SetParent(s,false);arm.localPosition=Vector3.up*2.94f;
-        arm.rotation=Quaternion.LookRotation(toMarket,Vector3.up);
-        Box(arm,"Carved shaft",Vector3.forward*.12f,new Vector3(.18f,.15f,1.05f),"D8A24D");
-        for(int i=-1;i<=1;i+=2){var wing=Box(arm,"Arrow wing",new Vector3(i*.15f,0,.59f),new Vector3(.14f,.15f,.53f),"D8A24D");wing.localRotation=Quaternion.Euler(0,-i*37,0);}
     }
     internal static void DressCounter(Transform counter)
     {
@@ -501,38 +443,5 @@ internal static class RecoveryMarketFixtures
         name.characterSize = .025f;
         name.color = new Color(1f,.94f,.78f);
         name.text = tool.ToString().ToUpperInvariant();
-    }
-}
-
-internal sealed class RecoveryMarketWaypostLabel : MonoBehaviour
-{
-    TextMeshPro label;
-    string locale;
-
-    void Awake()
-    {
-        label = gameObject.AddComponent<TextMeshPro>();
-        label.rectTransform.sizeDelta = new Vector2(1.85f, .43f);
-        label.alignment = TextAlignmentOptions.Center;
-        label.fontSize = 3;
-        label.enableAutoSizing = true;
-        label.fontSizeMin = 1.1f;
-        label.fontSizeMax = 3;
-        label.textWrappingMode = TextWrappingModes.Normal;
-        label.color = new Color(1f, .94f, .77f);
-        Refresh();
-    }
-
-    void LateUpdate()
-    {
-        if (locale != GameLocalization.CurrentCode)
-            Refresh();
-    }
-
-    void Refresh()
-    {
-        locale = GameLocalization.CurrentCode;
-        label.text = FarmHudCopy.DrawSign;
-        GameUiTypography.Apply(label);
     }
 }

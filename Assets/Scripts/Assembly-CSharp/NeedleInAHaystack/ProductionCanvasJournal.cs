@@ -124,7 +124,8 @@ namespace NeedleInAHaystack
 			{
 				int type=journalPage*JournalPageSize+slot;
 				if(type>=total) break;
-				bool owned=journalAlbum.Contains(type);
+				int quantity = journalAlbum.Quantity(type);
+				bool owned = quantity > 0;
 				var row=JournalRect(journalRows,"Needle "+type,(slot%2)*.51f, .81f-(slot/2)*.20f,.49f,.18f);
 				var divider = JournalRect(row,"Divider",.03f,0,.93f,.012f);
 				divider.gameObject.AddComponent<Image>().color = new Color(1f,1f,1f,.15f);
@@ -133,8 +134,9 @@ namespace NeedleInAHaystack
 				if (!owned && icon.sprite) icon.sprite = JournalGrayIcon(icon.sprite);
 				icon.enabled=icon.sprite!=null;
 				icon.preserveAspect=true;
-				var name = JournalText(JournalRect(row,"Name",.20f,.12f,.78f,.76f),NeedleTypeCatalog.Name(type),30,TextAlignmentOptions.MidlineLeft);
-				name.color = owned ? Color.white : (Color)new Color32(172,172,172,255);
+				var name = JournalText(JournalRect(row,"Name",.20f,.12f,.59f,.76f),NeedleTypeCatalog.Name(type),30,TextAlignmentOptions.MidlineLeft);
+				var amount = JournalText(JournalRect(row,"Quantity",.79f,.12f,.19f,.76f),"×" + quantity.ToString(GameLocalization.Culture),26,TextAlignmentOptions.MidlineRight);
+                amount.color = name.color = owned ? Color.white : (Color)new Color32(172,172,172,255);
 
 			}
 		}

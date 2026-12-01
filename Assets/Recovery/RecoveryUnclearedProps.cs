@@ -6,12 +6,19 @@ public static class RecoveryUnclearedProps {
  static Material fabric,wood,white,black;
  static Material Mat(string name,Color color){var m=new Material(Shader.Find("Universal Render Pipeline/Lit")){name=name};m.SetColor("_BaseColor",color);return m;}
  static void Box(Transform parent,string name,Vector3 pos,Vector3 size,Material mat){var go=GameObject.CreatePrimitive(PrimitiveType.Cube);go.name=name;Object.Destroy(go.GetComponent<Collider>());go.transform.SetParent(parent,false);go.transform.localPosition=pos;go.transform.localScale=size;go.GetComponent<Renderer>().sharedMaterial=mat;}
- public static void Refresh(){
+ public static void Refresh(){foreach(var t in Object.FindObjectsByType<Transform>(FindObjectsInactive.Include,FindObjectsSortMode.None)) RefreshOne(t);}
+ public static System.Collections.IEnumerator RefreshOverFrames(){
+ double sliceStart=Time.realtimeSinceStartupAsDouble;
  foreach(var t in Object.FindObjectsByType<Transform>(FindObjectsInactive.Include,FindObjectsSortMode.None)){
- string n=t.name.ToLowerInvariant();bool piano=n.StartsWith("piano");if(!piano&&!n.Contains("mattress"))continue;
+ if(Time.realtimeSinceStartupAsDouble-sliceStart>=.001){yield return null;sliceStart=Time.realtimeSinceStartupAsDouble;}
+ if(t) RefreshOne(t);
+ }
+ }
+ static void RefreshOne(Transform t){
+ string n=t.name;bool piano=n.StartsWith("piano",System.StringComparison.OrdinalIgnoreCase);if(!piano&&n.IndexOf("mattress",System.StringComparison.OrdinalIgnoreCase)<0)return;
  bool nested=false;for(var p=t.parent;p;p=p.parent)if(p.name.ToLowerInvariant().Contains("mattress")||p.name.ToLowerInvariant().StartsWith("piano"))nested=true;
- if(nested||!done.Add(t.GetInstanceID()))continue;var rs=t.GetComponentsInChildren<Renderer>(true);if(rs.Length==0)continue;
- var b=rs[0].bounds;foreach(var r in rs)b.Encapsulate(r.bounds);if(b.size.sqrMagnitude<.001f)continue;
+ if(nested||!done.Add(t.GetInstanceID()))return;var rs=t.GetComponentsInChildren<Renderer>(true);if(rs.Length==0)return;
+ var b=rs[0].bounds;foreach(var r in rs)b.Encapsulate(r.bounds);if(b.size.sqrMagnitude<.001f)return;
  if(!fabric){fabric=Mat("Independent woven teal",new Color(.22f,.48f,.46f));wood=Mat("Independent dark timber",new Color(.18f,.08f,.04f));white=Mat("Independent ivory",new Color(.9f,.88f,.74f));black=Mat("Independent ebony",new Color(.025f,.025f,.025f));}
  var root=new GameObject("Cleared primitive replacement").transform;root.position=b.center;root.SetParent(t,true);
  // Work in world bounds, then retain relative motion with the original actor.
@@ -22,4 +29,3 @@ public static class RecoveryUnclearedProps {
  foreach(var r in rs)r.enabled=false;Debug.Log("[ClearedProps] Independent replacement: "+t.name);
  }
  }
-}

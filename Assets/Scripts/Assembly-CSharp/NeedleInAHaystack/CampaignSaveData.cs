@@ -42,6 +42,7 @@ namespace NeedleInAHaystack
 		public int money;
 
 		public int runSeed;
+        public int skyPalette;
 		public int streamerAvatar;
 
 		public int generationVersion = 1;

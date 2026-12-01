@@ -34,7 +34,10 @@ public sealed class RecoveryCollectibleHayRain : MonoBehaviour
         var heap = pile.PhysicsHay;
 
         float budgetRadius = Mathf.Clamp(pile.DomeRadius * .19f, 2.5f, 4.5f);
-        int previousBatch = Mathf.CeilToInt(heap.PiecesPerCubicMetre * Mathf.PI * budgetRadius * budgetRadius * 3f) * SummitGrowthMultiplier;
+        float radius = Mathf.Max(1f, pile.DomeRadius);
+        float volume = (2f / 3f) * Mathf.PI * radius * radius * Mathf.Max(.5f, pile.DomeHeight);
+        float piecesPerCubicMetre = heap?.PiecesPerCubicMetre ?? pile.TotalHayPieces / volume;
+        int previousBatch = Mathf.CeilToInt(piecesPerCubicMetre * Mathf.PI * budgetRadius * budgetRadius * 3f) * SummitGrowthMultiplier;
         SummitTarget = Mathf.RoundToInt(previousBatch * (duration / PreviousGrowthSeconds));
         int waves = Mathf.CeilToInt(duration * 17f);
         float growthWindow = duration * .84f;
@@ -50,7 +53,7 @@ public sealed class RecoveryCollectibleHayRain : MonoBehaviour
             {
                 float fraction=dueWave/(float)waves;
                 int increment=(dueWave==waves?SummitTarget:Mathf.RoundToInt(SummitTarget*fraction*(.20f+.80f*fraction)))-SummitPieces;
-                SummitPieces += pile.GrowHayRainPileServer(increment, random);
+                SummitPieces += RecoveryYeetCannon.Deposit(pile, sender, () => pile.GrowHayRainPileServer(increment, random));
                 if(sender != null) sender.Added = SummitPieces;
                 completedWave = dueWave;
             }

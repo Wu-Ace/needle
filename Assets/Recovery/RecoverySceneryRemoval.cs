@@ -17,7 +17,7 @@ public sealed class RecoverySceneryRemoval : MonoBehaviour
             name == "Automation Shop Computer" || name == "Online Shop Computer" ||
             name == "Completion Leaderboard" || name == "Free Play Contract Board" ||
             name == "Free Play Needle Collection Board" || name == "Shed Loot A" || name == "Shed Loot B" ||
-            name == "Main Menu Barn (Move Me)" ||
+            name == "Main Menu Barn (Move Me)" || NeedleInAHaystack.FoliageContentPolicy.IsGroundBush(name) ||
             (name.StartsWith("Independent replacement ") && !name.Contains("Mountain"));
     }
 
@@ -68,7 +68,6 @@ public sealed class RecoverySceneryRemoval : MonoBehaviour
                 if (!hasFan && template) HayToolStationMarker.CreateFanDisplay(market, template.InteractionCollider);
             }
             RecoveryMarketFixtures.PlaceByHay(market,director);
-            RecoveryMarketFixtures.Sign(market,director);
             RecoveryMarketFixtures.BuildShop(market);
         }
         var layout = market.Find("Hayfield market placement");

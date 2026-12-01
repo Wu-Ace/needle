@@ -119,7 +119,7 @@ namespace NeedleInAHaystack
 				emit.angularVelocity3D = Random.insideUnitSphere * 720f;
 				emit.startColor = HayTones[Random.Range(0, HayTones.Length)];
 				emit.startLifetime = Random.Range(1f, 1.6f);
-				straws.Emit(emit, 1);
+				HayVisualBudget.Emit(straws, emit, 1, true);
 			}
 		}
 

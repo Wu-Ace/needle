@@ -9,6 +9,16 @@ internal sealed class RecoveryDrawPrize : MonoBehaviour
 {
     HaystackDirector farm;
     PhysicsPlayerController host;
+    const float BaleShowSeconds = 2f;
+    const float BaleFallSeconds = 1.55f;
+    const float BaleDropHeight = 8f;
+    float baleBottomOffset;
+    Vector3 baleCameraOffset;
+    float baleStarted;
+    int baleGeneration;
+    internal bool IsBaleDrop => kind == 5;
+    internal bool IsTrain => kind == 2;
+
     const float BombPrizeSeconds = 10f;
     const float TrainAimSeconds = 3f;
     Vector3 trainStart;
@@ -93,11 +103,81 @@ internal sealed class RecoveryDrawPrize : MonoBehaviour
         obj.transform.SetParent(farm.transform,false);
         var prize=obj.AddComponent<RecoveryDrawPrize>();
         prize.farm=farm; prize.host=player; prize.kind=kind; prize.start=Time.time;
+        if (prize.IsBaleDrop)
+        {
+            prize.BeginBaleDrop();
+            active = prize;
+            return prize;
+        }
         prize.marker=prize.Part(obj.transform,PrimitiveType.Cylinder,"Landing marker",Vector3.zero,new Vector3(2,.045f,2),"FFC338");
         prize.marker.gameObject.SetActive(false);
         active=prize;
         return prize;
     }
+    void BeginBaleDrop()
+    {
+        target = farm.GetPrizeBaleLanding();
+        Vector3 towardWheel = Vector3.ProjectOnPlane(host.transform.position - target, Vector3.up).normalized;
+        if (towardWheel.sqrMagnitude < .01f) towardWheel = Vector3.back;
+        baleCameraOffset = towardWheel * 9f + Vector3.Cross(Vector3.up, towardWheel) * 8f + Vector3.up * 8f;
+        baleGeneration = farm.GiftPileGeneration;
+        baleStarted = Time.unscaledTime;
+        model = new GameObject("Giant prize bale").transform;
+        model.SetParent(transform, false);
+        var prefab = Resources.Load<GameObject>("machineremakes/CompostBale");
+        if (prefab)
+        {
+            Transform bale = Instantiate(prefab, model, false).transform;
+            var renderers = bale.GetComponentsInChildren<Renderer>();
+            Bounds bounds = renderers[0].bounds;
+            foreach (var renderer in renderers) bounds.Encapsulate(renderer.bounds);
+            bale.localScale *= 4f / Mathf.Max(bounds.size.x, bounds.size.z);
+
+            bounds = renderers[0].bounds;
+            foreach (var renderer in renderers) bounds.Encapsulate(renderer.bounds);
+            bale.position += model.position - bounds.center;
+            baleBottomOffset = bounds.extents.y;
+        }
+        else
+        {
+            baleBottomOffset = 1.43f;
+            Box("Pressed straw", Vector3.zero, new Vector3(4f, 2.8f, 3f), "DCB55B");
+            Box("Twine", Vector3.left * 1.15f, new Vector3(.09f, 2.86f, 3.06f), "805E32");
+            Box("Twine", Vector3.right * 1.15f, new Vector3(.09f, 2.86f, 3.06f), "805E32");
+        }
+        model.position = target + Vector3.up * (baleBottomOffset + BaleDropHeight);
+    }
+
+    void UpdateBaleDrop()
+    {
+        if (baleGeneration != farm.GiftPileGeneration)
+        {
+            finished = true;
+            Destroy(gameObject);
+            return;
+        }
+
+        float age = Time.unscaledTime - baleStarted;
+        if (!hit)
+        {
+            float progress = Mathf.Clamp01(age / BaleFallSeconds);
+            target.y = farm.ClearingSurface(target);
+            model.position = target + Vector3.up * (baleBottomOffset + BaleDropHeight * (1f - progress * progress));
+            if (progress >= 1f)
+            {
+                hit = true;
+                farm.LandPrizeBale(target);
+                model.gameObject.SetActive(false);
+            }
+        }
+
+        if (age >= BaleShowSeconds)
+        {
+            finished = true;
+            Destroy(gameObject);
+        }
+    }
+
     Transform Part(Transform root,PrimitiveType type,string name,Vector3 pos,Vector3 size,string color){
         var obj=GameObject.CreatePrimitive(type);
         obj.name=name; obj.GetComponent<Collider>().enabled=false;
@@ -187,6 +267,11 @@ internal sealed class RecoveryDrawPrize : MonoBehaviour
     }    void Update(){
         if(!farm || !host || !farm.ClearingFarm || farm.IsVictory || farm.IsPileResetting){Destroy(gameObject);return;}
         if(finished){if(pending==0)Destroy(gameObject);return;}
+        if (IsBaleDrop)
+        {
+            UpdateBaleDrop();
+            return;
+        }
         float age=Time.time-start;
         if(age<0)return;
         bool input=host.AcceptGameplayInput && !host.IsCollapsed && Mouse.current!=null;
@@ -317,7 +402,8 @@ internal sealed class RecoveryDrawPrize : MonoBehaviour
                 part.velocity=outward*radius*Random.Range(1.1f,2.4f)+Vector3.up*vy;
                 part.startLifetime=2f*vy/strawGravity;
             }
-            (straw?strawBurst:dustBurst).Emit(part,1);
+            if (straw) HayVisualBudget.Emit(strawBurst, part, 1);
+            else dustBurst.Emit(part, 1);
         }
     }
     IEnumerator Bomb(Vector3 from,Vector3 to){
@@ -330,6 +416,8 @@ internal sealed class RecoveryDrawPrize : MonoBehaviour
         float effectRadius=originalRadius*3f;
         int cleared=farm.RemoveHaySphereServer(to,clearRadius,host.OwnerClientId);
         removed+=cleared;
+        if (kind == 4 && farm.IsServer)
+            LivingExplosionDamage.ApplyFarmPrizeServer(farm.gameObject.scene, to, originalRadius);
         Vector3 burst=to+Vector3.up*.25f;
         GameplayEventSfx.PlayWorld(GameplaySfxEvent.Explosion,burst,volumeScale:.42f);
         ExplosionFlashPresentation.PlayAirstrikeAccent(burst,effectRadius*.64f);
@@ -391,7 +479,17 @@ internal sealed class RecoveryDrawPrize : MonoBehaviour
     void OnDestroy(){if(kind==4 && model)Destroy(model.gameObject);if(active==this)active=null;Debug.Log("[DrawPrize] kind="+kind+" cleared="+removed+" finished="+finished);}
     internal static bool Frame(PhysicsPlayerController player,Transform view){
         var prize=active;
-        if(!prize || prize.host!=player || !prize.model || (!prize.model.gameObject.activeSelf && !(prize.kind==2 && prize.committed)) || prize.finished)return false;
+        if (!prize || prize.host != player || !prize.model || prize.finished) return false;
+        if (prize.IsBaleDrop)
+        {
+            Vector3 landing = prize.target;
+            Vector3 shot = landing + prize.baleCameraOffset;
+            shot.y = Mathf.Max(shot.y, prize.Surface(shot).y + 2f);
+            Vector3 subject = Vector3.Lerp(landing + Vector3.up, prize.model.position, .65f);
+            view.SetPositionAndRotation(shot, Quaternion.LookRotation(subject - shot));
+            return true;
+        }
+        if (!prize.model.gameObject.activeSelf && !(prize.kind == 2 && prize.committed)) return false;
         Vector3 eye,focus;
         if(prize.kind==1){
             var plane=prize.model;

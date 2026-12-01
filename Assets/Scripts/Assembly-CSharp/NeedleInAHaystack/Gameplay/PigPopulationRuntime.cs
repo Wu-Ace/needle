@@ -174,7 +174,7 @@ namespace NeedleInAHaystack.Gameplay
 					bool visitsDome = needlePigSaveData.visitsDome;
 					NetworkObject networkObject = RuntimeNetworkSpawner.SpawnServer(prefab, position, rotation, (GameObject actor) =>
 					{
-						actor.GetComponent<PigNpcItem>()?.ConfigureRestoredBeforeSpawnServer(home, pigSeed, visitsDome);
+						actor.GetComponent<PigNpcItem>()?.ConfigureRestoredBeforeSpawnServer(home, pigSeed, visitsDome, needlePigSaveData.chestCarryPig, needlePigSaveData.hayEaten);
 					});
 					if (networkObject != null)
 					{
@@ -188,7 +188,11 @@ namespace NeedleInAHaystack.Gameplay
 					{
 						NetworkObject networkObject2 = RuntimeNetworkSpawner.SpawnServer(prefab, spot, Quaternion.Euler(0f, (float)random.NextDouble() * 360f, 0f), (GameObject actor) =>
 						{
-							actor.GetComponent<PigNpcItem>()?.ConfigureBeforeSpawnServer(spot, pigSeed, visitsDome: true);
+							var pig = actor.GetComponent<PigNpcItem>();
+							if (needlePigSaveData.chestCarryPig)
+								pig?.ConfigureChestCarryPigServer(spot, pigSeed, needlePigSaveData.hayEaten);
+							else
+								pig?.ConfigureBeforeSpawnServer(spot, pigSeed, visitsDome: true);
 						});
 						if (networkObject2 != null)
 						{

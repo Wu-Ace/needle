@@ -100,6 +100,8 @@ public sealed class NativeMolePlayer : MonoBehaviour
                 muscle[i]=(p-world[weights[i].boneIndex0])*.44f;
         }
         mesh.AddBlendShapeFrame("Rapid Sweep muscle",100,muscle,null,null);
+        var comboMuscle = System.Array.ConvertAll(muscle, delta => delta * 1.48f);
+        mesh.AddBlendShapeFrame("Rapid Sweep muscle",160,comboMuscle,null,null);
         motions=new Dictionary<string,Motion>();
         int clips=r.ReadInt32();for(int c=0;c<clips;c++){
             string name=Label(r);var motion=new Motion{tracks=new Track[r.ReadInt32()]};motions.Add(name,motion);
@@ -124,6 +126,74 @@ public sealed class NativeMolePlayer : MonoBehaviour
     float clock,runUntil;
     internal Transform BeeShakePivot { get; private set; }
     internal float BeeHeadSize=1;
+    internal float BeeBodyGrowth = 1f;
+    internal Transform CreateDetachedBeeHead(Transform parent, out Mesh mesh)
+    {
+        mesh = null;
+        if (!skin || !skin.sharedMesh || bones == null || headIndex < 0) return null;
+        Transform headBone = BeeHead;
+        var source = skin.sharedMesh;
+        var weights = source.boneWeights;
+        var headBones = Array.ConvertAll(bones, bone => bone == headBone || bone.IsChildOf(headBone));
+        var trianglesByMaterial = new List<int>[source.subMeshCount];
+        var headVertices = new HashSet<int>();
+        for (int subMesh = 0; subMesh < source.subMeshCount; subMesh++)
+        {
+            var triangles = source.GetTriangles(subMesh);
+            var kept = trianglesByMaterial[subMesh] = new List<int>();
+            for (int i = 0; i < triangles.Length; i += 3)
+            {
+                int a = triangles[i], b = triangles[i + 1], c = triangles[i + 2];
+                if (!headBones[weights[a].boneIndex0] || !headBones[weights[b].boneIndex0] ||
+                    !headBones[weights[c].boneIndex0]) continue;
+                kept.Add(a);
+                kept.Add(b);
+                kept.Add(c);
+                headVertices.Add(a);
+                headVertices.Add(b);
+                headVertices.Add(c);
+            }
+        }
+        if (headVertices.Count == 0) return null;
+
+        mesh = new Mesh { name = "Detached player head" };
+        skin.BakeMesh(mesh);
+        Vector3[] vertices = mesh.vertices;
+        Vector3[] normals = mesh.normals;
+        Quaternion inverseHead = Quaternion.Inverse(headBone.rotation);
+        Vector3 position = headBone.position;
+        var bounds = new Bounds();
+        bool firstVertex = true;
+        foreach (int index in headVertices)
+        {
+            vertices[index] = inverseHead * (skin.transform.TransformPoint(vertices[index]) - position);
+            normals[index] = inverseHead * skin.transform.TransformDirection(normals[index]);
+            if (firstVertex) bounds = new Bounds(vertices[index], Vector3.zero);
+            else bounds.Encapsulate(vertices[index]);
+            firstVertex = false;
+        }
+        mesh.vertices = vertices;
+        mesh.normals = normals;
+        mesh.subMeshCount = source.subMeshCount;
+        for (int subMesh = 0; subMesh < source.subMeshCount; subMesh++)
+            mesh.SetTriangles(trianglesByMaterial[subMesh], subMesh, false);
+        mesh.bounds = bounds;
+
+        var head = new GameObject("Detached player head");
+        head.transform.SetParent(parent);
+        head.transform.SetPositionAndRotation(position, headBone.rotation);
+        head.AddComponent<MeshFilter>().sharedMesh = mesh;
+        var renderer = head.AddComponent<MeshRenderer>();
+        renderer.sharedMaterials = skin.sharedMaterials;
+        var properties = new MaterialPropertyBlock();
+        for (int i = 0; i < renderer.sharedMaterials.Length; i++)
+        {
+            skin.GetPropertyBlock(properties, i);
+            renderer.SetPropertyBlock(properties, i);
+        }
+        return head.transform;
+    }
+
     int headIndex;
     internal Transform BeeHead => bones[headIndex];
     Vector3 headRestScale,headRestPosition;
@@ -295,15 +365,19 @@ public sealed class NativeMolePlayer : MonoBehaviour
     void OnDestroy(){if(blowerPivot)Destroy(blowerPivot.gameObject);else if(anchor)Destroy(anchor.gameObject);}
     float sweepRestoreAt;
     bool sweepForm;
+    bool sweepGold;
+    internal static readonly Color SweepGoldFur = new Color(1f, .96f, .81f);
     private MaterialPropertyBlock sweepPalette;
-    private void SetSweepFur(bool powered)
+    private void SetSweepFur(bool powered, bool gold = false)
     {
         sweepPalette ??= new MaterialPropertyBlock();
         // Change just the two shirt colors. The head, paws, skinning and rig stay on the same mesh.
-        for (int stripe = 1; stripe <= 2; stripe++)
+        for (int stripe = 0; stripe < materials.Length; stripe++)
         {
             skin.GetPropertyBlock(sweepPalette, stripe);
-            sweepPalette.SetColor("_BaseColor", materials[powered ? 0 : stripe].color);
+            Color color = materials[powered && stripe is 1 or 2 ? 0 : stripe].color;
+            if (gold && stripe <= 2) color = SweepGoldFur;
+            sweepPalette.SetColor("_BaseColor", color);
             skin.SetPropertyBlock(sweepPalette, stripe);
         }
     }
@@ -353,13 +427,16 @@ public sealed class NativeMolePlayer : MonoBehaviour
         bool dig=player.IsOwner && player.ViewCamera && HayPullFeel.MoleRake(player.ViewCamera,out age,out side);
         var sweep=RecoveryRapidSweep.Powered;
         bool powered=sweep && sweep.gameObject==player.gameObject && sweep.Playing;
+        bool gold = powered && sweep.ComboTier >= 50;
+        if (powered && gold != sweepGold) SetSweepFur(true, gold);
+        sweepGold = gold;
         if (powered != sweepForm)
         {
             sweepForm = powered;
             if (powered)
             {
                 sweepRestoreAt = 0f;
-                SetSweepFur(true);
+                SetSweepFur(true, gold);
                 RapidSweepBurst.EmitCloth((bones[leftArm].position + bones[rightArm].position) * .5f);
             }
             else
@@ -384,7 +461,7 @@ public sealed class NativeMolePlayer : MonoBehaviour
             age=Mathf.Repeat(elapsed,stroke);
             side=turn%2==0?-1:1;
             dig=true;
-            power=Mathf.SmoothStep(0,1,Mathf.Min(elapsed/.11f,(RecoveryRapidSweep.Duration-elapsed)/.13f));
+            power=Mathf.SmoothStep(0,1,Mathf.Min(elapsed/.11f,(sweep.ActiveDuration-elapsed)/.13f));
         }
         anchor.localScale = Vector3.one * (2.15f * (1f + (powered ? Mathf.SmoothStep(0,1,sweep.StrokeTime/.12f) : covered ? 1f : 0f)));
         if(shouldersOffset){
@@ -451,7 +528,10 @@ public sealed class NativeMolePlayer : MonoBehaviour
             BeeHead.localScale=headRestScale*Mathf.Max(.0001f,BeeHeadSize);
             BeeHead.localPosition=headRestPosition-Vector3.up*(.055f*(1-BeeHeadSize));
         }
-        skin.SetBlendShapeWeight(muscleShape,100f*power);
+        skin.SetBlendShapeWeight(muscleShape, (powered && sweep.ComboTier >= 10 ? 160f : 100f) * power);
+        if (powered && sweep.ComboTier >= 10)
+            anchor.localScale *= Mathf.Lerp(1f, sweep.ComboTier >= 50 ? 3f : 2f, power);
+        anchor.localScale = Vector3.Scale(anchor.localScale, new Vector3(Mathf.Lerp(.35f, 1f, BeeBodyGrowth), BeeBodyGrowth, Mathf.Lerp(.35f, 1f, BeeBodyGrowth)));
         shouldersOffset=power>0;
         if(shouldersOffset){
             leftBase=bones[leftArm].localPosition;rightBase=bones[rightArm].localPosition;
@@ -478,7 +558,7 @@ public sealed class NativeMolePlayer : MonoBehaviour
             sweepArms = SweepArmDisplay.Create(anchor, bones, body, materials, muscleShape, leftArm, rightArm, leftPaw, rightPaw);
         if (heldModel && heldModel.gameObject.activeSelf == powered)
             heldModel.gameObject.SetActive(!powered);
-        if (sweepArms) sweepArms.Show(powered, powered ? sweep.StrokeTime : 0f, heldModel, tool, player.transform, pile);
+        if (sweepArms) sweepArms.Show(powered, powered ? sweep.StrokeTime : 0f, heldModel, tool, player.transform, pile, gold);
         UpdateSweepLightning(powered && tool == HayTool.Hands, powered ? sweep.StrokeTime : 0f);
     }
 
@@ -654,6 +734,16 @@ public sealed class NativeMolePlayer : MonoBehaviour
                     visible.rotation=Quaternion.Slerp(Quaternion.identity,Quaternion.FromToRotation(-visible.up,toHay),plantWeight)*visible.rotation;
             }
             visible.position = bones[rightPaw].position - visible.TransformVector(grip);
+            if (tool == HayTool.BaleLauncher)
+            {
+                visible.localScale = Vector3.one * .68f;
+                var forward = Vector3.ProjectOnPlane(player.ServerViewRotation * Vector3.forward, Vector3.up).normalized;
+                if (forward.sqrMagnitude < .01f) forward = player.transform.forward;
+                visible.rotation = Quaternion.LookRotation(forward);
+                visible.position = player.ServerEyePosition + forward * .85f - Vector3.up * .76f;
+                PointArm(rightArm,rightPaw,visible.TransformPoint(new Vector3(.23f,.3f,-.16f))-bones[rightArm].position);
+                support = new Vector3(-.23f,.3f,-.16f);
+            }
             PointArm(leftArm,leftPaw,visible.TransformPoint(support)-bones[leftArm].position);
             if(tool==HayTool.Shovel && carryingStroke){
                 if(!loadedHay) {
@@ -719,6 +809,7 @@ internal sealed class SweepArmDisplay : MonoBehaviour
 {
     sealed class Arm {
         internal Transform upper, paw;
+        internal SkinnedMeshRenderer skin;
         internal Transform equipment;
         internal LineRenderer beam;
         internal HayTool equipped;
@@ -826,7 +917,7 @@ internal sealed class SweepArmDisplay : MonoBehaviour
         var joints=(Transform[])bones.Clone();joints[upper]=arm.upper;joints[paw]=arm.paw;
         var go=new GameObject(echo==0?"Raking arm":"Raking arm afterimage");
         go.transform.SetParent(transform,false);
-        var skin=go.AddComponent<SkinnedMeshRenderer>();skin.sharedMesh=mesh;skin.sharedMaterials=colors;
+        var skin=arm.skin=go.AddComponent<SkinnedMeshRenderer>();skin.sharedMesh=mesh;skin.sharedMaterials=colors;
         skin.bones=joints;skin.rootBone=arm.upper;skin.updateWhenOffscreen=true;
         skin.SetBlendShapeWeight(muscle,75);
         skin.shadowCastingMode=echo==0?UnityEngine.Rendering.ShadowCastingMode.On:UnityEngine.Rendering.ShadowCastingMode.Off;
@@ -887,13 +978,30 @@ internal sealed class SweepArmDisplay : MonoBehaviour
         }
     }
 
-    internal void Show(bool active,float elapsed,Transform template,HayTool tool,Transform owner,HaystackDirector pile)
+    bool goldArms;
+    readonly MaterialPropertyBlock armPalette = new MaterialPropertyBlock();
+
+    internal void Show(bool active,float elapsed,Transform template,HayTool tool,Transform owner,HaystackDirector pile,bool gold)
     {
         if(gameObject.activeSelf!=active){
             gameObject.SetActive(active);
             foreach(var line in veinLines)line.enabled=active;
         }
         if(!active)return;
+        if (goldArms != gold)
+        {
+            goldArms = gold;
+            foreach (var arm in arms)
+            {
+                if (arm.echo != 0) continue;
+                for (int stripe = 0; stripe < 3; stripe++)
+                {
+                    armPalette.Clear();
+                    if (gold) armPalette.SetColor("_BaseColor", NativeMolePlayer.SweepGoldFur);
+                    arm.skin.SetPropertyBlock(armPalette, stripe);
+                }
+            }
+        }
         foreach(var arm in arms){
             float phase=2*Mathf.PI*(elapsed/.40f + arm.row*.36f+(arm.side<0?.5f:0)-arm.echo*.095f);
             float reach=Mathf.Sin(phase), lift=Mathf.Cos(phase);

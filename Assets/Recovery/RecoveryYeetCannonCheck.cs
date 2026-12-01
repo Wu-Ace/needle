@@ -24,6 +24,10 @@ public sealed class RecoveryYeetCannonCheck : MonoBehaviour
         bool checkFieldCannon = System.Array.IndexOf(System.Environment.GetCommandLineArgs(), "-field-cannon-removal-check") >= 0;
         if (checkFieldCannon) output = Path.GetFullPath(Path.Combine(Application.dataPath, "../../../../Evidence/FieldCannonRemoval-20261121"));
         if (checkDescent) output = Path.GetFullPath(Path.Combine(Application.dataPath, "../../../../Evidence/YeetDescent-20261122"));
+        bool singleShot = System.Array.IndexOf(System.Environment.GetCommandLineArgs(), "-yeet-single-count-check") >= 0;
+        var outputArg = System.Array.Find(System.Environment.GetCommandLineArgs(),
+            arg => arg.StartsWith("-yeet-output=", System.StringComparison.Ordinal));
+        if (outputArg != null) output = outputArg.Substring("-yeet-output=".Length);
         Directory.CreateDirectory(output);
         string report = Path.Combine(output, "runtime.txt");
         File.WriteAllText(report, "Save=" + RecoveryIsolation.PersistentDataPath + "\n");
@@ -88,6 +92,7 @@ public sealed class RecoveryYeetCannonCheck : MonoBehaviour
              !FindFirstObjectByType<CannonPresentation>());
         if (checkFieldCannon) File.AppendAllText(report, $"FieldCannonRemoved={fieldCannonRemoved}\n");
         int boosts = 0;
+        int groundLaunches = 0;
         bool intervalsPassed = true;
         bool motionPassed = !checkAirborne;
         string groundLaunch = null;
@@ -121,24 +126,21 @@ public sealed class RecoveryYeetCannonCheck : MonoBehaviour
         string result = null;
         Application.LogCallback observe = (message, stack, type) =>
         {
-            if (message.StartsWith("[YEET] Timed boost interval="))
+            if (message.StartsWith("[YEET] Apex boost interval="))
             {
                 boosts++;
                 string seconds = message.Split('=')[1].Split(' ')[0];
-                intervalsPassed &= float.TryParse(seconds, out float interval) && interval >= .79f && interval <= 3.05f;
+                string speed = message.Split('=')[2].Split(' ')[0];
+                intervalsPassed &= float.TryParse(seconds, out float interval) && interval >= .18f &&
+                    float.TryParse(speed, out float verticalSpeed) && verticalSpeed <= 0f;
                 if (checkAirborne) fireHeight = ragdoll.HipsBody.position.y;
             }
             if (message.StartsWith("[YEET] Round peak")) result = message;
-            if (message.StartsWith("[YEET] Ground launch displacement=")) groundLaunch = message;
+            if (message.StartsWith("[YEET] Ground launch displacement=")) { groundLaunch = message; groundLaunches++; }
             if (message.StartsWith("[YEET] Recovered at the play area boundary:")) boundaryRecoveryLogged = true;
         };
         Application.logMessageReceived += observe;
-        bool routed = gifts.Trigger("Yeet", "{\"event_id\":\"yeet-check-1\"}");
-        if (!checkAirborne)
-        {
-            routed &= gifts.Trigger("Yeet", "{\"event_id\":\"yeet-check-2\"}");
-            routed &= gifts.Trigger("Yeet", "{\"event_id\":\"yeet-check-3\"}");
-        }
+        bool routed = gifts.QueueCopies("Yeet", "{\"event_id\":\"yeet-check-1\"}", checkAirborne || singleShot ? 1 : 3);
         GameObject cannon = null;
         while (!cannon && Time.realtimeSinceStartup < deadline)
         {
@@ -249,8 +251,8 @@ public sealed class RecoveryYeetCannonCheck : MonoBehaviour
             yield return null;
         }
         Application.logMessageReceived -= observe;
-        bool pass = fieldCannonRemoved && routed && spawned && boosts == 2 && intervalsPassed && motionPassed && result != null;
-        File.AppendAllText(report, $"Routed={routed} Model={spawned} Boosts={boosts} Result={result} Pass={pass}\n");
+        bool pass = fieldCannonRemoved && routed && spawned && boosts == (singleShot && !checkAirborne ? 0 : 2) && groundLaunches == 1 && intervalsPassed && motionPassed && result != null;
+        File.AppendAllText(report, $"Routed={routed} Model={spawned} GroundLaunches={groundLaunches} Boosts={boosts} ApexTiming={intervalsPassed} Result={result} Pass={pass}\n");
         Application.Quit(pass ? 0 : 1);
     }
 

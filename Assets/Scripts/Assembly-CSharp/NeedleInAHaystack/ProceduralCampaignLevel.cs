@@ -747,6 +747,7 @@ namespace NeedleInAHaystack
 			dryGrassLayerIndex = -1;
 			terrain.terrainData = runtimeTerrainData;
 			terrainCollider.terrainData = runtimeTerrainData;
+			if (RecoveryWinter.Applies(terrain.gameObject.scene)) RecoveryWinter.ApplyGround(terrain);
 			ConfigureTerrainFoliageDrawDistances(terrain);
 			terrain.Flush();
 		}
@@ -1205,6 +1206,7 @@ namespace NeedleInAHaystack
 			terrain.transform.position = new Vector3(-112f, -8f, -112f);
 			terrain.terrainData = runtimeTerrainData;
 			terrainCollider.terrainData = runtimeTerrainData;
+			if (RecoveryWinter.Applies(terrain.gameObject.scene)) RecoveryWinter.ApplyGround(terrain);
 			terrain.treeDistance = NatureDrawDistance;
 			terrain.treeBillboardDistance = 85f;
 			terrain.treeCrossFadeLength = 18f;
@@ -2660,7 +2662,6 @@ namespace NeedleInAHaystack
 			CreateEdgeWall("Edge Wall -X", new Vector3(0f - num - 2f, y, 0f), new Vector3(4f, num2, num3));
 			CreateEdgeWall("Edge Wall +Z", new Vector3(0f, y, num + 2f), new Vector3(num3, num2, 4f));
 			CreateEdgeWall("Edge Wall -Z", new Vector3(0f, y, 0f - num - 2f), new Vector3(num3, num2, 4f));
-			PlayAreaCeiling.Ensure(base.gameObject.scene);
 			ConfigureDistanceFog(num);
 		}
 
@@ -2677,11 +2678,9 @@ namespace NeedleInAHaystack
 			Transform transform = WorldEdgeRoot;
 			if (transform == null)
 			{
-				PlayAreaCeiling.Ensure(base.gameObject.scene);
 				return;
 			}
 			AuthoredFenceBoundary.RetireInteriorWalls(transform);
-			PlayAreaCeiling.Ensure(base.gameObject.scene);
 			float num = float.PositiveInfinity;
 			Transform[] componentsInChildren = transform.GetComponentsInChildren<Transform>(includeInactive: true);
 			foreach (Transform transform2 in componentsInChildren)

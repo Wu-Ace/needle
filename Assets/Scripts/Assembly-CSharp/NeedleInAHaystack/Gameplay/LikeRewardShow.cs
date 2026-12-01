@@ -104,6 +104,15 @@ namespace NeedleInAHaystack.Gameplay
                 foreach (var part in parts) bounds.Encapsulate(part.bounds);
                 visual.position += Vector3.up * (at.y - bounds.min.y + .05f);
                 var tint = new MaterialPropertyBlock();
+                var albedo = Resources.Load<Texture2D>("BuriedFinds/ChestDynamiteAlbedo");
+                foreach (var part in parts) {
+                    part.GetPropertyBlock(tint);
+                    if (albedo) {
+                        tint.SetTexture("_BaseMap", albedo);
+                        tint.SetTexture("_MainTex", albedo);
+                    }
+                    part.SetPropertyBlock(tint);
+                }
                 var caption = new GameObject("Chest dynamite countdown").AddComponent<TextMesh>();
                 caption.transform.SetParent(visual, true);
                 caption.transform.position = new Vector3(bounds.center.x, at.y + bounds.size.y + .35f, bounds.center.z);
@@ -119,7 +128,7 @@ namespace NeedleInAHaystack.Gameplay
                     float remaining = deadline - Time.time;
                     caption.text = Mathf.CeilToInt(remaining).ToString();
                     if (player.ViewCamera) caption.transform.rotation = player.ViewCamera.transform.rotation;
-                    Color color = Color.Lerp(new Color(1f,.78f,.45f), Color.red, 1f - remaining / 3f);
+                    Color color = Color.Lerp(Color.white, new Color(1f, .65f, .65f), Mathf.PingPong(remaining * 3f, 1f));
                     foreach (var part in parts) {
                         part.GetPropertyBlock(tint);
                         tint.SetColor("_BaseColor", color);
@@ -135,10 +144,26 @@ namespace NeedleInAHaystack.Gameplay
                 GameplayEventSfx.PlayWorld(GameplaySfxEvent.Explosion,at);
                 ExplosionFlashPresentation.Play(at,3);
                 GameplayVfxRouter.PlayScaled(GameplayVfxEvent.ExplosionDebris,at,Vector3.up,1,1);
-                RemoveHayCapsuleServer(at-Vector3.up,at+Vector3.up,2.8f,player.OwnerClientId);
+                const float blastRadius = 2.8f;
+                RemoveHayCapsuleServer(at-Vector3.up,at+Vector3.up,blastRadius,player.OwnerClientId);
+                PlayerVitals.ApplyLethalBlastServer(gameObject.scene, at, blastRadius);
+                LivingExplosionDamage.ApplyFarmPrizeServer(gameObject.scene, at, blastRadius);
             }
             Destroy(visual.gameObject);
         }
+        internal Vector3 GetPrizeBaleLanding()
+        {
+            Vector3 landing = DomeCenterWorld;
+            landing.y = ClearingSurface(landing);
+            return landing;
+        }
+
+        internal void LandPrizeBale(Vector3 landing)
+        {
+            AddGiftGroundHayServer(landing, 180000, 180000, out _, bundleEdge: 3, heapSpread: 2.5f, looseAsPile: true);
+            ChestStrawBurst(landing, 110, 5);
+        }
+
         IEnumerator DropPrizeBale(PhysicsPlayerController player){
             var at=FarmTarget(player);var root=new GameObject("Giant prize bale").transform;
             root.SetParent(transform,true);
@@ -173,6 +198,22 @@ namespace NeedleInAHaystack.Gameplay
                 style.normal.textColor=color;GUI.Label(rect,value,style);
             }
             bool zh=GameLocalization.CurrentCode.StartsWith("zh");
+            int seconds = WheelCooldown;
+            var drum = RecoveryMarketFixtures.Drum;
+            var cam = Camera.main;
+            if (!spinning && nearDrawShop && seconds > 0 && drum && cam)
+            {
+                Vector3 face = drum.TransformPoint(Vector3.back * .16f);
+                Vector3 center = cam.WorldToScreenPoint(face);
+                if (center.z > cam.nearClipPlane)
+                {
+                    Vector3 rim = cam.WorldToScreenPoint(face + drum.parent.right * (1.69f * drum.lossyScale.x));
+                    float width = Mathf.Abs(rim.x - center.x) * 1.9f / scale;
+                    var rect = new Rect(center.x / scale - width / 2, (Screen.height - center.y) / scale - width / 4, width, width / 2);
+                    Label(rect, $"{seconds / 60:00}:{seconds % 60:00}", Mathf.Max(1, Mathf.FloorToInt(width * .30f)), Color.white);
+                }
+                return;
+            }
             if(!spinning&&!wheelHelp){
                 if(Time.unscaledTime<LikeToastUntil && drawCredits>0){
                     var card=new Rect(w*.5f-222,h*.29f,444,98);
@@ -183,8 +224,7 @@ namespace NeedleInAHaystack.Gameplay
                     Panel(new Rect(card.x+2,card.y+2,440,94),new Color32(54,38,26,250),12);
                     Label(new Rect(card.x,card.y+9,444,40),zh?"观众邀你来抽奖！":"The audience invites you to spin!",28,new Color32(255,224,163,255));
                     Label(new Rect(card.x,card.y+51,444,33),zh?"正在前往转盘":"Running to the wheel",19,Color.white);
-                }else if(nearDrawShop && WheelCooldown>0)
-                    Label(new Rect(0,h-105,w,46),WheelLockText(zh),25,Color.yellow);
+                }
                 if(!nearDrawShop)return;
             }
             float cx=w*.5f,cy=h*.5f,r=174;

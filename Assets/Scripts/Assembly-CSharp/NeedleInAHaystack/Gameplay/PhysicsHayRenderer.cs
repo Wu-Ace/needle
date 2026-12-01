@@ -148,7 +148,8 @@ namespace NeedleInAHaystack.Gameplay
 
 		private float[] chunkTop;
 
-		private readonly List<int> movingChunks = new List<int>();
+		private readonly HayVisualBudget.Flights visualMotion = new();
+        private readonly List<int> movingChunks = new List<int>();
 
 		private readonly List<uint> surfaceList = new List<uint>();
 
@@ -210,15 +211,10 @@ namespace NeedleInAHaystack.Gameplay
 			field = heap;
 			if (field != null)
 			{
-				baseColor = RecoveryWinterPalette.Enabled ? Color.Lerp(hayBase, new Color(.88f, .43f, .065f), .65f) : hayBase;
-				tipColor = RecoveryWinterPalette.Enabled ? Color.Lerp(hayTip, new Color(1f, .85f, .29f), .72f) : hayTip;
-				darkColor = RecoveryWinterPalette.Enabled ? Color.Lerp(hayDark, new Color(.32f, .125f, .045f), .55f) : hayDark;
-				if (RecoveryWinterPalette.RicherMaterials || gameObject.scene.name == "NeedleInAHaystack")
-                {
-                    baseColor = new Color(2.03f, .94f, .055f);
-                    tipColor = new Color(2.17f, 1.29f, .16f);
-                    darkColor = new Color(1.38f, .62f, .035f);
-                }
+
+				baseColor = hayBase;
+				tipColor = hayTip;
+				darkColor = hayDark;
                 colourHeight = Mathf.Max(0.5f, pileHeight);
 				strandScale = Mathf.Max(0.25f, strawScale);
 				seed = layoutSeed;
@@ -378,7 +374,8 @@ namespace NeedleInAHaystack.Gameplay
 
 		private void OnDisable()
 		{
-			RenderPipelineManager.beginCameraRendering -= DrawForCamera;
+			visualMotion.Clear();
+            RenderPipelineManager.beginCameraRendering -= DrawForCamera;
 		}
 
 		private float ChunkDistanceSqr(int chunk, Vector3 eye)
@@ -412,7 +409,8 @@ namespace NeedleInAHaystack.Gameplay
 
 		private void Animate(float deltaTime)
 		{
-			if (movingChunks.Count == 0 || deltaTime <= 0f)
+			if (movingChunks.Count == 0) visualMotion.Clear();
+            if (movingChunks.Count == 0 || deltaTime <= 0f)
 			{
 				return;
 			}
@@ -422,7 +420,8 @@ namespace NeedleInAHaystack.Gameplay
 			float num2 = 1f - Mathf.Exp((0f - deltaTime) / 0.22f);
 			float b = 0.25f * deltaTime;
 			float num3 = Mathf.Exp((0f - deltaTime) / 0.4f);
-			for (int num4 = movingChunks.Count - 1; num4 >= 0; num4--)
+			visualMotion.Begin(this);
+            for (int num4 = movingChunks.Count - 1; num4 >= 0; num4--)
 			{
 				int num5 = movingChunks[num4];
 				int num6 = num5 * 1024;
@@ -441,11 +440,19 @@ namespace NeedleInAHaystack.Gameplay
 				{
 					int survivors = 0;
                     float num7 = settledCellTop[num5];
+                    bool nearPlayer = animationEyeKnown && ChunkDistanceSqr(num5, animationEye) < 16f;
                     int movingCount = movingCellCounts[num5];
                     for (int n = 0; n < movingCount; n++)
                     {
                         ushort offset = movingCellOffsets[num6 + n];
                         int j = num6 + offset;
+                        if (!visualMotion.Show(j, local: nearPlayer))
+                        {
+                            shown[j] = new Vector2(target[j], 0f);
+                            settledCellTop[num5] = Mathf.Max(settledCellTop[num5], target[j]);
+                            num7 = Mathf.Max(num7, target[j]);
+                            continue;
+                        }
 						Vector2 vector = shown[j];
 						float num8 = target[j] - vector.x;
 						if (num8 != 0f)
@@ -484,6 +491,7 @@ namespace NeedleInAHaystack.Gameplay
 					}
 				}
 			}
+            visualMotion.End();
 		}
 
         private void PrepareAnimationViews()
@@ -542,13 +550,7 @@ namespace NeedleInAHaystack.Gameplay
 			}
 			if(FarmBroadcastView.LocalView)FarmBroadcastView.LocalView.PrepareHayCamera(context,camera);
             cameraHeights=SelectCameraHeights(camera);
-            int preset = Mathf.Clamp(LocalPauseSettingsService.Instance?.Settings?.qualityPreset ?? 1, 0, 2);
-            // Keep all physical straw slots within reaching distance. The heightfield covers the mound at every distance.
-            Vector4 fade = preset == 0 ? new Vector4(2.5f, 4.5f, 8f, 13f) :
-                preset == 1 ? new Vector4(3.5f, 6f, 13f, 20f) : new Vector4(5f, 8f, 17f, 25f);
-            float lastDistance = preset == 0 ? 21f : preset == 1 ? 32f : 42f;
-            int midSlots = preset == 0 ? 4 : preset == 1 ? 6 : MidStrawsPerCell;
-            int farSlots = preset == 0 ? 1 : preset == 1 ? 2 : 3;
+            Vector4 fade = new Vector4(12f, 18f, 32f, 40f);
             Vector3 position = camera.transform.position;
             if (camera.cameraType == CameraType.Game)
 			{
@@ -579,7 +581,7 @@ namespace NeedleInAHaystack.Gameplay
 						float distanceSquared = bounds.SqrDistance(position);
                         if (distanceSquared < fade.y * fade.y) nearList.Add((uint)i);
                         else if (distanceSquared < fade.w * fade.w) midList.Add((uint)i);
-                        else if (distanceSquared < lastDistance * lastDistance) farList.Add((uint)i);
+                        else farList.Add((uint)i);
 					}
 				}
 			}
@@ -587,9 +589,9 @@ namespace NeedleInAHaystack.Gameplay
 			{
                 Bounds bounds2 = new Bounds(field.Center + Vector3.up * colourHeight * 0.6f, new Vector3((float)field.Width * 0.2f, colourHeight * 1.6f + 4f, (float)field.Width * 0.2f));
                 Draw(camera, surfaceMaterial, surfaceChunks, surfaceList, 0, ShadowCastingMode.On, bounds2, fade);
-                Draw(camera, nearStrawMaterial, nearChunks, nearList, preset == 0 ? 10 : preset == 1 ? 14 : NearStrawsPerCell, ShadowCastingMode.Off, bounds2, fade);
-                Draw(camera, midStrawMaterial, midChunks, midList, midSlots, ShadowCastingMode.Off, bounds2, fade);
-                Draw(camera, farStrawMaterial, farChunks, farList, farSlots, ShadowCastingMode.Off, bounds2, fade);
+                Draw(camera, nearStrawMaterial, nearChunks, nearList, NearStrawsPerCell, ShadowCastingMode.Off, bounds2, fade);
+                Draw(camera, midStrawMaterial, midChunks, midList, MidStrawsPerCell, ShadowCastingMode.Off, bounds2, fade);
+                Draw(camera, farStrawMaterial, farChunks, farList, FarStrawsPerCell, ShadowCastingMode.Off, bounds2, fade);
 			}
 		}
 
@@ -622,7 +624,17 @@ namespace NeedleInAHaystack.Gameplay
 				properties = new MaterialPropertyBlock();
 			}
 			properties.Clear();
-			properties.SetBuffer(HeightsId, cameraHeights);
+			// The player shader reads these URP globals from its per-draw buffer.
+            var sun = RenderSettings.sun;
+            bool menuHay = gameObject.scene.name == MenuPhysicsHeap.MenuSceneName;
+            if (sun && (menuHay || gameObject.scene.name == "NeedleInAHaystack"))
+            {
+                Vector3 direction = -sun.transform.forward;
+                properties.SetVector("_MainLightPosition", new Vector4(direction.x, direction.y, direction.z, 0f));
+                Color light = sun.color.linear * sun.intensity;
+                properties.SetVector("_MainLightColor", new Vector4(light.r, light.g, light.b, 1f));
+            }
+            properties.SetBuffer(HeightsId, cameraHeights);
 			properties.SetBuffer(GroundId, groundHeights);
 			properties.SetBuffer(ChunksId, chunkList);
 			properties.SetVector(OriginId, new Vector4(field.Origin.x, field.Origin.y, field.Origin.z, 0.2f));
@@ -641,6 +653,11 @@ namespace NeedleInAHaystack.Gameplay
 			renderParams.worldBounds = bounds;
 			renderParams.camera = camera;
 			renderParams.matProps = properties;
+            if (menuHay || (gameObject.scene.name == "NeedleInAHaystack" && !(CampaignProgressService.Instance?.ActiveDayNightCycle ?? true)))
+            {
+                renderParams.lightProbeUsage = LightProbeUsage.CustomProvided;
+                properties.CopySHCoefficientArraysFrom(farmDaylightProbe);
+            }
 			renderParams.shadowCastingMode = shadows;
 			renderParams.receiveShadows = false;
 			renderParams.layer = base.gameObject.layer;
@@ -654,6 +671,26 @@ namespace NeedleInAHaystack.Gameplay
 		}
 
 		private static AssetBundle playerHayBundle;
+        // Packed probe coefficients of the original clear-day farm, captured at the hay draw.
+        private static readonly SphericalHarmonicsL2[] farmDaylightProbe = CreateFarmDaylightProbe();
+
+        private static SphericalHarmonicsL2[] CreateFarmDaylightProbe()
+        {
+            var probe = new SphericalHarmonicsL2();
+            Vector3 constant = new Vector3(.18744305f, .31031269f, .49200642f);
+            Vector3 vertical = new Vector3(.0013486184f, .04334484f, .14495502f);
+            Vector3 quadratic = new Vector3(.031320751f, .035740089f, .026100185f);
+            Vector3 horizontal = new Vector3(.031320773f, .035740115f, .026100203f);
+            for (int channel = 0; channel < 3; channel++)
+            {
+                probe[channel, 6] = quadratic[channel] / 3f;
+                probe[channel, 0] = constant[channel] + probe[channel, 6];
+                probe[channel, 1] = vertical[channel];
+                probe[channel, 8] = horizontal[channel];
+            }
+            return new[] { probe };
+        }
+
         private static Shader playerHayShader;
         private static bool checkedPlayerHay;
         private static Shader ResolveHayShader()
@@ -711,6 +748,7 @@ namespace NeedleInAHaystack.Gameplay
 
 		private void Release()
 		{
+            visualMotion.Clear();
             windowCached = false; cachedRevision = -1;
 			broadcastHeights?.Dispose(); broadcastHeights=null; clippedChunks.Clear();
             heights?.Dispose();

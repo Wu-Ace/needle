@@ -45,7 +45,13 @@ namespace NeedleInAHaystack.Gameplay
 
 		public static NeedleDifficultyProfile ScaledProfile(SearchPileMode mode, NeedleRunDifficulty difficulty, int players, byte version)
 		{
-			if (mode == SearchPileMode.NeedleInHay && version == 10)
+			if (mode == SearchPileMode.NeedleInHay && version == 11)
+            {
+                var original = ScaledProfile(mode, difficulty, players, 3);
+                var economy = ScaledProfile(mode, difficulty, players, 10);
+                return new NeedleDifficultyProfile(difficulty, original.Radius, original.Height, economy.HayPieces, original.StrandScale);
+            }
+            if (mode == SearchPileMode.NeedleInHay && version == 10)
 			{
 				var previous = ScaledProfile(mode, difficulty, players, 9);
 				const float widthScale = 1.1f;

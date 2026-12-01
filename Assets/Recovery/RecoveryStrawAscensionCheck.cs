@@ -83,8 +83,7 @@ public sealed class RecoveryStrawAscensionCheck : MonoBehaviour
         bool impactObserved = false, sweepObserved = false;
         float holdAt = -1;
         bool heldLit = false;
-        bool heldOvercast = false;
-        bool starless = false;
+        bool heldDaylight = false;
         while (effect.Playing && Time.realtimeSinceStartup < deadline)
         {
             yield return new WaitForEndOfFrame();
@@ -113,9 +112,8 @@ public sealed class RecoveryStrawAscensionCheck : MonoBehaviour
                 held = Mathf.Max(held,system ? system.particleCount : 0);
                 foreach (var light in effect.GetComponentsInChildren<Light>())
                     heldLit |= light.enabled && light.intensity>0;
-                heldOvercast |= RecoveryStrawAscension.SkyDaylight <= .13f;
+                heldDaylight |= RecoveryStrawAscension.SkyDaylight == 1f;
                 var sky = RenderSettings.skybox;
-                starless |= sky && sky.HasProperty("_StarVisibility") && sky.GetFloat("_StarVisibility") == 0f;
                 if (captured == shots.Length && Time.unscaledTime - holdAt >= 3f)
                     ScreenCapture.CaptureScreenshot(Path.Combine(output, "shot-"+(++captured)+".png"));
             }
@@ -162,14 +160,13 @@ public sealed class RecoveryStrawAscensionCheck : MonoBehaviour
             && liftPeak >= 2650 && liftHoldPeak >= 2650 && tailLift < liftHoldPeak / 3
             && impactObserved && sweepObserved
             && decreasesWhileVisible >= 4 && decreasesDuringHold >= 2
-            && heldLit && heldOvercast && starless && dawn > .12f && dawn < 1f && reference
+            && heldLit && heldDaylight && dawn == 1f && reference
             && repeatsCompleted && consistentClear && clearedRemainder;
-        File.AppendAllText(report, $"starlessHold={starless}\n");
         File.AppendAllText(report, $"impactTriggered={impactObserved} worldSweep={sweepObserved}\n");
         File.AppendAllText(report, $"liftPeak={liftPeak} liftHoldPeak={liftHoldPeak} tailLift={tailLift}\n");
         File.AppendAllText(report, $"decreasesWhileVisible={decreasesWhileVisible} decreasesDuringHold={decreasesDuringHold}\n");
-        File.AppendAllText(report, $"dawnIntermediate={dawn:F3}\n");
-        File.AppendAllText(report, $"accepted={accepted} duplicate={duplicate} captured={captured} clean={clean} mainCameraRetained={restored} peak={peak} held={held} hold={hold:F2}s intactWhileVisible={intactWhileVisible} hay={string.Join("->", remaining)} heldLit={heldLit} heldOvercast={heldOvercast} reference={reference} physics={pile && pile.UsesPhysicsPile}\n");
+        File.AppendAllText(report, $"daylightAfterHold={dawn:F3}\n");
+        File.AppendAllText(report, $"accepted={accepted} duplicate={duplicate} captured={captured} clean={clean} mainCameraRetained={restored} peak={peak} held={held} hold={hold:F2}s intactWhileVisible={intactWhileVisible} hay={string.Join("->", remaining)} heldLit={heldLit} heldDaylight={heldDaylight} reference={reference} physics={pile && pile.UsesPhysicsPile}\n");
         File.AppendAllText(report, $"removed={firstClear}/{secondClear}/{thirdClear} repeatsCompleted={repeatsCompleted} consistentClear={consistentClear} clearedRemainder={clearedRemainder}\n{(pass?"PASS":"FAIL")}\n");
         yield return new WaitForSecondsRealtime(.6f);
         Application.Quit(pass?0:1);

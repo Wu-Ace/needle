@@ -99,10 +99,28 @@ public static class RecoveryIsolation
         }
     }
     internal static bool ReviewRun => Array.IndexOf(Environment.GetCommandLineArgs(), "-farm-review") >= 0;
+    private static readonly bool farmAutomationPreviewArgument =
+        Array.IndexOf(Environment.GetCommandLineArgs(), "-farm-automation-preview") >= 0;
+
+    internal static bool FarmAutomationPreview => farmAutomationPreviewArgument;
+
     public static string PersistentDataPath
     {
         get
         {
+            if (FarmAutomationPreview)
+            {
+                string save = Path.Combine(Path.GetDirectoryName(Application.dataPath), "FarmAutomationPreviewSave");
+                Directory.CreateDirectory(save);
+                return save;
+            }
+#if UNITY_EDITOR
+#endif
+#if UNITY_EDITOR
+            if (UnityEditor.SessionState.GetBool("NeedleFootprintTest", false)) return Path.GetFullPath(Path.Combine(Application.dataPath, "../../../HayFootprintVerification/SourceEditor/Save"));
+            var bootstrapCheck = Path.GetFullPath(Path.Combine(Application.dataPath, "../../../BootstrapMenuCheck-20261130"));
+            if (File.Exists(Path.Combine(bootstrapCheck, "isolate"))) return Path.Combine(bootstrapCheck, "Save");
+#endif
             if (!ReviewRun) {
                 string preview = Path.Combine(Path.GetDirectoryName(Application.dataPath),"ClearingSettings.json");
                 if (!File.Exists(preview)) return DefaultPersistentDataPath;

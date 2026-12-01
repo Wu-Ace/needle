@@ -139,6 +139,7 @@ namespace NeedleInAHaystack.Gameplay
 		{
             if (sentByChat) return;
 			sentByChat = true;
+            RecoveryGiftPanel.BindGiftSwarm(transform);
             if (beeParticles)
             {
                 var main = beeParticles.main;
@@ -246,6 +247,7 @@ namespace NeedleInAHaystack.Gameplay
 		public override void OnNetworkDespawn()
 		{
 			activeSwarms.Remove(this);
+            if (sentByChat && IsServer) RecoveryGiftPanel.FinishNativeActor(transform, "despawned");
 			LivingExplosionDamage.Unregister(this);
 			BuriedBeeBuzzPresentation.Release(ResolveBuzzSourceId());
 			cachedPanicCrew = null;

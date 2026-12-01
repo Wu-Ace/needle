@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using System.IO;
 using NeedleInAHaystack;
 using NeedleInAHaystack.Gameplay;
@@ -9,8 +10,18 @@ internal sealed class RecoveryHayBlower : MonoBehaviour
     internal RecoveryViewerGifts.Sender GiftSender;
     internal const string GiftName = "HayBlower";
     internal const float SprayDuration = 5f;
-    static RecoveryHayBlower active;
-    internal static Transform CameraTarget => active && active.hitsRemaining > 0 && Time.time < active.expiresAt ? active.transform : null;
+    static readonly List<RecoveryHayBlower> active = new();
+    bool IsRunning => isActiveAndEnabled && hitsRemaining > 0 && Time.time < expiresAt;
+
+    internal static Transform CameraTarget
+    {
+        get
+        {
+            for (int i = active.Count - 1; i >= 0; i--)
+                if (active[i] && active[i].IsRunning) return active[i].transform;
+            return null;
+        }
+    }
     static Mesh[] meshes;
     static Material[] materials;
     HaystackDirector pile;
@@ -37,12 +48,10 @@ internal sealed class RecoveryHayBlower : MonoBehaviour
         anchor = null;
         if (!player || !player.IsOwner || !director || !director.IsServer || director.IsPileResetting || director.IsVictory)
             return false;
-        if (active && active.pile == director) return false;
 
         var center = director.DomeCenterWorld;
         var forward = Vector3.ProjectOnPlane(player.transform.forward, Vector3.up).normalized;
         if (forward.sqrMagnitude < .01f) forward = Vector3.forward;
-        var bestPosition = player.transform.position - forward * 3.8f;
         if (meshes == null)
         {
             var path = Path.Combine(Application.streamingAssetsPath, "hay-blower.mesh");
@@ -56,20 +65,22 @@ internal sealed class RecoveryHayBlower : MonoBehaviour
                     material.color = new Color(.10f,.07f,.04f);
             }
         }
-        active = new GameObject("Hay Blower").AddComponent<RecoveryHayBlower>();
-        SceneManager.MoveGameObjectToScene(active.gameObject, director.gameObject.scene);
-        active.pile = director;
-        active.transform.SetPositionAndRotation(bestPosition, Quaternion.LookRotation(forward));
-        active.landing = center + Vector3.ClampMagnitude(player.transform.position + forward * 5f - center, director.DomeRadius * .90f);
-        TryGround(ref active.landing);
-        active.Build();
-        active.PlaceHovering(player.transform.position,forward);
-        active.host = player;
-        RecoveryGiftSpawnSmoke.Play(active.transform, 1f);
-        active.nextBlast = Time.time + RecoveryGiftSpawnSmoke.LeadTime;
-        active.sprayStartedAt = active.nextBlast;
-        active.expiresAt = active.sprayStartedAt + SprayDuration;
-        anchor = active.transform;
+        var machine = new GameObject("Hay Blower").AddComponent<RecoveryHayBlower>();
+        SceneManager.MoveGameObjectToScene(machine.gameObject, director.gameObject.scene);
+        machine.pile = director;
+        machine.launchedHost = active.Exists(other => other && other.IsRunning && other.host == player);
+        machine.Build();
+        machine.PlaceHovering(player.transform.position, forward);
+        machine.nextClearanceCheck = Time.time + .25f;
+        machine.landing = center + Vector3.ClampMagnitude(player.transform.position + machine.transform.forward * 5f - center, director.DomeRadius * .90f);
+        TryGround(ref machine.landing);
+        machine.host = player;
+        RecoveryGiftSpawnSmoke.Play(machine.transform, 1f);
+        machine.nextBlast = Time.time + RecoveryGiftSpawnSmoke.LeadTime;
+        machine.sprayStartedAt = machine.nextBlast;
+        machine.expiresAt = machine.sprayStartedAt + SprayDuration;
+        active.Add(machine);
+        anchor = machine.transform;
         return true;
     }
 
@@ -126,19 +137,31 @@ internal sealed class RecoveryHayBlower : MonoBehaviour
         return top+.85f;
     }
 
-    void PlaceHovering(Vector3 feet,Vector3 facing)
+    void PlaceHovering(Vector3 feet, Vector3 facing)
     {
-        float lowest=float.PositiveInfinity;
-        for(int i=0;i<4;i++){
-            Vector3 direction=Quaternion.AngleAxis(i*90f,Vector3.up)*facing;
-            Quaternion rotation=Quaternion.LookRotation(direction);
-            Vector3 spot=feet-direction*3.8f;
-            spot.y=Mathf.Max(feet.y+.85f,HoverHeight(spot,rotation));
-            if(spot.y<lowest){
-                lowest=spot.y;
-                transform.SetPositionAndRotation(spot,rotation);
+        // Try the original four directions first, then fill the gaps and expand outward.
+        for (float radius = 3.8f; ; radius += 3f)
+        {
+            float lowest = float.PositiveInfinity;
+            for (int i = 0; i < 8; i++)
+            {
+                float angle = (i % 4) * 90f + (i / 4) * 45f;
+                Vector3 direction = Quaternion.AngleAxis(angle, Vector3.up) * facing;
+                Quaternion rotation = Quaternion.LookRotation(direction);
+                Vector3 spot = feet - direction * radius;
+                if (active.Exists(other => other && other.IsRunning && other.pile == pile &&
+                    Vector3.ProjectOnPlane(spot - other.transform.position, Vector3.up).sqrMagnitude < 2.7f * 2.7f))
+                    continue;
+
+                spot.y = Mathf.Max(feet.y + .85f, HoverHeight(spot, rotation));
+                if (spot.y < lowest)
+                {
+                    lowest = spot.y;
+                    transform.SetPositionAndRotation(spot, rotation);
+                }
+                if (lowest <= feet.y + .86f) return;
             }
-            if(lowest<=feet.y+.86f)break;
+            if (lowest < float.PositiveInfinity) return;
         }
     }
 
@@ -195,11 +218,12 @@ internal sealed class RecoveryHayBlower : MonoBehaviour
         return center.y + pile.DomeHeight * Mathf.Sqrt(Mathf.Clamp01(1f - relativeRadius * relativeRadius));
     }
 
-    const int FeedStrands = 156;
+    const int FeedStrands = 78;
     readonly Vector3[] feedVertices = new Vector3[FeedStrands * 4];
     readonly Vector3[] feedSeeds = new Vector3[FeedStrands];
     readonly Vector2[] feedAngles = new Vector2[FeedStrands];
     Mesh feedMesh;
+    float nextFeedFrame;
 
     void BuildFeedingStraw()
     {
@@ -258,7 +282,11 @@ internal sealed class RecoveryHayBlower : MonoBehaviour
 
     void AnimateWind(float age)
     {
-        AnimateFeedingStraw(age);
+        if (Time.time >= nextFeedFrame)
+        {
+            AnimateFeedingStraw(age);
+            nextFeedFrame = Time.time + 1f / 24f;
+        }
         housing.localPosition = new Vector3(.037f * Mathf.Sin(age * 86f), .025f * Mathf.Sin(age * 109f), 0);
         housing.localRotation = Quaternion.Euler(1.3f * Mathf.Sin(age * 73f), 0, 1.8f * Mathf.Sin(age * 91f));
         var origin = spray.transform.position;
@@ -418,7 +446,7 @@ internal sealed class RecoveryHayBlower : MonoBehaviour
             return;
         }
         if(Time.time>=nextClearanceCheck){
-            nextClearanceCheck=Time.time+.1f;
+            nextClearanceCheck=Time.time+.25f;
             Vector3 spot=transform.position;
             float safe=HoverHeight(spot,transform.rotation);
             if(safe>spot.y){spot.y=safe;transform.position=spot;}
@@ -439,6 +467,7 @@ internal sealed class RecoveryHayBlower : MonoBehaviour
             {
                 launchedHost = true;
                 pushUntil = Time.time + .85f;
+                RecoveryYeetCannon.TrackBlower(host, GiftSender);
                 host.ServerCommandImpulse(transform.forward * 3f + Vector3.up * 12f);
                 Debug.Log("[GiftApplied] Blower "+GiftSender?.Event);
                 var mole = host.GetComponentInChildren<NativeMolePlayer>(true);
@@ -457,7 +486,8 @@ internal sealed class RecoveryHayBlower : MonoBehaviour
         target.y = ImpactHeight(target);
         const float flight = 1.15f;
         var origin = spray.transform.position;
-        for (int i = 0; i < 18; i++)
+        int bundles = HayVisualBudget.Reserve(spray, 9);
+        for (int i = 0; i < bundles; i++)
         {
             var endpoint = target + Vector3.up * .18f + Random.insideUnitSphere * .70f;
             var velocity = (endpoint - origin) / flight - Physics.gravity * (1.2f * flight);
@@ -474,7 +504,7 @@ internal sealed class RecoveryHayBlower : MonoBehaviour
         yield return new WaitForSeconds(flight);
         if (hitsRemaining > 0 && Time.time < expiresAt && pile && !pile.IsPileResetting && !pile.IsVictory)
         {
-            int added = pile.AddBlowerHayServer(target, 1400);
+            int added = RecoveryYeetCannon.Deposit(pile, sender, () => pile.AddBlowerHayServer(target, 1400));
             if (!impactWave.enabled)
             {
                 impactStarted = Time.time;
@@ -494,28 +524,29 @@ internal sealed class RecoveryHayBlower : MonoBehaviour
 
     internal static bool TryHit(PhysicsPlayerController player)
     {
-        if (!active || active.hitsRemaining == 0 || !player || !player.IsOwner || !player.AcceptGameplayInput || !player.ViewCamera)
+        if (active.Count == 0 || !player || !player.IsOwner || !player.AcceptGameplayInput || !player.ViewCamera)
             return false;
         var view = player.ViewCamera.transform;
         float distance = 2.8f;
-        bool found = false;
+        RecoveryHayBlower target = null;
         Vector3 contact = default;
         foreach (var hit in Physics.RaycastAll(view.position, view.forward, distance, ~0, QueryTriggerInteraction.Collide))
         {
             if (hit.distance >= distance || hit.transform.IsChildOf(player.transform)) continue;
-            bool matches = hit.collider.gameObject == active.gameObject;
+            var machine = hit.collider.GetComponent<RecoveryHayBlower>();
+            bool matches = machine && machine.IsRunning && machine.host == player;
             if (!matches && hit.collider.isTrigger) continue;
             distance = hit.distance;
-            found = matches;
+            target = matches ? machine : null;
             contact = hit.point;
         }
-        if (!found) return false;
-        if (Time.time - active.lastHit < .18f) return true;
-        active.lastHit = Time.time;
-        active.hitsRemaining--;
-        active.UpdateLights();
+        if (!target) return false;
+        if (Time.time - target.lastHit < .18f) return true;
+        target.lastHit = Time.time;
+        target.hitsRemaining--;
+        target.UpdateLights();
         GameplayCameraShake.Impulse(contact, 3f, .22f, .13f);
-        if (active.hitsRemaining == 0) active.StopMachine();
+        if (target.hitsRemaining == 0) target.StopMachine();
         return true;
     }
 
@@ -531,7 +562,7 @@ internal sealed class RecoveryHayBlower : MonoBehaviour
 
     void OnDestroy()
     {
-        if (active == this) active = null;
+        active.Remove(this);
         if (feedMesh) Destroy(feedMesh);
         if (sprayMaterial) Destroy(sprayMaterial);
     }

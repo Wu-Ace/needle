@@ -7,6 +7,9 @@ internal sealed class RecoveryRapidSweep : MonoBehaviour
     internal RecoveryViewerGifts.Sender GiftSender;
     internal const string GiftName = "RapidSweep";
     internal const float Duration = 3f;
+    internal int ComboTier { get; private set; }
+    internal float ActiveDuration => ComboTier switch { 100 => 12f, 50 => 10f, 10 => 5f, _ => Duration };
+    private RapidSweepAura aura;
     private const float Beat = 0.20f;
     private PhysicsPlayerController player;
     private HaystackDirector pile;
@@ -47,7 +50,7 @@ internal sealed class RecoveryRapidSweep : MonoBehaviour
             float phase = Mathf.Repeat(t, Beat) / Beat;
             float side = Mathf.FloorToInt(t / Beat) % 2 == 0 ? -1f : 1f;
             float pulse = Mathf.Sin(phase * Mathf.PI * 2f) * (1f - phase);
-            float fade = Mathf.Clamp01((Duration - t) / Beat);
+            float fade = Mathf.Clamp01((sweep.ActiveDuration - t) / Beat);
             return new Vector2(side * pulse, -.65f * pulse) * (Screen.height * .014f * fade);
         }
     }
@@ -56,7 +59,7 @@ internal sealed class RecoveryRapidSweep : MonoBehaviour
     int pileGeneration;
     internal bool Playing => player && player.ViewCamera && pile &&
         pile == HaystackDirector.ActiveLocalDirector && pile.GiftPileGeneration == pileGeneration && !pile.IsPileResetting &&
-        !pile.IsVictory && !player.IsRagdollActive && !player.IsOnRescueRope && Age < Duration;
+        !pile.IsVictory && !player.IsRagdollActive && !player.IsOnRescueRope && Age < ActiveDuration;
 
     private HayTool SweepTool(HayTool equipped)
     {
@@ -66,13 +69,16 @@ internal sealed class RecoveryRapidSweep : MonoBehaviour
             return HayTool.Hands;
         return equipped;
     }
-    internal void Begin(PhysicsPlayerController owner, HaystackDirector director)
+    internal void Begin(PhysicsPlayerController owner, HaystackDirector director, int count = 1)
     {
         HideHandEffects();
         player = owner;
         pileGeneration = director.GiftPileGeneration;
         pile = director;
         started = Time.time;
+        ComboTier = count >= 100 ? 100 : count >= 50 ? 50 : count >= 10 ? 10 : 0;
+        if (aura) Destroy(aura.gameObject);
+        if (ComboTier >= 10) aura = RapidSweepAura.Spawn(owner.transform, owner.ViewCamera, ComboTier >= 50);
         lastSprayBeat = -1;
         HayTool equipped = SweepTool(director.GetEquippedTool(owner.OwnerClientId));
         if (equipped != tool)
@@ -244,7 +250,7 @@ internal sealed class RecoveryRapidSweep : MonoBehaviour
             int paid = pile.RapidSweepHayServer(player.OwnerClientId, contactRay, view.transform.right * side, tool, out Vector3 hit, GiftSender);
             if (paid > 0 && lastSprayBeat != stroke)
             {
-                HayPullFeel.RapidSpray(player,hit,spraySide);
+                HayPullFeel.RapidSpray(player,hit,spraySide,ComboTier);
                 lastSprayBeat=stroke;
             }
             if (paid > 0) RecoveryGiftSound.Play("rapid-sweep", hit, volume: .48f);
@@ -265,7 +271,7 @@ internal sealed class RecoveryRapidSweep : MonoBehaviour
         float reach = Mathf.SmoothStep(0f, 1f, phase / 0.09f);
         float swipe = Mathf.SmoothStep(0f, 1f, (phase - 0.09f) / 0.11f);
         float returnToIdle = 1f - Mathf.SmoothStep(0f, 1f, (phase - 0.20f) / 0.20f);
-        float weight = reach * returnToIdle * Mathf.Clamp01((Duration - Age) / 0.14f);
+        float weight = reach * returnToIdle * Mathf.Clamp01((ActiveDuration - Age) / 0.14f);
         position += 5f * weight * new Vector3(side * Mathf.Lerp(-0.19f, 0.23f, swipe),
             Mathf.Lerp(0.11f, 0.035f, swipe), Mathf.Lerp(0.19f, 0.09f, swipe));
         roll = side * Mathf.Lerp(-44f, 55f, swipe) * weight;
@@ -289,7 +295,7 @@ internal sealed class RecoveryRapidSweep : MonoBehaviour
             if (model == null)
                 continue;
             float age = Age - Arrival(i);
-            bool visible = age >= 0f && (hasContact[i] || pile.FarmTasksActive) && Age < Duration - 0.07f;
+            bool visible = age >= 0f && (hasContact[i] || pile.FarmTasksActive) && Age < ActiveDuration - 0.07f;
             model.Root.gameObject.SetActive(visible && !pile.FarmTasksActive);
             if (!visible)
             {
@@ -331,7 +337,7 @@ internal sealed class RecoveryRapidSweep : MonoBehaviour
             model.Root.rotation *= Quaternion.Euler(22f * scoop, 0f, (i % 2 == 0 ? -1f : 1f) * 19f * scoop);
         }
         float scale = Mathf.SmoothStep(0.2f, 1f, age / 0.12f) *
-            Mathf.SmoothStep(0.08f, 1f, (Duration - Age) / 0.27f);
+            Mathf.SmoothStep(0.08f, 1f, (ActiveDuration - Age) / 0.27f);
         var extent = model.Mesh.bounds.size;
         float unitLength = Mathf.Max(.02f,extent.x,extent.y,extent.z);
         model.Root.localScale = Vector3.one * (scale * (1.65f + .08f*(i/2)) / unitLength);
@@ -409,13 +415,16 @@ internal sealed class RecoveryRapidSweep : MonoBehaviour
         var matrix=GUI.matrix;
         var tint=GUI.color;
         var center=new Vector2(Screen.width,Screen.height)*.5f;
-        for(int i=0;i<72;i++)
+        int lineCount = ComboTier switch { >= 50 => 160, 10 => 120, _ => 72 };
+        float lengthScale = ComboTier switch { >= 50 => 1.85f, 10 => 1.52f, _ => 1f };
+        float angularSpacing = 360f / lineCount;
+        for(int i=0;i<lineCount;i++)
         {
-            float angle=(i+.29f*Mathf.Sin(i*13.7f))*5f;
+            float angle=(i+.29f*Mathf.Sin(i*13.7f))*angularSpacing;
             var ray=new Vector2(Mathf.Cos(angle*Mathf.Deg2Rad),Mathf.Sin(angle*Mathf.Deg2Rad));
             float edge=1f/Mathf.Max(Mathf.Abs(ray.x)/center.x,Mathf.Abs(ray.y)/center.y);
             float wave=.5f+.5f*Mathf.Sin(Age*(12+i%6)+i*7.91f);
-            float length=edge*(.09f+.22f*wave);
+            float length=edge*(.09f+.22f*wave)*lengthScale;
             float width=Screen.height*(.004f+.006f*wave);
             GUI.matrix=matrix;
             GUIUtility.RotateAroundPivot(angle,center);
@@ -604,6 +613,7 @@ internal sealed class RecoveryRapidSweep : MonoBehaviour
 
     private void OnDisable(){
         if (Powered == this) Powered = null;
+        if (aura) Destroy(aura.gameObject);
         HideHandEffects();
     }
 
@@ -639,6 +649,138 @@ internal sealed class RecoveryRapidSweep : MonoBehaviour
         }
     }
 }
+
+
+internal sealed class RapidSweepAura : MonoBehaviour
+{
+    const int Columns = 25;
+    const int Rows = 6;
+    const int StrawCount = 30;
+    const int FlameVertices = Columns * Rows;
+    static readonly float[] Levels = { .02f, .08f, .25f, .48f, .70f, 1f };
+    static readonly float[] Widths = { .45f, .81f, 1f, .98f, .81f, .51f };
+    Mesh mesh;
+    Material material;
+    Transform body;
+    Camera view;
+    bool gold;
+    Vector3[] vertices;
+    Color[] colors;
+
+    internal static RapidSweepAura Spawn(Transform body, Camera view, bool gold)
+    {
+        var shader = Shader.Find("Sprites/Default");
+        if (!shader) return null;
+        var root = new GameObject("Rapid Sweep aura");
+        var aura = root.AddComponent<RapidSweepAura>();
+        aura.body = body;
+        aura.view = view;
+        aura.gold = gold;
+        aura.vertices = new Vector3[FlameVertices + (gold ? StrawCount * 4 : 0)];
+        aura.colors = new Color[aura.vertices.Length];
+        aura.mesh = new Mesh { name = "Rapid Sweep flame envelope" };
+        aura.mesh.MarkDynamic();
+        aura.mesh.vertices = aura.vertices;
+        var indices = new System.Collections.Generic.List<int>();
+        void Quad(int a, int b, int c, int d)
+        {
+            indices.Add(a); indices.Add(b); indices.Add(c);
+            indices.Add(a); indices.Add(c); indices.Add(d);
+        }
+        for (int row = 0; row < Rows - 1; row++)
+            for (int column = 0; column < Columns - 1; column++)
+            {
+                int corner = row * Columns + column;
+                Quad(corner, corner + Columns, corner + Columns + 1, corner + 1);
+            }
+        if (gold)
+            for (int i = FlameVertices; i < aura.vertices.Length; i += 4)
+                Quad(i, i + 1, i + 2, i + 3);
+        aura.mesh.SetTriangles(indices, 0, false);
+        root.AddComponent<MeshFilter>().sharedMesh = aura.mesh;
+        aura.material = new Material(shader);
+        root.AddComponent<MeshRenderer>().sharedMaterial = aura.material;
+        return aura;
+    }
+
+    void LateUpdate()
+    {
+        if (!body || !view) return;
+        float t = Time.time;
+        float width = gold ? 7.6f : 5.3f;
+        float height = (gold ? 13.8f : 8.6f) * 1.5f;
+        Color outer = gold ? new Color(1f, .58f, .035f) : new Color(1f, .23f, .025f);
+        Color inner = gold ? new Color(1f, .94f, .45f) : new Color(1f, .72f, .13f);
+        for (int row = 0; row < Rows; row++)
+            for (int column = 0; column < Columns; column++)
+            {
+                float x = column * 2f / (Columns - 1) - 1f;
+                float edge = Mathf.Abs(x);
+                float up = Levels[row];
+                float flicker = Mathf.Sin(t * 15f + column * 2.9f - row * 1.7f);
+                float tongues = (column % 3 == 1 ? .32f : -.12f) + .10f * flicker;
+                float y = up + Mathf.Pow(up, 3f) * (tongues - .30f * edge);
+                float flare = 1f + .045f * flicker + .072f * Mathf.Sin(t * 9f + row);
+                int index = row * Columns + column;
+                // Keep the core behind the mole and wrap the rim around both sides.
+                float depth = width * Mathf.Lerp(.25f, -.53f, Mathf.SmoothStep(0f, 1f, edge));
+                vertices[index] = new Vector3(x * width * Widths[row] * flare, y * height, depth);
+                float rim = Mathf.Clamp01(1f - Mathf.Abs(edge - .84f) * 5.6f);
+                float crown = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(.42f, .79f, up));
+                float foot = row == 1 ? .34f : 0f;
+                Color color = Color.Lerp(outer, inner, Mathf.Max(.64f * rim, .66f * crown));
+                color.a = Mathf.Clamp01(.18f + rim * .76f + crown * .59f + foot);
+                if (column == 0 || column == Columns - 1 || row == 0 || row == Rows - 1)
+                    color.a *= row == Rows - 1 ? .72f : .30f;
+                colors[index] = color;
+            }
+        if (gold) UpdateStraw(t, width, height / 1.5f);
+        mesh.vertices = vertices;
+        mesh.colors = colors;
+        mesh.bounds = new Bounds(Vector3.up * 12f, new Vector3(24f, 34f, 24f));
+    }
+
+    void OnEnable() => UnityEngine.Rendering.RenderPipelineManager.beginCameraRendering += FaceCamera;
+    void OnDisable() => UnityEngine.Rendering.RenderPipelineManager.beginCameraRendering -= FaceCamera;
+
+    void FaceCamera(UnityEngine.Rendering.ScriptableRenderContext context, Camera camera)
+    {
+        if (camera != view || !body) return;
+        Vector3 toCamera = Vector3.ProjectOnPlane(view.transform.position - body.position, Vector3.up);
+        Quaternion rotation = toCamera.sqrMagnitude > .04f
+            ? Quaternion.LookRotation(-toCamera) : Quaternion.Euler(0, view.transform.eulerAngles.y, 0);
+        transform.SetPositionAndRotation(body.position, rotation);
+    }
+
+    void UpdateStraw(float t, float width, float height)
+    {
+        for (int i = 0; i < StrawCount; i++)
+        {
+            float seed = i * 2.39996f;
+            float phase = Mathf.Repeat(t * (.30f + (i % 4) * .085f) + i * .618f, 1f);
+            float orbit = seed + phase * 3.2f;
+            float radius = width * (.50f + (i % 7) * .056f + phase * .36f);
+            Vector3 center = new Vector3(Mathf.Sin(orbit) * radius, phase * height, Mathf.Cos(orbit) * radius - width * .37f);
+            Vector3 axis = new Vector3(Mathf.Sin(t * 5f + seed), Mathf.Cos(t * 5f + seed), 0) * (.25f + (i % 4) * .084f);
+            Vector3 across = Vector3.Cross(axis, Vector3.forward) * .19f;
+            int index = FlameVertices + i * 4;
+            vertices[index] = center - axis - across;
+            vertices[index + 1] = center + axis - across;
+            vertices[index + 2] = center + axis + across;
+            vertices[index + 3] = center - axis + across;
+            Color color = new Color(.73f + (i % 3) * .11f, .46f + (i % 3) * .12f, .10f,
+                Mathf.Clamp01(Mathf.Sin(phase * Mathf.PI) * 1.8f));
+            for (int corner = 0; corner < 4; corner++) colors[index + corner] = color;
+        }
+    }
+
+    void OnDestroy()
+    {
+        Destroy(mesh);
+        Destroy(material);
+    }
+}
+
 
 internal sealed class RapidSweepBurst : MonoBehaviour
 {

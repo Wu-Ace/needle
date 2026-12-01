@@ -15,6 +15,8 @@ namespace NeedleInAHaystack
 		public bool visitsDome = true;
 
 		public bool respawn;
+		public bool chestCarryPig;
+        public int hayEaten;
 
 		internal NeedlePigSaveData CloneManaged()
 		{

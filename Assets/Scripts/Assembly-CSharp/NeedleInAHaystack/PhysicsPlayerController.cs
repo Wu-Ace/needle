@@ -3200,7 +3200,7 @@ namespace NeedleInAHaystack
 		public Vector2 ReadOwnerRagdollLookDeltaDegrees() => ReadOrbitDelta(false);
         internal Vector2 ReadOrbitDelta(bool allowTransition)
 		{
-			if (!base.IsOwner || menuInputMode || (transitionInputMode && !allowTransition) || Cursor.lockState != CursorLockMode.Locked)
+			if (!base.IsOwner || menuInputMode || (transitionInputMode && !allowTransition) || RiftMouth.LocksCameraLook || Cursor.lockState != CursorLockMode.Locked)
 			{
 				return Vector2.zero;
 			}
@@ -4095,7 +4095,7 @@ namespace NeedleInAHaystack
 			bool flag4 = grabController != null && grabController.IsRotationModifierHeld;
 			Vector2 input;
 			int num6;
-			if (AcceptMachineInput && !flag4 && !IsOnRescueRope)
+			if (AcceptMachineInput && !flag4 && !IsOnRescueRope && !RiftMouth.LocksCameraLook)
 			{
 				Vector2 vector2 = current2?.delta.ReadValue() ?? Vector2.zero;
 				Vector2 vector3 = ((subscribedSettingsService != null) ? subscribedSettingsService.ReadGamepadLook() : ((Gamepad.current != null) ? Gamepad.current.rightStick.ReadValue() : Vector2.zero));
@@ -4149,7 +4149,7 @@ namespace NeedleInAHaystack
 			{
 				SmoothOwnerLook();
 			}
-			bool flag5 = ResolveCrouchIntent(AcceptGameplayInput && !IsAdminFlying && IsCrouchPressed(current) && !HaystackDirector.IsSeatedOnBench(this), isGrounded: ProbeGround(), currentlyCrouching: ownerWantsCrouch, currentCapsuleHeight: (capsule != null) ? capsule.height : standingCapsuleHeight, standingHeight: standingCapsuleHeight);
+			bool flag5 = ResolveCrouchIntent(false, isGrounded: ProbeGround(), currentlyCrouching: ownerWantsCrouch, currentCapsuleHeight: (capsule != null) ? capsule.height : standingCapsuleHeight, standingHeight: standingCapsuleHeight);
 			if (flag5 != ownerWantsCrouch && Time.unscaledTime - lastCrouchIntentChangeAt >= 0.15f)
 			{
 				ownerWantsCrouch = flag5;
@@ -4159,7 +4159,7 @@ namespace NeedleInAHaystack
 			UpdateOwnerCameraHeight();
 			UpdateOwnerCamera();
 			bool sprintKey = IsActionPressed(GameBindingAction.Sprint, current?.leftShiftKey);
-            ownerSprint = AcceptMovementInput && !IsOverweight && (DrivingToy ? sprintKey : runningToWheel || sprintKey != runtimeAutoSprint);
+            ownerSprint = AcceptMovementInput && !IsOverweight && (DrivingToy || runningToWheel || sprintKey != runtimeAutoSprint);
             if (IsServer && AcceptMovementInput && (ownerMove.sqrMagnitude > .01f || sprintKey))
                 HaystackDirector.ActiveServerDirector?.ObserveFarmControls(ownerMove.sqrMagnitude > .01f, sprintKey || (ownerSprint && ownerMove.sqrMagnitude > .01f));
 			ownerSprint = TickImpossibleStamina(ownerSprint, vector.sqrMagnitude > 0.01f, Time.deltaTime);
@@ -4229,6 +4229,7 @@ namespace NeedleInAHaystack
 				{
 					UpdateWindDriftBias();
 				}
+				HaystackDirector.ActiveLocalDirector?.RefreshLocalPlayerHaySupport(body.position);
 				bool flag = wasGroundedLastStep;
 				grounded = ProbeGround();
 				if (steepHayUphill.sqrMagnitude > 0f) lastGroundedAt = float.NegativeInfinity;
@@ -4596,7 +4597,7 @@ namespace NeedleInAHaystack
 					serverSprint = sprint;
                     if (!IsOwner && (serverMove.sqrMagnitude > .01f || sprint))
                         HaystackDirector.ForClient(OwnerClientId, server: true)?.ObserveFarmControls(serverMove.sqrMagnitude > .01f, sprint);
-                    serverCrouch = crouch;
+                    serverCrouch = false;
 					ownerJumpSequence = jumpSequence;
 				}
 			}
@@ -4649,6 +4650,8 @@ namespace NeedleInAHaystack
         float wheelDashSpeed, wheelDustDistance;
         Vector3 wheelCorner, wheelEntrance;
         int wheelLeg;
+        internal bool ArrivedAtWheel => wheelDashSpeed > 0f && wheelLeg == 3 &&
+            Vector3.ProjectOnPlane(body.position - RecoveryMarketFixtures.DrawStand, Vector3.up).sqrMagnitude < .01f;
         ParticleSystem wheelDust;
         float wheelDustHeight, wheelDustFoot;
         void MeasureWheelRunner(Vector3 foot)
@@ -4775,7 +4778,13 @@ namespace NeedleInAHaystack
             flat.y=Mathf.Max(floor,director.ClearingSurface(flat))+.12f;
             if(Vector3.ProjectOnPlane(flat-goal,Vector3.up).sqrMagnitude<5f)flat.y=goal.y+.08f;
             var forward=Vector3.ProjectOnPlane(flat-start,Vector3.up);
-            if(forward.sqrMagnitude>.001f)ownerTargetYaw=Quaternion.LookRotation(forward).eulerAngles.y;
+            if (wheelLeg == 3)
+            {
+                forward = Vector3.ProjectOnPlane(RecoveryMarketFixtures.Lever.position - goal, Vector3.up);
+                ownerTargetYaw = OwnerYaw = Quaternion.LookRotation(forward).eulerAngles.y;
+                yawSmoothVelocity = 0f;
+            }
+            else if(forward.sqrMagnitude>.001f)ownerTargetYaw=Quaternion.LookRotation(forward).eulerAngles.y;
             body.linearVelocity=Vector3.zero;body.MovePosition(flat);
             TrailWheelDust(start,flat);
         }

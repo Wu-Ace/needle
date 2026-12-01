@@ -83,6 +83,12 @@ namespace NeedleInAHaystack
 
 		private IEnumerator LoadInitialLobbyAsync(string sceneName)
 		{
+#if UNITY_EDITOR
+			if (!UnityEditor.EditorApplication.isPlayingOrWillChangePlaymode || Application.exitCancellationToken.IsCancellationRequested)
+			{
+				yield break;
+			}
+#endif
 			AsyncOperation load = SceneManager.LoadSceneAsync(sceneName, LoadSceneMode.Single);
 			if (load == null)
 			{

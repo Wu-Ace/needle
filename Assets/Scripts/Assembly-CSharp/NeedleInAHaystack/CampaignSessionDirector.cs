@@ -41,6 +41,8 @@ namespace NeedleInAHaystack
 
 		private bool transitionInProgress;
 
+		private ThreadPriority? previousLoadingPriority;
+
 		private bool offlineLobbyRecoveryScheduled;
 
 		private bool failedLoadRecoveryScheduled;
@@ -279,8 +281,18 @@ namespace NeedleInAHaystack
 			}
 		}
 
+		private void RestoreLoadingPriority()
+		{
+			if (previousLoadingPriority.HasValue)
+			{
+				Application.backgroundLoadingPriority = previousLoadingPriority.Value;
+				previousLoadingPriority = null;
+			}
+		}
+
 		private void OnDisable()
 		{
+			RestoreLoadingPriority();
 			SceneManager.activeSceneChanged -= HandleActiveSceneChanged;
 			if (networkManager != null)
 			{
@@ -479,6 +491,11 @@ namespace NeedleInAHaystack
 				return SetCampaignLevelFailure(campaignLevelIndex, sceneName, $"Could not load '{sceneName}': {sceneEventProgressStatus}.");
 			}
 			transitionInProgress = true;
+			if (campaignLevelIndex >= 0 && IsLobbyScene)
+			{
+				previousLoadingPriority = Application.backgroundLoadingPriority;
+				Application.backgroundLoadingPriority = ThreadPriority.High;
+			}
 			requestedCampaignLevelIndex = campaignLevelIndex;
 			requestedSceneName = sceneName;
 			LastTransitionError = string.Empty;
@@ -507,6 +524,7 @@ namespace NeedleInAHaystack
 
 		private void HandleActiveSceneChanged(Scene _, Scene __)
 		{
+			RestoreLoadingPriority();
 			if (IsLobbyScene)
 			{
 				DemoReleasePolicy.ClearThankYou();
@@ -543,6 +561,7 @@ namespace NeedleInAHaystack
 
 		private void HandleNetworkStopped(bool _)
 		{
+			RestoreLoadingPriority();
 			FilmCameraController.EndSessionView();
 			ResolveProgressService();
 			progressService?.ClearDeveloperPreview();

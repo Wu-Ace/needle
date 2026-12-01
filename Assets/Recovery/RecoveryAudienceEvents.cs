@@ -42,7 +42,7 @@ internal sealed class RecoveryAudienceEvents
         internal float RevealAt; internal long Remaining = 1;
     }
 
-    internal const string CommentKeyword = "MORE";
+    internal const string CommentKeyword = "more";
     internal static bool IsCommentCommand(string instruction) =>
         string.Equals(instruction, "AudienceComment", StringComparison.OrdinalIgnoreCase) ||
         string.Equals(instruction, CommentKeyword, StringComparison.OrdinalIgnoreCase);
@@ -261,7 +261,13 @@ internal sealed class RecoveryAudienceEvents
     internal static float HudScale => Mathf.Clamp(Mathf.Min(Screen.height / 1080f, Screen.width / 1500f), .55f, 2f);
     internal static float HudCardScale => HudScale * 1.22f;
 
-    internal void DrawHud()
+    private HaystackDirector wheelNoticeDirector;
+    private bool wheelNoticeWasVisible;
+    private float wheelNoticeStartedAt = float.NegativeInfinity;
+    private GUIStyle wheelHeadingStyle;
+    private GUIStyle wheelMessageStyle;
+
+    internal void DrawHud(RecoveryViewerGifts viewers)
     {
         if (NeedleInAHaystack.ProductionCanvasHud.CoveringFarm || HaystackDirector.ActiveLocalDirector?.IsFarmOpeningPlaying == true) return;
         if (Event.current.type != EventType.Repaint) return;
@@ -295,7 +301,7 @@ internal sealed class RecoveryAudienceEvents
         TextAt(15,-37,190,28,titleText,Ink,23,true);
         TextAt(194,-37,116,28,$"{earned} / {target}",Ink,23,true,true);
         Progress(15,-5,295,(float)earned/target,Pink);
-        TextAt(15,5,295,24,Local("A chest drops every 150 likes", "每满150赞空降一个宝箱", "每滿150讚空降一個寶箱", "يسقط صندوق كل 150 إعجابًا", "תיבה נוחתת בכל 150 לייקים"),Muted,17);
+        TextAt(15,5,295,24,Local("A chest drops every 300 likes", "每满300赞空降一个宝箱", "每滿300讚空降一個寶箱", "يسقط صندوق كل 300 إعجابًا", "תיבה נוחתת בכל 300 לייקים"),Muted,17);
         GUI.matrix *= Matrix4x4.Translate(new Vector3(0, -34, 0));
         Panel(78, 0, 78, Mint);
         TextAt(15, 85, 204, 29, FarmHudCopy.Label(FarmHudCopy.Field.Comments), Ink, 23, true);
@@ -314,6 +320,12 @@ internal sealed class RecoveryAudienceEvents
         }
 
 
+        if (viewers)
+        {
+            float senderY = revealing ? 280 : Time.unscaledTime < resultUntil && lastResult != null ? 258 : next != null ? 211 : 164;
+            viewers.DrawCommentSenders(senderY);
+        }
+        DrawRewardNotices(director);
         bool zh=GameLocalization.CurrentCode.StartsWith("zh");
         float resultY = Screen.height * .17f;
         if (director && Time.time < director.DrawNoticeUntil)
@@ -332,6 +344,88 @@ internal sealed class RecoveryAudienceEvents
             GUI.color = original;
         }
         GUI.matrix = previous;
+    }
+
+    private void DrawRewardNotices(HaystackDirector director)
+    {
+        if (wheelNoticeDirector != director)
+        {
+            wheelNoticeDirector = director;
+            wheelNoticeWasVisible = false;
+            wheelNoticeStartedAt = float.NegativeInfinity;
+        }
+        bool visible = director && !director.IsVictory && director.ShowWheelDashNotice;
+        float now = Time.unscaledTime;
+        if (visible && !wheelNoticeWasVisible) wheelNoticeStartedAt = now;
+        wheelNoticeWasVisible = visible;
+
+        float elapsed = now - wheelNoticeStartedAt;
+        float y = Screen.height * .29f;
+        if (visible) y += DrawRewardNotice(director.WheelNoticeText(), elapsed, y) + 12f;
+        if (director && !director.IsVictory && director.ShowChestNotice)
+        {
+            int likes = HaystackDirector.ChestLikeGoal;
+            string text = Local($"{likes} likes unlocked a chest!", $"点赞满 {likes}，宝箱已出现！", $"點讚滿 {likes}，寶箱已出現！", $"ظهر صندوق بعد {likes} إعجابًا!", $"תיבה הופיעה אחרי {likes} לייקים!");
+            DrawRewardNotice(text, director.ChestNoticeElapsed, y);
+        }
+    }
+
+    private float DrawRewardNotice(string text, float elapsed, float screenY)
+    {
+
+        var plum = new Color32(80, 27, 71, 255);
+        var violet = new Color32(105, 40, 151, 255);
+        var pink = new Color32(255, 102, 165, 255);
+        var aqua = new Color32(72, 225, 216, 255);
+        var gold = new Color32(255, 198, 70, 255);
+        var cream = new Color32(255, 249, 223, 255);
+        wheelHeadingStyle ??= new GUIStyle(title) { fontSize = 34, alignment = TextAnchor.MiddleCenter, wordWrap = true };
+        wheelMessageStyle ??= new GUIStyle(title) { fontSize = 23, alignment = TextAnchor.MiddleCenter, wordWrap = true };
+        wheelHeadingStyle.font = wheelMessageStyle.font = title.font;
+        wheelHeadingStyle.normal.textColor = cream;
+        wheelMessageStyle.normal.textColor = plum;
+        string locale = GameLocalization.CurrentCode;
+        var heading = new GUIContent(GameLocalizationSupplement.ForDisplay(
+            Local("Congratulations!", "恭喜！", "恭喜！", "تهانينا!", "מזל טוב!"), locale));
+        var message = new GUIContent(GameLocalizationSupplement.ForDisplay(
+            text, locale));
+        float scale = Mathf.Min(HudCardScale, Screen.width / 264f);
+        float width = Mathf.Min((Screen.width - 24f) / scale, Mathf.Max(240f,
+            Mathf.Ceil(wheelHeadingStyle.CalcSize(heading).x) + 76f,
+            Mathf.Ceil(wheelMessageStyle.CalcSize(message).x) + 60f));
+        float headingHeight = Mathf.Max(49f, Mathf.Ceil(wheelHeadingStyle.CalcHeight(heading, width - 76f)) + 8f);
+        float messageHeight = Mathf.Max(42f, Mathf.Ceil(wheelMessageStyle.CalcHeight(message, width - 60f)) + 12f);
+        float messageTop = 10f + headingHeight;
+        float height = messageTop + messageHeight + 11f;
+        float entrance = Mathf.SmoothStep(0f, 1f, elapsed / .22f);
+        float alpha = entrance;
+        Matrix4x4 previousMatrix = GUI.matrix;
+        Color previousColor = GUI.color;
+        GUI.matrix = Matrix4x4.TRS(
+            new Vector3((Screen.width - width * scale) * .5f, screenY - 20f * (1f - entrance)),
+            Quaternion.identity, new Vector3(scale, scale, 1f));
+        GUI.color = previousColor * new Color(1f, 1f, 1f, alpha);
+
+        Rounded(new Rect(0, 5, width, height), plum, 18);
+        Rounded(new Rect(0, 0, width, height), gold, 18);
+        Rounded(new Rect(4, 4, width - 8, height - 8), violet, 15);
+        Rounded(new Rect(14, messageTop, width - 28, messageHeight), cream, 10);
+        float accentY = messageTop + (messageHeight - 22f) * .5f;
+        Rounded(new Rect(18, accentY, 4, 22), pink, 2);
+        Rounded(new Rect(width - 22, accentY, 4, 22), aqua, 2);
+        for (int bulb = 0; bulb < 4; bulb++)
+        {
+            float y = 15f + bulb * 10f;
+            int phase = (bulb + (int)(elapsed * 6f)) % 3;
+            Color light = phase == 0 ? aqua : phase == 1 ? pink : gold;
+            Rounded(new Rect(16, y, 6, 6), light, 3);
+            Rounded(new Rect(width - 22, y, 6, 6), light, 3);
+        }
+        GUI.Label(new Rect(38, 7, width - 76, headingHeight), heading, wheelHeadingStyle);
+        GUI.Label(new Rect(30, messageTop, width - 60, messageHeight), message, wheelMessageStyle);
+        GUI.color = previousColor;
+        GUI.matrix = previousMatrix;
+        return (height + 5f) * scale;
     }
 
     private void DrawReel(Reward next)
@@ -559,17 +653,40 @@ internal sealed class RecoveryAudienceEvents
         Rounded(new Rect(x + 8, y + 3, 7, 2), new Color32(255, 242, 166, 255), 1);
     }
 
+    private readonly Dictionary<(string value, int size, bool bold, float width, float height), (GUIContent text, int size)> textLayouts = new();
+    private string layoutLocale;
+    private Font layoutFont;
+
     private void TextAt(float x, float y, float width, float height, string value, Color color, int size, bool bold = false, bool right = false)
     {
         GUIStyle style = bold ? title : label;
         style.fontSize = size;
         style.alignment = right ? TextAnchor.MiddleRight : TextAnchor.MiddleLeft;
         style.normal.textColor = color;
-        var text = new GUIContent(GameLocalizationSupplement.ForDisplay(value, GameLocalization.CurrentCode).Replace("\u200E", string.Empty));
+        string locale = GameLocalization.CurrentCode;
         style.font = FarmHudCopy.FontForLocale(regularHudFont);
-        while (style.fontSize > 12 && (style.CalcSize(text).x > width ||
-            (GameLocalization.CurrentCode == "my" && style.CalcSize(text).y > height))) style.fontSize--;
-        GUI.Label(new Rect(x, y, width, height), text, style);
+        if (layoutLocale != locale || layoutFont != style.font)
+        {
+            textLayouts.Clear();
+            layoutLocale = locale;
+            layoutFont = style.font;
+        }
+        var key = (value, size, bold, width, height);
+        if (!textLayouts.TryGetValue(key, out var layout))
+        {
+            var text = new GUIContent(GameLocalizationSupplement.ForDisplay(value, locale).Replace("\u200E", string.Empty));
+            while (style.fontSize > 12)
+            {
+                var extent = style.CalcSize(text);
+                if (extent.x <= width && (locale != "my" || extent.y <= height)) break;
+                style.fontSize--;
+            }
+            layout = (text, style.fontSize);
+            if (textLayouts.Count >= 256) textLayouts.Clear();
+            textLayouts[key] = layout;
+        }
+        style.fontSize = layout.size;
+        GUI.Label(new Rect(x, y, width, height), layout.text, style);
     }
 
     private static void Panel(float y, float x, float height, Color accent)

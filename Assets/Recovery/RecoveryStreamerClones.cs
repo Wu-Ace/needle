@@ -1108,7 +1108,7 @@ internal sealed class RecoveryStreamerClones : MonoBehaviour
                 rotation = Random.Range(0f, 360f),
                 startColor = Color.Lerp(new Color(1f, .74f, .31f), new Color(1f, .95f, .64f), (index % 4) / 3f)
             };
-            strawSpray.Emit(particle, 1);
+            HayVisualBudget.Emit(strawSpray, particle, 1);
         }
     }
 

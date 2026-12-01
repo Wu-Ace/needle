@@ -12,7 +12,9 @@ internal static class RecoveryChristmas
 
     internal static bool Applies(GameObject obj) => obj.scene.name == FarmScene;
 
-    static Material[] Palette => palette ??= new[]
+    static Material[] Palette => palette != null && System.Array.TrueForAll(palette, material => material && material.shader && material.shader.isSupported) ? palette : CreatePalette();
+
+    static Material[] CreatePalette() => palette = new[]
     {
         RecoveryMarketFixtures.Finish("65432D"),
         RecoveryMarketFixtures.Finish(RecoveryWinterPalette.Enabled ? "17564B" : "235B43"),
@@ -441,7 +443,6 @@ internal static class RecoveryChristmas
             model.Append(prop, origin, Quaternion.Euler(0f,x*7f,0f),size);
         }
         Cluster(-6f,-1f,1.3f,false);
-        Cluster(6.7f,1.2f,1.05f,true);
         Cluster(30.5f,2f,1.2f,false);
         Cluster(33f,3f,.85f,true);
         Cluster(13f,-6f,.88f,true);
@@ -536,7 +537,7 @@ internal static class RecoveryChristmas
         obj.transform.SetParent(parent, false);
         obj.AddComponent<MeshFilter>().sharedMesh = mesh;
         var renderer = obj.AddComponent<MeshRenderer>();
-        renderer.sharedMaterials = Palette;
+        obj.AddComponent<RecoveryChristmasMaterials>();
         renderer.shadowCastingMode = ShadowCastingMode.Off;
         return obj.transform;
     }

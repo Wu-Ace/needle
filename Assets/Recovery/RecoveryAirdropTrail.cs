@@ -4,19 +4,34 @@ using UnityEngine.Rendering;
 
 public sealed class RecoveryAirdropTrail : MonoBehaviour
 {
-    const float FallSpeed = 22f;
+    const float FallSpeed = 32f;
     const float FlybyDuration = 6f;
     const float ApproachDuration = 1.25f;
     const float DepartureDuration = 1f;
-    const float ParticleLifetime = 6f;
+    const float ParticleLifetime = 1.5f;
+    const int MovingParticleLimit = 1536;
     internal static float FallTime(float distance) => Mathf.Max(0f, distance) / FallSpeed;
 
     public static bool Dispatching;
     static Transform arrivalPlane;
     internal static float ArrivalRadius;
     internal static Transform ArrivalTarget => arrivalPlane;
-    static NeedleInAHaystack.Gameplay.PlaneFlybyPresentationAssets LoadPlaneAssets() =>
-        Resources.Load<NeedleInAHaystack.Gameplay.PlaneFlybyPresentationAssets>("NeedleInAHaystack/PlaneFlybyPresentationAssets");
+    const string PlaneAssetPath = "NeedleInAHaystack/PlaneFlybyPresentationAssets";
+    static NeedleInAHaystack.Gameplay.PlaneFlybyPresentationAssets planeAssets;
+
+    internal static System.Collections.IEnumerator PreparePlane()
+    {
+        if (planeAssets) yield break;
+        var request = Resources.LoadAsync<NeedleInAHaystack.Gameplay.PlaneFlybyPresentationAssets>(PlaneAssetPath);
+        yield return request;
+        planeAssets = request.asset as NeedleInAHaystack.Gameplay.PlaneFlybyPresentationAssets;
+    }
+
+    static NeedleInAHaystack.Gameplay.PlaneFlybyPresentationAssets LoadPlaneAssets()
+    {
+        if (!planeAssets) planeAssets = Resources.Load<NeedleInAHaystack.Gameplay.PlaneFlybyPresentationAssets>(PlaneAssetPath);
+        return planeAssets;
+    }
     public static System.Collections.IEnumerator EnsureFlyby(NeedleInAHaystack.Gameplay.HaystackDirector director, RecoveryViewerGifts views=null, RecoveryViewerGifts.Sender sender=null, System.Action unavailable=null, System.Action<Transform> onSpawn=null)
     {
         if (!director)
@@ -62,7 +77,9 @@ public sealed class RecoveryAirdropTrail : MonoBehaviour
         float wing = Mathf.Abs(plane.transform.right.x)*aircraftBounds.extents.x + Mathf.Abs(plane.transform.right.z)*aircraftBounds.extents.z;
         float clearance = approach.y - aircraftBounds.min.y + RecoveryAirdropGround.RidgeHeight + 5f;
         float halfSpan = Mathf.Max(aircraftBounds.extents.x, aircraftBounds.extents.z) * 2f;
-        float altitude = Mathf.Max(center.y, HighestSurface(heap, approach, departure, halfSpan) + clearance);
+        var clearanceCells = new System.Collections.Generic.List<int>();
+        CollectClearanceCells(heap, approach, departure, halfSpan, clearanceCells);
+        float altitude = Mathf.Max(center.y, HighestSurface(heap, clearanceCells) + clearance);
 
         var trail = new GameObject("Airdrop - falling hay").AddComponent<RecoveryAirdropTrail>();
         if (sender != null) sender.Model = trail.transform;
@@ -92,7 +109,13 @@ public sealed class RecoveryAirdropTrail : MonoBehaviour
             float routeTime = Mathf.Clamp(elapsed, -ApproachDuration, FlybyDuration + DepartureDuration);
             if (Time.time >= nextClearanceCheck)
             {
-                altitude = Mathf.Max(altitude, HighestSurface(director.PhysicsHay, approach, departure, halfSpan) + clearance - RecoveryAirdropGround.RidgeHeight);
+                if (!ReferenceEquals(heap, director.PhysicsHay))
+                {
+                    heap = director.PhysicsHay;
+                    clearanceCells.Clear();
+                    CollectClearanceCells(heap, approach, departure, halfSpan, clearanceCells);
+                }
+                altitude = Mathf.Max(altitude, HighestSurface(heap, clearanceCells) + clearance - RecoveryAirdropGround.RidgeHeight);
                 nextClearanceCheck = Time.time + .25f;
             }
             Vector3 position = entry + velocity * routeTime;
@@ -112,6 +135,7 @@ public sealed class RecoveryAirdropTrail : MonoBehaviour
                 }
                 trail.transform.position = source;
                 dropping = elapsed < FlybyDuration;
+                trail.EmitFallingStream(source, velocity, director, Mathf.Min(Time.deltaTime, .1f));
                 trail.ground.Sample(source, trail, final: !dropping);
             }
             if (elapsed >= FlybyDuration + DepartureDuration) break;
@@ -213,23 +237,42 @@ public sealed class RecoveryAirdropTrail : MonoBehaviour
         }
         return peak;
     }
-    static float HighestSurface(HayHeightfield heap, Vector3 start, Vector3 end, float halfSpan)
+    static void CollectClearanceCells(HayHeightfield heap, Vector3 start, Vector3 end, float halfSpan, System.Collections.Generic.List<int> cells)
     {
-        float highest = float.NegativeInfinity;
-        if (heap == null) return highest;
+        if (heap == null) return;
         Vector3 direction = (end - start).normalized;
         float length = Vector3.Distance(start, end);
         heap.TryCellAt(Vector3.Min(start, end) - Vector3.one * halfSpan, out int minX, out int minZ);
         heap.TryCellAt(Vector3.Max(start, end) + Vector3.one * halfSpan, out int maxX, out int maxZ);
-        for (int z = Mathf.Max(0, minZ); z <= Mathf.Min(heap.Width - 1, maxZ); z++)
-        for (int x = Mathf.Max(0, minX); x <= Mathf.Min(heap.Width - 1, maxX); x++)
+        // Clearance membership depends only on the horizontal position of a column.
+        // Terrain and straw height are sampled later, for columns inside the corridor.
+        int width = heap.Width;
+        Vector3 origin = heap.Origin;
+        int left = Mathf.Max(0, minX), right = Mathf.Min(width - 1, maxX);
+        int top = Mathf.Min(width - 1, maxZ);
+        float spanSquared = halfSpan * halfSpan;
+        for (int z = Mathf.Max(0, minZ); z <= top; z++)
         {
-            Vector3 cell = heap.CellCenter(x, z);
-            Vector3 offset = Vector3.ProjectOnPlane(cell - start, Vector3.up);
-            float distance = Mathf.Clamp(Vector3.Dot(offset, direction), 0f, length);
-            if ((offset - direction * distance).sqrMagnitude > halfSpan * halfSpan) continue;
-            highest = Mathf.Max(highest, cell.y + heap.UnitsAt(z * heap.Width + x) * heap.MetresPerUnit);
+            float dz = origin.z + (z + .5f) * HayHeightfield.CellSize - start.z;
+            float alongZ = dz * direction.z;
+            int row = z * width;
+            for (int x = left; x <= right; x++)
+            {
+                float dx = origin.x + (x + .5f) * HayHeightfield.CellSize - start.x;
+                float along = Mathf.Clamp(dx * direction.x + alongZ, 0f, length);
+                float crossX = dx - direction.x * along;
+                float crossZ = dz - direction.z * along;
+                float crossY = direction.y * along;
+                if (crossX * crossX + crossY * crossY + crossZ * crossZ <= spanSquared)
+                    cells.Add(row + x);
+            }
         }
+    }
+    static float HighestSurface(HayHeightfield heap, System.Collections.Generic.List<int> cells)
+    {
+        float highest = float.NegativeInfinity;
+        foreach (int cell in cells)
+            highest = Mathf.Max(highest, heap.Origin.y + heap.GroundAt(cell) + heap.UnitsAt(cell) * heap.MetresPerUnit);
         return highest;
     }
     static float FitRange(Vector3 direction, float range, float availableX, float availableZ) =>
@@ -269,8 +312,35 @@ public sealed class RecoveryAirdropTrail : MonoBehaviour
     Transform aircraft;
     RecoveryAirdropGround ground;
     ParticleSystem grass;
-    Mesh handful;
-    Material gold;
+    static Mesh handful;
+    static Material gold;
+    static ParticleSystem spare;
+    float streamCarry;
+    void EmitFallingStream(Vector3 source, Vector3 velocity, HaystackDirector director, float dt)
+    {
+        streamCarry += dt * 410f;
+        int due = Mathf.FloorToInt(streamCarry);
+        streamCarry -= due;
+        int count = HayVisualBudget.Reserve(grass, due);
+        Vector3 side = Vector3.Cross(Vector3.up, velocity.normalized);
+        for (int i = 0; i < count; i++)
+        {
+            float age = dt * (i + .5f) / count;
+            float spread = Random.Range(-1f, 1f);
+            Vector3 origin = source - velocity * age + side * (spread * 1.5f);
+            Vector3 drift = side * (spread * 3f) - Vector3.up * Random.Range(24f, 32f);
+            float surface = director.GiftHaySurfaceY(origin);
+            if (float.IsNegativeInfinity(surface) && !NeedleInAHaystack.TerrainSandService.TryGetTerrainHeight(origin, out surface))
+                surface = director.DomeCenterWorld.y;
+            float remaining = (origin.y - surface) / -drift.y - age;
+            if (remaining <= 0f) continue;
+            grass.Emit(new ParticleSystem.EmitParams {
+                position = origin + drift * age, velocity = drift, startLifetime = remaining,
+                startSize = Random.Range(1.1f, 1.8f)
+            }, 1);
+        }
+    }
+    float fallbackCarry;
     bool draining, flybyActive, startedDrop;
 
     public static void Attach(Transform aircraft)
@@ -297,10 +367,18 @@ public sealed class RecoveryAirdropTrail : MonoBehaviour
                 grass.Stop(false, ParticleSystemStopBehavior.StopEmitting);
                 draining = true;
             }
-            if (!grass || !grass.IsAlive(false))
+            if ((!ground || !ground.HasPendingDeposits) && (!grass || !grass.IsAlive(false)))
             {
                 if (startedDrop && ground)
                     Debug.Log($"[Airdrop] Stream finished: deposited={ground.DepositedPieces}, visible straws={ground.StrandCount}");
+                if (grass && !spare)
+                {
+                    grass.Stop(false, ParticleSystemStopBehavior.StopEmittingAndClear);
+                    grass.gameObject.SetActive(false);
+                    grass.transform.SetParent(null, false);
+                    spare = grass;
+                    grass = null;
+                }
                 Destroy(gameObject);
             }
             return;
@@ -319,32 +397,64 @@ public sealed class RecoveryAirdropTrail : MonoBehaviour
         }
         if (!grass) CreateEmitter();
         if (ground) ground.Sample(transform.position, this, final);
+        else
+        {
+            fallbackCarry += Time.deltaTime * 64f;
+            int due = Mathf.FloorToInt(fallbackCarry);
+            fallbackCarry -= due;
+            int count = HayVisualBudget.Reserve(grass, due);
+            if (count > 0) grass.Emit(count);
+        }
     }
 
-    internal void EmitLane(Vector3 source, Vector3 landing, float travelTime, int quantity)
+    readonly System.Collections.Generic.List<(Vector3 landing, float time, int end)> lanes = new(64);
+    int requestedBundles;
+    float lanePhase = .5f;
+
+    internal void QueueVisualLane(Vector3 landing, float travelTime, int quantity)
     {
-        for (int i = 0; i < quantity * RecoveryAirdropGround.DropMultiplier; i++)
+        int bundles = Mathf.CeilToInt(quantity / 4f);
+        if (bundles <= 0) return;
+        requestedBundles += bundles;
+        lanes.Add((landing, travelTime, requestedBundles));
+    }
+
+    internal void EmitStrip(Vector3 source)
+    {
+        if (requestedBundles == 0) return;
+        int count = HayVisualBudget.Reserve(grass, requestedBundles);
+        int laneIndex = 0;
+        // Spread the granted samples across the entire weighted strip, even when nearly out of slots.
+        for (int i = 0; i < count; i++)
         {
-            Vector3 origin = source + Random.insideUnitSphere * .65f;
+            float sample = (i + lanePhase) * requestedBundles / count;
+            while (laneIndex + 1 < lanes.Count && sample >= lanes[laneIndex].end) laneIndex++;
+            var lane = lanes[laneIndex];
+            Vector3 origin = source + Random.insideUnitSphere * .85f;
             Vector2 scatter = Random.insideUnitCircle * .3f;
-            Vector3 destination = landing + new Vector3(scatter.x, 0, scatter.y);
+            Vector3 destination = lane.landing + new Vector3(scatter.x, 0, scatter.y);
             grass.Emit(new ParticleSystem.EmitParams
             {
                 position = origin,
-                velocity = (destination - origin) / travelTime,
-                startLifetime = travelTime
+                velocity = (destination - origin) / lane.time,
+                startLifetime = lane.time
             }, 1);
         }
+        lanePhase = Mathf.Repeat(lanePhase + .618034f, 1f);
+        requestedBundles = 0;
+        lanes.Clear();
     }
+
     internal void EmitSettlingHay(Vector3 crest)
     {
-        for (int i = 0; i < 8; i++)
+        int count = HayVisualBudget.Reserve(grass, 2);
+        for (int i = 0; i < count; i++)
         {
             grass.Emit(new ParticleSystem.EmitParams
             {
                 position = crest + Vector3.up * .22f + Random.insideUnitSphere * .2f,
                 velocity = Random.insideUnitSphere * .65f + Vector3.up * .7f,
-                startLifetime = Random.Range(.35f, .7f),
+                startLifetime = Random.Range(.12f, .25f),
                 startSize = Random.Range(.35f, .65f),
                 startColor = new Color(1f, .82f, .34f)
             }, 1);
@@ -352,13 +462,24 @@ public sealed class RecoveryAirdropTrail : MonoBehaviour
     }
     void CreateEmitter()
     {
-        grass = gameObject.AddComponent<ParticleSystem>();
+        if (spare)
+        {
+            grass = spare;
+            spare = null;
+            grass.transform.SetParent(transform, false);
+            grass.gameObject.SetActive(true);
+            grass.Play();
+            return;
+        }
+        var child = new GameObject("Airdrop straw emitter");
+        child.transform.SetParent(transform, false);
+        grass = child.AddComponent<ParticleSystem>();
         grass.Stop(false, ParticleSystemStopBehavior.StopEmittingAndClear);
         var main = grass.main;
         main.simulationSpace = ParticleSystemSimulationSpace.World;
         main.useUnscaledTime = false;
         main.cullingMode = ParticleSystemCullingMode.AlwaysSimulate;
-        main.maxParticles = 36000 * RecoveryAirdropGround.DropMultiplier;
+        main.maxParticles = MovingParticleLimit;
         main.startLifetime = ParticleLifetime;
         main.startSize = new ParticleSystem.MinMaxCurve(.65f, 1.35f);
         main.startSpeed = FallSpeed;
@@ -371,10 +492,11 @@ public sealed class RecoveryAirdropTrail : MonoBehaviour
         shape.radius = RecoveryAirdropGround.HalfWidth;
         shape.angle = 0f;
         var emission = grass.emission;
-        emission.enabled = !ground;
-        emission.rateOverTime = 5900;
-        handful = RecoveryDroneSuction.BuildHandful();
-        gold = new Material(Shader.Find("Universal Render Pipeline/Particles/Unlit") ?? Shader.Find("Sprites/Default"));
+        emission.enabled = false;
+
+        
+        if (!handful) handful = RecoveryDroneSuction.BuildScatteredBundle(7);
+        if (!gold) gold = new Material(Shader.Find("Universal Render Pipeline/Particles/Unlit") ?? Shader.Find("Sprites/Default"));
         var renderer = grass.GetComponent<ParticleSystemRenderer>();
         renderer.renderMode = ParticleSystemRenderMode.Mesh;
         renderer.mesh = handful;
@@ -384,9 +506,4 @@ public sealed class RecoveryAirdropTrail : MonoBehaviour
         grass.Play();
     }
 
-    void OnDestroy()
-    {
-        if (handful) Destroy(handful);
-        if (gold) Destroy(gold);
-    }
 }

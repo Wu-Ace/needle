@@ -456,6 +456,18 @@ namespace NeedleInAHaystack
 			return hiddenSeenBits;
 		}
 
+		// Test from the end so the last copy survives, as in older saves.
+		private static void KeepLastMatching(List<int> ids, Predicate<int> keep)
+		{
+			int write = ids.Count;
+			for (int read = ids.Count - 1; read >= 0; read--)
+			{
+				int id = ids[read];
+				if (!keep(id)) continue;
+				if (--write != read) ids[write] = id;
+			}
+			if (write > 0) ids.RemoveRange(0, write);
+		}
 		private static void NormalizeNeedleRun(NeedleRunSaveData run)
 		{
 			if (run.competitiveCargoVersion < 0 || run.competitiveCargoVersion > 1)
@@ -475,7 +487,7 @@ namespace NeedleInAHaystack
 			{
 				throw new InvalidDataException("Unsupported hay distribution version; preserve the original save.");
 			}
-			if (run.pileScaleVersion < 0 || run.pileScaleVersion > 10)
+			if (run.pileScaleVersion < 0 || run.pileScaleVersion > 11)
 			{
 				throw new InvalidDataException("Unsupported pile scale version; preserve the original save.");
 			}
@@ -488,7 +500,7 @@ namespace NeedleInAHaystack
 			run.elevationCells = Math.Clamp(run.elevationCells, 0, 64);
 			run.radius = (IsFinitePositive(run.radius) ? Math.Clamp(run.radius, 1f, 100f) : 0f);
 			run.height = (IsFinitePositive(run.height) ? Math.Clamp(run.height, 1f, run.pileScaleVersion == 10 ? 500f : 100f) : 0f);
-			run.totalHayPieces = Math.Clamp(run.totalHayPieces, 0, run.pileScaleVersion == 10 ? 150000000 : 50000000);
+			run.totalHayPieces = Math.Clamp(run.totalHayPieces, 0, run.pileScaleVersion >= 10 ? 150000000 : 50000000);
 			NeedleRunSaveData needleRunSaveData = run;
 			if (needleRunSaveData.compressedCellRemaining == null)
 			{
@@ -692,14 +704,7 @@ namespace NeedleInAHaystack
 			int num2 = (hiddenLimit = IdSpace(run));
 			BitArray hiddenSeen = HiddenSeenBits(hiddenLimit);
 			HashSet<int> hiddenBeyond = null;
-			for (int num3 = run.hiddenLogicalStrandIndices.Count - 1; num3 >= 0; num3--)
-			{
-				int num4 = run.hiddenLogicalStrandIndices[num3];
-				if (num4 < 0 || num4 >= hiddenLimit || !MarkHidden(num4))
-				{
-					run.hiddenLogicalStrandIndices.RemoveAt(num3);
-				}
-			}
+			KeepLastMatching(run.hiddenLogicalStrandIndices, id => id >= 0 && id < hiddenLimit && MarkHidden(id));
 			for (int num5 = 0; num5 < run.buriedFinds.Count; num5++)
 			{
 				NeedleBuriedFindSaveData needleBuriedFindSaveData2 = run.buriedFinds[num5];
@@ -856,14 +861,7 @@ namespace NeedleInAHaystack
 				needleRunSaveData.endlessReserveIds = new List<int>();
 			}
 			HashSet<int> hashSet7 = new HashSet<int>();
-			for (int num11 = run.endlessReserveIds.Count - 1; num11 >= 0; num11--)
-			{
-				int num12 = run.endlessReserveIds[num11];
-				if (num12 < run.totalHayPieces || num12 >= num2 || !hashSet7.Add(num12) || hashSet4.Contains(num12) || (num12 < hiddenLimit && hiddenSeen[num12]))
-				{
-					run.endlessReserveIds.RemoveAt(num11);
-				}
-			}
+			KeepLastMatching(run.endlessReserveIds, id => id >= run.totalHayPieces && id < num2 && hashSet7.Add(id) && !hashSet4.Contains(id) && !(id < hiddenLimit && hiddenSeen[id]));
 			bool MarkHidden(int logical)
 			{
 				if (logical < hiddenLimit)

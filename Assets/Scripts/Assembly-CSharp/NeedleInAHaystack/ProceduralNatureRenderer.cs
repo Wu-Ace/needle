@@ -7,7 +7,8 @@ using UnityEngine.Rendering;
 namespace NeedleInAHaystack
 {
 	[ExecuteAlways]
-	[DefaultExecutionOrder(200)]
+	// Cull against the final gameplay camera pose, including the tornado gift shot (12000).
+	[DefaultExecutionOrder(12100)]
 	public sealed class ProceduralNatureRenderer : MonoBehaviour
 	{
 		private readonly struct BatchKey : IEquatable<BatchKey>
@@ -1016,8 +1017,7 @@ namespace NeedleInAHaystack
 			ClearBatches();
 			masksGrassUnderGameplayProps = grass;
 			Dictionary<SpatialBatchKey, List<Matrix4x4>> dictionary = new Dictionary<SpatialBatchKey, List<Matrix4x4>>();
-			var templatesByVariant = new Dictionary<(GameObject, int), RendererTemplate[]>();
-            bool winter = !grass && RecoveryArt.Ready && RecoveryWinter.Applies(this.gameObject.scene);
+			var templatesByPrefab = new Dictionary<(GameObject, int), RendererTemplate[]>();
 			for (int i = 0; i < placements.Count; i++)
 			{
 				ProceduralNaturePlacement proceduralNaturePlacement = placements[i];
@@ -1029,12 +1029,12 @@ namespace NeedleInAHaystack
 				if (!(gameObject == null))
 				{
 					Matrix4x4 placementMatrix = Matrix4x4.TRS(proceduralNaturePlacement.Position, proceduralNaturePlacement.Rotation, proceduralNaturePlacement.Scale);
-					int variant = winter ? RecoveryWinterTrees.VariantAt(proceduralNaturePlacement.Position) : -1;
+					int variant = !grass && RecoveryArt.Ready && RecoveryWinter.Applies(this.gameObject.scene) ? RecoveryWinterTrees.VariantAt(proceduralNaturePlacement.Position) : -1;
                     var key = (gameObject, variant);
-                    if (!templatesByVariant.TryGetValue(key, out var value))
+                    if (!templatesByPrefab.TryGetValue(key, out var value))
 					{
 						value = BuildRendererTemplates(gameObject, grass, variant);
-						templatesByVariant.Add(key, value);
+						templatesByPrefab.Add(key, value);
 					}
 					for (int j = 0; j < value.Length; j++)
 					{
@@ -2018,7 +2018,7 @@ namespace NeedleInAHaystack
 			return new GrassFootprintBlocker(localToWorld, localBounds).EvaluateVisibility(worldPoint, coreInset, outerFeather, groundContactTolerance);
 		}
 
-		private static RendererTemplate[] BuildRendererTemplates(GameObject prefab, bool grass, int winterVariant = -1)
+		private static RendererTemplate[] BuildRendererTemplates(GameObject prefab, bool grass, int variant = -1)
 		{
 			if (FoliageContentPolicy.IsDisallowed(prefab))
 			{
@@ -2042,21 +2042,21 @@ namespace NeedleInAHaystack
 					{
 						Matrix4x4 relativeMatrix = prefab.transform.worldToLocalMatrix * renderer.transform.localToWorldMatrix;
 						Material[] sharedMaterials = renderer.sharedMaterials;
-						bool winter = !grass && cast != ShadowCastingMode.ShadowsOnly && RecoveryArt.Ready &&
-                            RecoveryWinter.Applies(UnityEngine.SceneManagement.SceneManager.GetActiveScene());
-                        Mesh winterMesh = null;
-                        if (winter && UnityEngine.SceneManagement.SceneManager.GetActiveScene().name == "NeedleInAHaystack" &&
-                            (mesh.name.StartsWith("Pine", StringComparison.OrdinalIgnoreCase) ||
-                             mesh.name.StartsWith("Fir", StringComparison.OrdinalIgnoreCase)))
+						bool snow = false;
+                        if (variant >= 0 && cast != ShadowCastingMode.ShadowsOnly &&
+                            (mesh.name.StartsWith("Pine", StringComparison.OrdinalIgnoreCase) || mesh.name.StartsWith("Fir", StringComparison.OrdinalIgnoreCase)))
                         {
-                            var baubles = RecoveryChristmas.OrnamentMesh();
-                            var materials = RecoveryChristmas.OrnamentMaterials;
-                            var placement = relativeMatrix * RecoveryChristmas.OrnamentPlacement(mesh.bounds);
-                            for (int slot = 4; slot < materials.Length; slot++)
-                                templates.Add(new RendererTemplate(new BatchKey(baubles, materials[slot], slot, ShadowCastingMode.Off, null, 0f, slot), placement));
+                            if (UnityEngine.SceneManagement.SceneManager.GetActiveScene().name == "NeedleInAHaystack")
+                            {
+                                var baubles = RecoveryChristmas.OrnamentMesh();
+                                var materials = RecoveryChristmas.OrnamentMaterials;
+                                var placement = relativeMatrix * RecoveryChristmas.OrnamentPlacement(mesh.bounds);
+                                for (int slot = 4; slot < materials.Length; slot++)
+                                    templates.Add(new RendererTemplate(new BatchKey(baubles, materials[slot], slot, ShadowCastingMode.Off, null, 0f, slot), placement));
+                            }
+                            snow = RecoveryWinterTrees.TryCover(mesh, variant, ref sharedMaterials, out var covered);
+                            if (snow) mesh = covered;
                         }
-                        bool snow = winter && RecoveryWinterTrees.TryCover(mesh, winterVariant, ref sharedMaterials, out winterMesh);
-                        if (snow) mesh = winterMesh;
                         Mesh mesh2 = null;
 						float screenHeight = 0f;
 						int[] submeshes = null;
@@ -2069,7 +2069,10 @@ namespace NeedleInAHaystack
 						{
 							if (sharedMaterials[i] != null)
 							{
-								templates.Add(new RendererTemplate(new BatchKey(mesh, sharedMaterials[i], i, cast, mesh2, screenHeight, (submeshes != null) ? submeshes[i] : i), relativeMatrix));
+								Material material = sharedMaterials[i];
+								if (!grass)
+									material = RecoveryWinterTrees.NatureMaterial(material);
+								templates.Add(new RendererTemplate(new BatchKey(mesh, material, i, cast, mesh2, screenHeight, (submeshes != null) ? submeshes[i] : i), relativeMatrix));
 							}
 						}
 					}
@@ -2555,9 +2558,7 @@ namespace NeedleInAHaystack
 			{
 				return;
 			}
-			int variant = RecoveryArt.Ready && RecoveryWinter.Applies(gameObject.scene)
-                ? RecoveryWinterTrees.VariantAt(position) : -1;
-            RendererTemplate[] array = BuildRendererTemplates(prefab, grass: false, winterVariant: variant);
+			RendererTemplate[] array = BuildRendererTemplates(prefab, false, RecoveryArt.Ready && RecoveryWinter.Applies(gameObject.scene) ? RecoveryWinterTrees.VariantAt(position) : -1);
 			for (int i = 0; i < array.Length; i++)
 			{
 				RendererTemplate rendererTemplate = array[i];

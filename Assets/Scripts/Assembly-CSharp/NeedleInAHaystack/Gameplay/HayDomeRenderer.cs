@@ -218,7 +218,8 @@ namespace NeedleInAHaystack.Gameplay
 		[Min(0.001f)]
 		private float strandWidth = 0.0095f;
 
-		private bool recoveryStrawAppearanceApplied;
+		private static AssetBundle nativeHayBundle;
+        private bool recoveryStrawAppearanceApplied;
 		public bool RecoveryNativeStrawActive => recoveryStrawAppearanceApplied && runtimeMaterial != null && runtimeMaterial.shader.isSupported;
 		public int RecoveryVisibilityBuildCount => visibilityFilter != null ? visibilityFilter.VisibilityBuildCount : 0;
 		private void ApplyRecoveryStrawAppearance()
@@ -2163,15 +2164,27 @@ namespace NeedleInAHaystack.Gameplay
 		}
 
         public int GetRenderedCellStrandCapacity(int cellIndex)
-        {
-            return GetCellStrandCapacity(cellIndex,GetCellCount(activeLayout.cellGrid),activeLayout.strandCount);
-        }
-        private int ResolveExposedSamplesPerCell()
-        {
-            return Mathf.Max(1,Mathf.CeilToInt((float)activeLayout.strandCount/Mathf.Max(1,GetCellCount(activeLayout.cellGrid))));
-        }
+	{
+		int cellStrandCapacity = GetCellStrandCapacity(cellIndex, GetCellCount(activeLayout.cellGrid), activeLayout.strandCount);
+		if (!SearchPileModes.UsesMeshPile(PileMode))
+		{
+			return Mathf.Min(cellStrandCapacity, ResolveExposedSamplesPerCell());
+		}
+		return cellStrandCapacity;
+	}
 
-		public static int ResolveStableSampledOrdinal(int sampledOrdinal, int sampledCapacity, int logicalCapacity)
+	private int ResolveExposedSamplesPerCell()
+	{
+		int num = Mathf.Max(1, GetCellCount(activeLayout.cellGrid));
+		int a = Mathf.Max(1, activeLayout.strandCount / num);
+		int b = Mathf.Max(1, renderedStrandCount / num);
+		float num2 = Mathf.Max(0.01f, activeLayout.radius / 15f);
+		float num3 = Mathf.Max(0.01f, activeLayout.height / 11.5f);
+		float num4 = (activeLayout.HasMultiplePiles ? ((float)activeLayout.PileCount) : 1f);
+		return Mathf.Clamp(Mathf.Max(1, Mathf.RoundToInt((float)exposedStrandsPerCell * num2 * num3 * num4)), 1, Mathf.Min(a, b));
+	}
+
+	public static int ResolveStableSampledOrdinal(int sampledOrdinal, int sampledCapacity, int logicalCapacity)
 		{
 			if (sampledOrdinal < 0 || sampledCapacity <= 0 || logicalCapacity <= 0 || sampledOrdinal >= sampledCapacity)
 			{
@@ -2554,17 +2567,8 @@ namespace NeedleInAHaystack.Gameplay
 				}
 				return;
 			}
-			if (global::RecoveryShaderMigration.ProceduralStrawMaterial)
-			{
-				if (!EnsureResources()) return;
-				if (shadowProxyRenderer != null) shadowProxyRenderer.enabled = false;
-				if (interiorDensityProxyRenderer != null) interiorDensityProxyRenderer.enabled = false;
-				FlushPendingGpuState();
-				UpdateMaterialProperties(propertyBlock);
-				RecoveryGrass.TryRender(this, propertyBlock);
-				return;
-			}
-			EnsureShadowProxy(activeLayout.Validated());
+			if (Application.isPlaying) global::LayeredFarmHaySurface.TryDraw(this);
+            EnsureShadowProxy(activeLayout.Validated());
 			EnsureInteriorDensityProxy(activeLayout.Validated());
 			if (shadowProxyRenderer != null)
 			{
@@ -2575,7 +2579,7 @@ namespace NeedleInAHaystack.Gameplay
 				interiorDensityProxyRenderer.enabled = false;
 			}
 			RefreshExcavatedShadow();
-			ApplyRecoveryStrawAppearance();
+			
 			if (!EnsureResources() || renderedStrandCount <= 0)
 			{
 				return;
@@ -2590,7 +2594,7 @@ namespace NeedleInAHaystack.Gameplay
 				UpdateMaterialProperties(propertyBlock);
 				// The recovered player shader has no editable source. Keep the native
 				// player path intact and preview exact gameplay straw poses in Editor.
-				if (Application.isEditor && RecoveryGrass.TryRender(this, propertyBlock)) return;
+				
 				interiorDensityProxyRenderer?.SetPropertyBlock(propertyBlock);
 				propertyBlock.SetVector(HayViewCellWindowId, new Vector4(firstAngularCell, visibleAngularCells, visibleStrandCount, samplesPerCell));
 				propertyBlock.SetVector(HayGuardCellWindowId, new Vector4(firstGuardAngularCell, guardAngularCells, 0f, 0f));
@@ -3050,7 +3054,9 @@ namespace NeedleInAHaystack.Gameplay
 			}
 			if (runtimeMaterial == null)
 			{
-				Shader shader = global::RecoveryShaderMigration.ProceduralStrawMaterial ? global::RecoveryShaderMigration.ProceduralStrawMaterial.shader : ((materialTemplate != null) ? materialTemplate.shader : Shader.Find("Needle in a Haystack/Hay Dome Procedural"));
+				if (!nativeHayBundle)
+                    nativeHayBundle = AssetBundle.LoadFromFile(System.IO.Path.Combine(Application.streamingAssetsPath, "native-hay-dome"));
+                Shader shader = nativeHayBundle ? nativeHayBundle.LoadAsset<Shader>("assets/haydomeprocedural.shader") : null;
 				if (shader == null || !shader.isSupported)
 				{
 					if (!shaderWarningSent)
@@ -3060,7 +3066,8 @@ namespace NeedleInAHaystack.Gameplay
 					}
 					return false;
 				}
-				runtimeMaterial = global::RecoveryShaderMigration.ProceduralStrawMaterial ? new Material(shader) : ((materialTemplate != null) ? new Material(materialTemplate) : new Material(shader));
+				runtimeMaterial = new Material(shader);
+                Debug.Log("[NativeHayDraw] " + shader.name);
 				runtimeMaterial.name = "Hay Dome Procedural (Runtime)";
 				runtimeMaterial.enableInstancing = true;
 				runtimeMaterial.hideFlags = HideFlags.HideAndDontSave;
@@ -3106,7 +3113,7 @@ namespace NeedleInAHaystack.Gameplay
 				renderedStrandCount = CalculateRenderedStrandCount(activeLayout.strandCount);
 			}
 			resourcesDirty = false;
-			if (!global::RecoveryShaderMigration.ProceduralStrawMaterial) EnsureStrandCache();
+			EnsureStrandCache();
 			return true;
 		}
 
@@ -3652,10 +3659,18 @@ namespace NeedleInAHaystack.Gameplay
 		}
 
         private int CalculateRenderedStrandCount(int logicalCount)
-        {
-            // User requests every logical straw, with no hardware/density/source-budget display ceiling.
-            return Mathf.Max(0,logicalCount);
-        }
+	{
+		int num = Mathf.Min(Mathf.Max(0, logicalCount), Mathf.RoundToInt((float)GetHardwareStrandLimit() * sourceSurfaceMultiplier));
+		if (sourceBudget > 0)
+		{
+			num = Mathf.Min(num, sourceBudget);
+		}
+		if (num > 0)
+		{
+			return Mathf.Clamp(Mathf.RoundToInt((float)num * renderDensity), 1, num);
+		}
+		return 0;
+	}
 
 		private static bool SupportsProceduralRendering()
 		{

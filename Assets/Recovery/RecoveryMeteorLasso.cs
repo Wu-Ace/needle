@@ -657,21 +657,11 @@ public sealed class RecoveryMeteorLasso : MonoBehaviour
         }
     }
 
-    CameraClearFlags savedClear;
-    Color savedSky,savedFog,savedAmbient;
-    bool savedFogOn;
-    FogMode savedFogMode;
-    float savedDensity,savedSun;
-    Light sun;
     void BeforeCamera(ScriptableRenderContext ctx,Camera cam)
     {
         if(cam!=eye || rendering || !stage)return;
         var tr=cam.transform;tr.GetPositionAndRotation(out savedEye,out savedLook);
         savedNear=cam.nearClipPlane;savedLens=cam.fieldOfView;savedMask=cam.cullingMask;
-        savedClear=cam.clearFlags;savedSky=cam.backgroundColor;
-        savedFogOn=RenderSettings.fog;savedFog=RenderSettings.fogColor;savedFogMode=RenderSettings.fogMode;
-        savedDensity=RenderSettings.fogDensity;savedAmbient=RenderSettings.ambientLight;
-        sun=RenderSettings.sun;if(sun)savedSun=sun.intensity;
         rendering=true;
         Vector3 pos,aim;float lens,roll=0;
         Vector3 rock=Flight(t);
@@ -725,13 +715,6 @@ public sealed class RecoveryMeteorLasso : MonoBehaviour
         }
         pos.y=Mathf.Max(pos.y,Ground(pos)+.20f);
         float returnView=Ease(SequenceEnd-.28f,SequenceEnd,t);
-        if (!RecoveryWinterPalette.Enabled)
-        {
-            cam.clearFlags=CameraClearFlags.SolidColor;cam.backgroundColor=Color.Lerp((outerSpace ? new Color(.004f,.006f,.017f) : new Color(.024f,.035f,.071f)),savedSky,returnView);
-            RenderSettings.fog=!outerSpace;RenderSettings.fogMode=FogMode.ExponentialSquared;RenderSettings.fogDensity=.013f;
-            RenderSettings.fogColor=new Color(.052f,.062f,.097f);RenderSettings.ambientLight=new Color(.17f,.19f,.26f);
-            if(sun)sun.intensity=savedSun*.26f;
-        }
         cam.nearClipPlane=.05f;cam.fieldOfView=Mathf.Lerp(lens,savedLens,returnView);
         cam.cullingMask&=~LayerMask.GetMask("OwnerFirstPerson","OwnerFirstPersonFeet","OwnerViewmodel");
         tr.SetPositionAndRotation(Vector3.Lerp(pos,savedEye,returnView),Quaternion.Slerp(Quaternion.LookRotation(aim-pos)*Quaternion.Euler(0,0,roll),savedLook,returnView));
@@ -742,10 +725,8 @@ public sealed class RecoveryMeteorLasso : MonoBehaviour
         if(!rendering)return;
         if(eye){
             eye.transform.SetPositionAndRotation(savedEye,savedLook);eye.nearClipPlane=savedNear;
-            eye.fieldOfView=savedLens;eye.cullingMask=savedMask;eye.clearFlags=savedClear;eye.backgroundColor=savedSky;
+            eye.fieldOfView=savedLens;eye.cullingMask=savedMask;
         }
-        RenderSettings.fog=savedFogOn;RenderSettings.fogMode=savedFogMode;RenderSettings.fogColor=savedFog;
-        RenderSettings.fogDensity=savedDensity;RenderSettings.ambientLight=savedAmbient;if(sun)sun.intensity=savedSun;
         rendering=false;
     }
     UnityEngine.Video.VideoPlayer introMovie;

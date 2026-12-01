@@ -25,10 +25,10 @@ MonoBehaviour:
     probeSamplingDebugTexture: {fileID: 0}
     probeVolumeBlendStatesCS: {fileID: 0}
   m_RendererFeatures:
-  - {fileID: 11400000, guid: e386916534aca704dac558c3abe70655, type: 2}
-  - {fileID: 11400000, guid: d66617c6ec3afb14c946536a0749b692, type: 2}
-  - {fileID: 11400000, guid: 74b82b0c3e87687478ea7846be9aa349, type: 2}
-  m_RendererFeatureMap: ad6b866f10d7b46c835aaf1d20def717
+  - {fileID: 7833122117494664109}
+  - {fileID: 1727093211638225539}
+  - {fileID: 11400003}
+  m_RendererFeatureMap: ad6b866f10d7b46c835aaf1d20def71743f3ad0000000000
   m_UseNativeRenderPass: 1
   xrSystemData: {fileID: 0}
   postProcessData: {fileID: 11400000, guid: ed8cc0901e902f24d9b98ac5fcbf5589, type: 2}
@@ -57,3 +57,61 @@ MonoBehaviour:
   m_DepthTextureFormat: 0
   m_AccurateGbufferNormals: 0
   m_IntermediateTextureMode: 0
+--- !u!114 &7833122117494664109
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: f62c9c65cf3354c93be831c8bc075510, type: 3}
+  m_Name: ScreenSpaceAmbientOcclusion
+  m_EditorClassIdentifier:
+  m_Active: 1
+  m_Settings:
+    AOMethod: 0
+    Downsample: 0
+    AfterOpaque: 0
+    Source: 1
+    NormalSamples: 1
+    Intensity: 0.44
+    DirectLightingStrength: 0.2
+    Radius: 0.34
+    Samples: 2
+    BlurQuality: 1
+    Falloff: 100
+    SampleCount: -1
+--- !u!114 &1727093211638225539
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 1fc656025ebb41d1dc464249d7b19372, type: 3}
+  m_Name: InteractionOutlineRendererFeature
+  m_EditorClassIdentifier:
+  m_Active: 1
+  outlineMaterial: {fileID: 2100000, guid: 2576aab7ad44fda448839004e162a64d, type: 2}
+--- !u!114 &11400003
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: e8dba9105062b80c8826c58e16e4b5d8, type: 3}
+  m_Name: OwnerViewmodelRendererFeature
+  m_EditorClassIdentifier:
+  m_Active: 1
+  settings:
+    layerMask:
+      serializedVersion: 2
+      m_Bits: 2415919104
+    passEvent: 550

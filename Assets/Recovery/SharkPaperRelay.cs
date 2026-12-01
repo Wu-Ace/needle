@@ -230,7 +230,7 @@ public sealed class SharkPaperRelay : MonoBehaviour
             models[i].localPosition=Vector3.up*(leap+.09f*Mathf.Abs(Mathf.Sin(stride[i]))*speed);
             for(int j=0;j<legs[i].Length;j++)if(legs[i][j])legs[i][j].localRotation=Quaternion.Euler(42*Mathf.Sin(stride[i]+(j==0||j==3?0:Mathf.PI))*speed,0,0);
             models[i].GetComponent<TrailRenderer>().emitting=speed>.4f;
-            if(speed>.55f && t>=nextDust){grass[i].Emit(8);GameplayVfxRouter.Play(GameplayVfxEvent.ContactPuff,q,Vector3.up,.45f);}
+            if(speed>.55f && t>=nextDust){int count = HayVisualBudget.Reserve(grass[i], 8); if (count > 0) grass[i].Emit(count);GameplayVfxRouter.Play(GameplayVfxEvent.ContactPuff,q,Vector3.up,.45f);}
         }
         if(t>=nextDust)nextDust=t+.23f;
         if(k>sounded){sounded=k;shake=Time.unscaledTime;if(k!=0)SharkImpactArt.Play(mole,position,k==7?2:0);else GameplayVfxRouter.Play(GameplayVfxEvent.ContactPuff,World(Vector3.zero),Vector3.up,.85f);Tone(false);Debug.Log("[SharkRelay] beat "+k);}

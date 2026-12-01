@@ -78,6 +78,7 @@ public sealed class RecoveryCageVisual:MonoBehaviour
     UnityEngine.Video.VideoPlayer ad;
     CageAdDisplay display;
     readonly System.Collections.Generic.List<Transform> visibleParts=new();
+    internal CageAdDisplay AdDisplay => display;
     internal Bounds ShotBounds {
         get {var b=FrameBounds;if(display)b.Encapsulate(display.FramingPoint);return b;}
     }
@@ -186,6 +187,7 @@ public sealed class CageAdDisplay : MonoBehaviour
     bool leaving;
     Vector3 initial;
     // Frame around the enlarged screen center to preserve the cage shot distance.
+    internal Vector2 ScreenSize => screen.lossyScale;
     internal Vector3 FramingPoint=>screen.position;
     internal static CageAdDisplay Departing {get;private set;}
     internal float ReturnToPlayer => Mathf.SmoothStep(0,1,Mathf.InverseLerp(.24f,1.34f,Time.unscaledTime-departure));
@@ -221,6 +223,7 @@ public sealed class CageAdDisplay : MonoBehaviour
     bool missingSheet;
     Rect projection;
     internal void ShowFrame(Texture video, long frame){
+        captionFrame = (int)frame;
         if (!missingSheet) {
             int current = Mathf.Clamp((int)frame,0,240);
             int next = current / 24;
@@ -264,8 +267,86 @@ public sealed class CageAdDisplay : MonoBehaviour
     }
     void OnGUI(){
         using var sahurUi = SahurImpactFeedback.OffsetGui();
-        if (!sheet || missingSheet || projection.width <= 0 || Event.current.type != EventType.Repaint) return;
-        GUI.DrawTextureWithTexCoords(projection,sheet,new Rect((tile%6)/6f,(3-tile/6)/4f,1f/6,1f/4));
+        if (projection.width <= 0 || Event.current.type != EventType.Repaint) return;
+        if (sheet && !missingSheet)
+            GUI.DrawTextureWithTexCoords(projection,sheet,new Rect((tile%6)/6f,(3-tile/6)/4f,1f/6,1f/4));
+        else if (!shown) return;
+        DrawCaption();
+    }
+    GUIStyle captionStyle;
+    string captionCode;
+    string[] captions;
+    int captionFrame;
+    static readonly System.Collections.Generic.Dictionary<string, Font> captionFonts = new();
+    void DrawCaption(){
+        string code = NeedleInAHaystack.GameLocalization.CurrentCode;
+        if (captionCode != code || captionStyle == null) {
+            captionCode = code;
+            captions = code switch {
+            "en" => new[] { "Running out of hay?!", "Hay Premium Plus!", "Get more hay every second!", "Cancellation unavailable." },
+            "zh-Hans" => new[] { "干草快用光了？！", "干草超级会员！", "每秒都有更多干草！", "无法取消订阅。" },
+            "zh-Hant" => new[] { "乾草快用光了？！", "乾草超級會員！", "每秒都有更多乾草！", "無法取消訂閱。" },
+            "ru" => new[] { "Сено кончается?!", "Сено Премиум Плюс!", "Больше сена каждую секунду!", "Отмена недоступна." },
+            "es" or "es-419" => new[] { "¿Te quedas sin heno?", "¡Heno Prémium Plus!", "¡Más heno cada segundo!", "No se puede cancelar." },
+            "pt-BR" or "pt-PT" => new[] { "O feno está acabando?!", "Feno Premium Plus!", "Mais feno a cada segundo!", "Não é possível cancelar." },
+            "de" => new[] { "Das Heu wird knapp?!", "Heu Premium Plus!", "Jede Sekunde mehr Heu!", "Kündigung ausgeschlossen." },
+            "ja" => new[] { "干し草が足りない？！", "干し草プレミアムプラス！", "毎秒もっと干し草が届く！", "解約できません。" },
+            "fr" => new[] { "À court de foin ?!", "Foin Premium Plus !", "Plus de foin chaque seconde !", "Annulation impossible." },
+            "pl" => new[] { "Kończy ci się siano?!", "Siano Premium Plus!", "Więcej siana co sekundę!", "Nie można anulować." },
+            "ko" => new[] { "건초가 떨어졌다고요?!", "건초 프리미엄 플러스!", "매초 더 많은 건초를 받으세요!", "해지할 수 없습니다." },
+            "tr" => new[] { "Saman bitiyor mu?!", "Saman Premium Plus!", "Her saniye daha fazla saman!", "İptal edilemez." },
+            "uk" => new[] { "Сіно закінчується?!", "Сіно Преміум Плюс!", "Більше сіна щосекунди!", "Скасування недоступне." },
+            "it" => new[] { "Stai finendo il fieno?!", "Fieno Premium Plus!", "Più fieno ogni secondo!", "Impossibile annullare." },
+            "th" => new[] { "หญ้าแห้งใกล้หมดแล้วเหรอ?!", "หญ้าแห้งพรีเมียมพลัส!", "รับหญ้าแห้งเพิ่มทุกวินาที!", "ยกเลิกไม่ได้" },
+            "cs" => new[] { "Dochází ti seno?!", "Seno Premium Plus!", "Více sena každou sekundu!", "Nelze zrušit." },
+            "hu" => new[] { "Fogytán a széna?!", "Széna Prémium Plusz!", "Több széna minden másodpercben!", "Lemondás nem lehetséges." },
+            "nl" => new[] { "Bijna door je hooi heen?!", "Hooi Premium Plus!", "Elke seconde meer hooi!", "Opzeggen is onmogelijk." },
+            "vi" => new[] { "Sắp hết cỏ khô rồi sao?!", "Cỏ Khô Cao Cấp Plus!", "Nhận thêm cỏ khô mỗi giây!", "Không thể hủy." },
+            "da" => new[] { "Ved at løbe tør for hø?!", "Hø Premium Plus!", "Mere hø hvert sekund!", "Kan ikke opsiges." },
+            "no" => new[] { "Snart tom for høy?!", "Høy Premium Plus!", "Mer høy hvert sekund!", "Kan ikke sies opp." },
+            "sv" => new[] { "Börjar höet ta slut?!", "Hö Premium Plus!", "Mer hö varje sekund!", "Går inte att säga upp." },
+            "fi" => new[] { "Loppuuko heinä?!", "Heinä Premium Plus!", "Lisää heinää joka sekunti!", "Ei voi peruuttaa." },
+            "ro" => new[] { "Rămâi fără fân?!", "Fân Premium Plus!", "Mai mult fân în fiecare secundă!", "Anularea nu este posibilă." },
+            "bg" => new[] { "Сеното свършва?!", "Сено Премиум Плюс!", "Повече сено всяка секунда!", "Отказът е невъзможен." },
+            "el" => new[] { "Τελειώνει το σανό;!", "Σανό Premium Plus!", "Περισσότερο σανό κάθε δευτερόλεπτο!", "Δεν γίνεται ακύρωση." },
+            "id" => new[] { "Kehabisan jerami?!", "Jerami Premium Plus!", "Dapatkan lebih banyak jerami setiap detik!", "Tidak bisa dibatalkan." },
+            "ms" => new[] { "Kehabisan jerami?!", "Jerami Premium Plus!", "Dapatkan lebih banyak jerami setiap saat!", "Tidak boleh dibatalkan." },
+            "ar" => new[] { "هل أوشك التبن على النفاد؟!", "تبن بريميوم بلس!", "احصل على المزيد من التبن كل ثانية!", "لا يمكن الإلغاء." },
+            "az" => new[] { "Otunuz tükənir?!", "Ot Premium Plus!", "Hər saniyə daha çox ot alın!", "Ləğv etmək mümkün deyil." },
+            "my" => new[] { "မြက်ခြောက် ကုန်တော့မှာလား။", "မြက်ခြောက် ပရီမီယမ် ပလပ်စ်။", "စက္ကန့်တိုင်း မြက်ခြောက် ပိုရယူပါ။", "ပယ်ဖျက်၍ မရပါ။" },
+            "he" => new[] { "החציר עומד להיגמר?!", "חציר פרימיום פלוס!", "עוד חציר בכל שנייה!", "אין אפשרות לבטל." },
+            "hr" => new[] { "Ponestaje sijena?!", "Sijeno Premium Plus!", "Više sijena svake sekunde!", "Otkazivanje nije moguće." },
+                _ => new[] { "Running out of hay?!", "Hay Premium Plus!", "Get more hay every second!", "Cancellation unavailable." }
+            };
+            for (int i = 0; i < captions.Length; i++)
+                captions[i] = NeedleInAHaystack.GameLocalizationSupplement.ForDisplay(captions[i], code);
+            string family = code switch {
+                "zh-Hans" => "Microsoft YaHei",
+                "zh-Hant" => "Microsoft JhengHei",
+                "ja" => "Yu Gothic UI",
+                "ko" => "Malgun Gothic",
+                "th" => "Leelawadee UI",
+                _ => NeedleInAHaystack.GameLocalizationSupplement.OsFontName(code)
+            };
+            Font font = GUI.skin.label.font;
+            if (family != null && !captionFonts.TryGetValue(family, out font))
+                captionFonts[family] = font = Font.CreateDynamicFontFromOSFont(family, 24);
+            captionStyle = new GUIStyle(GUI.skin.label) { font = font, alignment = TextAnchor.MiddleCenter, wordWrap = true };
+            captionStyle.normal.textColor = Color.white;
+        }
+        string line;
+        if (captionFrame < 44) line = captions[0];
+        else if (captionFrame < 93) line = captions[1];
+        else if (captionFrame >= 188) line = captions[2] + "\n" + captions[3];
+        else return;
+        captionStyle.fontSize = Mathf.Clamp(Mathf.RoundToInt(projection.width * .042f), 10, 48);
+        float height = captionStyle.CalcHeight(new GUIContent(line), projection.width) + 4;
+        var band = new Rect(projection.x, projection.yMax - height, projection.width, height);
+        var color = GUI.color;
+        GUI.color = new Color(.09f,.06f,.04f,.98f);
+        GUI.DrawTexture(band, Texture2D.whiteTexture);
+        GUI.color = color;
+        GUI.Label(band, line, captionStyle);
     }
     void Update(){
         if(!leaving)return;

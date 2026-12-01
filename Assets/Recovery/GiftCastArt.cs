@@ -151,9 +151,146 @@ internal sealed class SahurStrike : MonoBehaviour
     float hitAt;
     SkinnedMeshRenderer poseRenderer;
     static Vector3 restTip, aimDelta, strikeDelta;
+    static Mesh giantClubMesh;
+    static Vector3 giantStrikeTip;
+    static Mesh crownMesh;
+
+    static Mesh GiantClubMesh(Mesh source)
+    {
+        if (giantClubMesh) return giantClubMesh;
+        // The authored Sahur mesh stores the club as the last connected component.
+        const int clubStart = 17406;
+        const int clubEnd = 18486;
+        if (source.vertexCount != clubEnd) return source;
+        giantClubMesh = Instantiate(source);
+        giantClubMesh.name = "Sahur oversized club";
+        giantClubMesh.ClearBlendShapes();
+        var rest = source.vertices;
+        var aim = Pose("Sahur-aim",rest.Length);
+        var strike = Pose("Sahur-strike",rest.Length);
+        var restGrip = Vector3.zero;
+        var aimGrip = Vector3.zero;
+        var strikeGrip = Vector3.zero;
+        int gripCount = 0, tipIndex = clubStart;
+        for (int i = clubStart; i < clubEnd; i++)
+        {
+            if (rest[i].z > rest[tipIndex].z) tipIndex = i;
+            if (rest[i].z > -.32f) continue;
+            restGrip += rest[i];
+            aimGrip += aim[i];
+            strikeGrip += strike[i];
+            gripCount++;
+        }
+        restGrip /= gripCount;
+        aimGrip /= gripCount;
+        strikeGrip /= gripCount;
+        const float clubScale = 5f;
+        var guard = Quaternion.FromToRotation(rest[tipIndex]-restGrip,new Vector3(-.55f,.83f,-.32f));
+        for (int i = clubStart; i < clubEnd; i++)
+        {
+            rest[i] = restGrip + guard*(rest[i]-restGrip)*clubScale;
+            aim[i] = aimGrip + (aim[i]-aimGrip)*clubScale;
+            strike[i] = strikeGrip + (strike[i]-strikeGrip)*clubScale;
+        }
+        giantStrikeTip = strike[tipIndex];
+        var bounds = source.bounds;
+        for (int i = 0; i < rest.Length; i++)
+        {
+            bounds.Encapsulate(rest[i]);
+            bounds.Encapsulate(aim[i]);
+            bounds.Encapsulate(strike[i]);
+            aim[i] -= rest[i];
+            strike[i] -= rest[i];
+        }
+        giantClubMesh.vertices = rest;
+        giantClubMesh.AddBlendShapeFrame("Aim",100,aim,null,null);
+        giantClubMesh.AddBlendShapeFrame("Strike",100,strike,null,null);
+        giantClubMesh.bounds = bounds;
+        AddSideSwings(giantClubMesh,giantStrikeTip);
+        return giantClubMesh;
+    }
+
+    static void AddSideSwings(Mesh mesh,Vector3 tip)
+    {
+        if (mesh.blendShapeCount != 2 || mesh.vertexCount != 18486) return;
+        var rest = mesh.vertices;
+        var aim = new Vector3[rest.Length];
+        var strike = new Vector3[rest.Length];
+        mesh.GetBlendShapeFrameVertices(0,0,aim,null,null);
+        mesh.GetBlendShapeFrameVertices(1,0,strike,null,null);
+        var shoulder = new Vector3(-.22f,1.25f,-.28f);
+        Vector3 reach = tip-shoulder;
+        var bounds = mesh.bounds;
+        for (int side = -1; side <= 1; side += 2)
+        {
+            var turn = Quaternion.AngleAxis(73f*side,reach);
+            var sideAim = new Vector3[rest.Length];
+            var sideStrike = new Vector3[rest.Length];
+            System.Array.Copy(aim,sideAim,aim.Length);
+            System.Array.Copy(strike,sideStrike,strike.Length);
+            for (int i = 5694; i < 8580; i++) RotatePart(i);
+            for (int i = 17406; i < rest.Length; i++) RotatePart(i);
+            mesh.AddBlendShapeFrame(side < 0 ? "Left windup" : "Right windup",100,sideAim,null,null);
+            mesh.AddBlendShapeFrame(side < 0 ? "Left strike" : "Right strike",100,sideStrike,null,null);
+
+            void RotatePart(int i)
+            {
+                float blend = i >= 17406 ? 1f : Mathf.SmoothStep(0,1,Mathf.InverseLerp(.02f,.28f,Vector3.Distance(rest[i],shoulder)));
+                var aimed = rest[i]+aim[i];
+                var swung = rest[i]+strike[i];
+                aimed = Vector3.Lerp(aimed,shoulder+turn*(aimed-shoulder),blend);
+                swung = Vector3.Lerp(swung,shoulder+turn*(swung-shoulder),blend);
+                sideAim[i] = aimed-rest[i];
+                sideStrike[i] = swung-rest[i];
+                bounds.Encapsulate(aimed);
+                bounds.Encapsulate(swung);
+            }
+        }
+        mesh.bounds = bounds;
+    }
+
+    void AddCrown()
+    {
+        if (!crownMesh)
+        {
+            const int segments = 24;
+            var vertices = new Vector3[segments * 3];
+            var colors = new Color[vertices.Length];
+            var indices = new List<int>(segments * 24);
+            for (int i = 0; i < segments; i++)
+            {
+                float angle = i * 2f * Mathf.PI / segments;
+                var radial = new Vector3(Mathf.Cos(angle),0,Mathf.Sin(angle));
+                bool point = i % 4 == 0;
+                int start = i * 3;
+                vertices[start] = radial * .195f;
+                vertices[start+1] = radial * .202f + Vector3.up * .062f;
+                vertices[start+2] = radial * (point ? .237f : .202f) + Vector3.up * (point ? .255f : .101f);
+                colors[start] = new Color(.58f,.23f,.025f);
+                colors[start+1] = new Color(1f,.66f,.075f);
+                colors[start+2] = point ? new Color(1f,.95f,.53f) : new Color(.91f,.42f,.042f);
+                for (int row = 0; row < 2; row++)
+                {
+                    int a = start + row, b = (start + 3 + row) % vertices.Length;
+                    indices.AddRange(new[] {a,b,b+1,a,b+1,a+1,b+1,b,a,a+1,b+1,a});
+                }
+            }
+            crownMesh = new Mesh {name="Sahur king crown",vertices=vertices,colors=colors,triangles=indices.ToArray()};
+            crownMesh.RecalculateBounds();
+        }
+        var crown = new GameObject("Golden crown");
+        crown.layer = art.gameObject.layer;
+        crown.transform.SetParent(art,false);
+        crown.transform.localPosition = new Vector3(.0125f,1.78f,-.24f);
+        crown.transform.localRotation = Quaternion.Euler(0,16f,-8f);
+        crown.transform.localScale = new Vector3(1.10f,1.30f,1.10f);
+        crown.AddComponent<MeshFilter>().sharedMesh = crownMesh;
+        crown.AddComponent<MeshRenderer>().sharedMaterial = GiftCastArt.Ink;
+        crownArt = crown.transform;
+    }
     internal static void PreparePoses(Mesh mesh)
     {
-        if (mesh.blendShapeCount==2) return;
+        if (mesh.blendShapeCount>=2) return;
         var rest=mesh.vertices;
         var aim=Pose("Sahur-aim",rest.Length);
         var strike=Pose("Sahur-strike",rest.Length);
@@ -178,8 +315,83 @@ internal sealed class SahurStrike : MonoBehaviour
         var result=new Vector3[count];for(int i=0;i<count;i++)result[i]=new Vector3(input.ReadSingle(),input.ReadSingle(),input.ReadSingle());
         return result;
     }
-    internal void Begin(PhysicsPlayerController player)
+    const int KingLanes = 7, KingCenter = 3;
+    const float DrumLead = .32f;
+    // Transients measured from the supplied recording. The last beat is the finisher.
+    static readonly float[] DrumBeats = {
+        .07f,.175f,.345f,.49f,.635f,.79f,.945f,1.115f,1.26f,1.41f,1.565f,1.715f,1.87f,2.03f,2.19f,2.34f,
+        2.495f,2.645f,2.8f,2.945f,3.1f,3.265f,3.415f,3.59f,3.72f,3.87f,4.04f,4.185f,4.345f,4.5f,4.66f
+    };
+    static readonly int[] DrumActors = {
+        0,1,2,3,4,5,6,5,4,3,2,1,0,2,4,6,1,3,5,0,6,4,2,
+        3,1,5,0,6,2,4
+    };
+    static readonly int[][] KingNoteIndices = BuildKingNoteIndices();
+    static readonly float[] KingAngles = { -64f,-43f,-22f,0f,22f,43f,64f };
+    static readonly float[] HeavyAngles = { 27f,-52f,-16f,57f };
+    static readonly float[] HeavyHitTimes = { .34f,.66f,.98f,1.67f };
+
+    static int[][] BuildKingNoteIndices()
     {
+        var indices = new int[KingLanes][];
+        for (int actor = 0; actor < indices.Length; actor++)
+        {
+            var events = new List<int>();
+            for (int i = 0; i < DrumActors.Length; i++)
+                if (DrumActors[i] == actor) events.Add(i);
+            indices[actor] = events.ToArray();
+        }
+        return indices;
+    }
+
+    int KingNoteCount => KingNoteIndices[lane].Length;
+    float KingFinalHit => DrumLead + DrumBeats[DrumBeats.Length-1];
+    double drumStart = double.NaN;
+    bool UseAudioClock => !(RecoveryIsolation.ReviewRun && Time.captureDeltaTime > 0f);
+    float DrumAge
+    {
+        get
+        {
+            var leader = leaderStrike ? leaderStrike : this;
+            return leader.UseAudioClock && !double.IsNaN(leader.drumStart)
+                ? (float)(AudioSettings.dspTime-leader.drumStart)+DrumLead : leader.age;
+        }
+    }
+    int tier, hits, lane;
+    SahurStrike leaderStrike;
+    Vector3 launchOrigin;
+    float launchAt, maxFlightDistance, maxFlightHeight;
+    float side;
+    Transform crownArt;
+    SahurKingCharge charge;
+    bool chargeStarted;
+    internal const uint PlayerForegroundBit = 1u << 31;
+    static readonly Dictionary<SkinnedMeshRenderer,uint> OriginalPlayerRenderingLayers =
+        new Dictionary<SkinnedMeshRenderer,uint>();
+    static readonly List<SahurStrike> ComboLeaders = new List<SahurStrike>();
+    readonly List<SahurStrike> groundTeam = new List<SahurStrike>();
+
+    internal static bool TryGetForegroundPlayer(PhysicsPlayerController player,out SkinnedMeshRenderer body)
+    {
+        foreach (var combo in ComboLeaders)
+        {
+            if (combo && combo.enabled && combo.owner == player && combo.CanHit && combo.skin)
+            {
+                body = combo.skin;
+                return true;
+            }
+        }
+        body = null;
+        return false;
+    }
+    float kingSquash;
+    internal float Duration => tier == 100 ? 6.62f : tier == 50 ? 2.87f : tier == 10 ? 2.02f : 1.08f;
+
+    internal void Begin(PhysicsPlayerController player, int count = 1, SahurStrike leader = null, int laneIndex = 0)
+    {
+        tier = count;
+        lane = tier == 100 && !leader ? KingCenter : laneIndex;
+        leaderStrike = leader;
         owner = player;
         pile = HaystackDirector.ActiveLocalDirector;
         generation = pile ? pile.GiftPileGeneration : -1;
@@ -187,7 +399,15 @@ internal sealed class SahurStrike : MonoBehaviour
         bool insideHay = playerSurface > player.transform.position.y + .15f;
         // Inside the pile the follow camera is much closer; keep either entrance in shot.
         float angle = insideHay ? UnityEngine.Random.Range(23f, 36f) : UnityEngine.Random.Range(62f, 108f);
-        float theta = angle * (UnityEngine.Random.value < .5f ? -1f : 1f);
+        side = leader ? leader.side : UnityEngine.Random.value < .5f ? -1f : 1f;
+        if (tier == 100)
+        {
+            Camera view = player.ViewCamera;
+            side = view && Vector3.Dot(view.transform.right,player.transform.right) < 0 ? -1f : 1f;
+        }
+        float theta = tier == 10 ? (lane - 1) * (insideHay ? 26f : 51f) * side :
+            tier == 50 ? HeavyAngles[lane] * side : tier == 100 ? KingAngles[lane] * side : angle * side;
+        if (tier == 100 && insideHay) theta *= .72f;
         Vector3 direction=Quaternion.AngleAxis(theta,Vector3.up)*player.transform.forward;
         Vector3 point=player.transform.position+direction*1.05f;
         if(TerrainSandService.TryGetTerrainHeight(point,out float ground))point.y=ground;
@@ -198,9 +418,37 @@ internal sealed class SahurStrike : MonoBehaviour
         art=GiftCastArt.Model("Sahur",transform);
         sceneLayer = art.gameObject.layer;
         foregroundLayer = LayerMask.NameToLayer("OwnerFirstPerson");
-        latest=this;
-        RecoveryGiftSound.StartSahur(point);
+        if (!leader) latest=this;
+        if (!leader)
+        {
+            RecoveryGiftSound.StartSahur(point,tier == 100 ? 0f : .85f);
+            if (tier == 100 && UseAudioClock)
+                drumStart = RecoveryGiftSound.StartSahurDrum(transform,DrumLead);
+            if (RecoveryIsolation.ReviewRun)
+                Debug.Log($"[SahurComboCue] x{tier} frame={Time.frameCount}");
+        }
         poseRenderer=art.GetComponent<SkinnedMeshRenderer>();
+        if (tier == 50)
+        {
+            poseRenderer.sharedMesh = GiantClubMesh(poseRenderer.sharedMesh);
+            poseRenderer.localBounds = poseRenderer.sharedMesh.bounds;
+        }
+        if (tier > 1 && foregroundLayer >= 0)
+        {
+            art.gameObject.layer = foregroundLayer;
+            if (RecoveryIsolation.ReviewRun)
+                Debug.Log($"[SahurForeground] x{tier} lane={lane+1} layer={LayerMask.LayerToName(art.gameObject.layer)}");
+        }
+        if (tier >= 50)
+        {
+            AddSideSwings(poseRenderer.sharedMesh,restTip+strikeDelta);
+            poseRenderer.localBounds = poseRenderer.sharedMesh.bounds;
+        }
+        if (tier == 100 && !leader)
+        {
+            AddCrown();
+            charge = new SahurKingCharge(art);
+        }
         var mole=player.GetComponentInChildren<NativeMolePlayer>();
         if(mole) targetHead=mole.BeeHead;
         SenderAnchor=new GameObject("Sahur sender card anchor").transform;
@@ -209,6 +457,9 @@ internal sealed class SahurStrike : MonoBehaviour
         if(targetHead) {
             var crown=targetHead.position+Vector3.up*.24f;
             float reach=2f*(restTip+strikeDelta).magnitude;
+            if (tier == 10) reach *= .72f;
+            if (tier == 50) reach *= 1.07f;
+            if (tier == 100 && leader) reach *= lane%2 == 0 ? .78f : .92f;
             float height=crown.y-point.y;
             float distance=Mathf.Sqrt(Mathf.Max(.1f,reach*reach-height*height));
             transform.position=new Vector3(crown.x,point.y,crown.z)+direction*distance;
@@ -217,11 +468,30 @@ internal sealed class SahurStrike : MonoBehaviour
             if(!candidate.sharedMesh)continue;squash=candidate.sharedMesh.GetBlendShapeIndex("Gift head squash");
             if(squash>=0){skin=candidate;break;}
         }
+        if (tier > 1 && !leader)
+        {
+            ComboLeaders.Add(this);
+            if (skin && !OriginalPlayerRenderingLayers.ContainsKey(skin))
+            {
+                OriginalPlayerRenderingLayers.Add(skin,skin.renderingLayerMask);
+                skin.renderingLayerMask |= PlayerForegroundBit;
+            }
+            int groupSize = tier == 10 ? 3 : tier == 50 ? 4 : KingLanes;
+            for (int i = 0; i < groupSize; i++)
+            {
+                if (i == lane) continue;
+                var attacker = new GameObject("Sahur group attacker").AddComponent<SahurStrike>();
+                attacker.Begin(player,tier,this,i);
+                if (tier == 50) groundTeam.Add(attacker);
+            }
+        }
     }
     void UpdateSenderAnchor()
     {
-        SenderAnchor.position = targetHead ? targetHead.position + Vector3.up * .95f
-            : transform.parent.position + Vector3.up * 2.4f;
+        // Crown of the straw character in the authored rest mesh, excluding the club.
+        Vector3 anchor = new Vector3(.0125f,1.85f,-.2225f);
+        if (tier == 100) anchor.y = 1.38f;
+        SenderAnchor.position = art.TransformPoint(anchor) + Vector3.up * .08f;
     }
     void LateUpdate()
     {
@@ -230,22 +500,26 @@ internal sealed class SahurStrike : MonoBehaviour
         // The foreground pass keeps the animated mesh's own depth and original materials.
         Vector3 feet = art.position;
         float cover = Mathf.Max(pile.GiftHaySurfaceY(feet), pile.GiftHaySurfaceY(owner.transform.position)) - feet.y;
-        bool buried = cover > (art.gameObject.layer == foregroundLayer ? .04f : .15f);
+        bool buried = tier > 1 || cover > (art.gameObject.layer == foregroundLayer ? .04f : .15f);
         art.gameObject.layer = buried ? foregroundLayer : sceneLayer;
+        if (crownArt) crownArt.gameObject.layer = art.gameObject.layer;
+        charge?.SetLayer(art.gameObject.layer);
     }
     bool hit;
     void Update()
     {
         age+=Time.deltaTime;
         if (!CanHit) { Destroy(gameObject); return; }
-        float swing=Mathf.SmoothStep(-24f,46f,Mathf.InverseLerp(.24f,.39f,age));
+        if (tier > 1) { UpdateCombo(); return; }
+        float motion = age;
+        float swing=Mathf.SmoothStep(-24f,46f,Mathf.InverseLerp(.24f,.39f,motion));
         swing=Mathf.Lerp(swing,0,Mathf.InverseLerp(.42f,.78f,age));
         art.localRotation=Quaternion.Euler(swing*.46f,0,0);
         float aimWeight, strikeWeight;
-        if (!hit && age < .30f) {
-            aimWeight=Mathf.SmoothStep(0,1,age/.27f); strikeWeight=0;
+        if (!hit && motion < .30f) {
+            aimWeight=Mathf.SmoothStep(0,1,motion/.27f); strikeWeight=0;
         } else if (!hit) {
-            strikeWeight=Mathf.SmoothStep(0,1,(age-.30f)/.045f); aimWeight=1-strikeWeight;
+            strikeWeight=Mathf.SmoothStep(0,1,(motion-.30f)/.045f); aimWeight=1-strikeWeight;
         } else if(age-hitAt < .11f) {
             aimWeight=.78f*(1-Mathf.Pow(1-Mathf.Clamp01((age-hitAt)/.11f),2));
             strikeWeight=1-aimWeight;
@@ -256,19 +530,418 @@ internal sealed class SahurStrike : MonoBehaviour
         poseRenderer.SetBlendShapeWeight(0,100*aimWeight);
         poseRenderer.SetBlendShapeWeight(1,100*strikeWeight);
         Vector3 tip=restTip+aimDelta*aimWeight+strikeDelta*strikeWeight;
-        art.localScale=2*Vector3.one*Mathf.Min(Mathf.Clamp01(age/.12f),1-Mathf.InverseLerp(.85f,1.08f,age));
+        art.localScale=2*Vector3.one*Mathf.Min(Mathf.Clamp01(age/.12f),1-Mathf.InverseLerp(.85f,1.08f,motion));
+        if (motion >= 1.08f && art.gameObject.activeSelf) art.gameObject.SetActive(false);
         if(targetHead) {
             Vector3 crown=targetHead.position+Vector3.up*.24f;
             Vector3 aim=transform.InverseTransformDirection(crown-art.position);
             Quaternion impact=Quaternion.FromToRotation((restTip+strikeDelta),aim);
-            art.localRotation=Quaternion.Slerp(art.localRotation,impact,Mathf.SmoothStep(0,1,Mathf.InverseLerp(.23f,.345f,age)));
-            if(!hit && age>=.345f) Debug.Log($"[SahurImpact] contact frame={Time.frameCount} tipDistance={Vector3.Distance(art.TransformPoint(tip),crown):F3}");
+            art.localRotation=Quaternion.Slerp(art.localRotation,impact,Mathf.SmoothStep(0,1,Mathf.InverseLerp(.23f,.345f,motion)));
+            if(!hit && motion>=.345f) Debug.Log($"[SahurImpact] contact frame={Time.frameCount} tipDistance={Vector3.Distance(art.TransformPoint(tip),crown):F3}");
         }
-        if(!hit && age>=.345f){hit=true;hitAt=age;BeeHeadBurst.Play(art.TransformPoint(tip),.64f,targetHead ? targetHead : transform.parent);SahurImpactFeedback.Play(transform.parent,skin);if(latest==this)RecoveryGiftSound.SahurImpact(transform.position);OnHit?.Invoke();OnHit=null;}
+        if (!hit && motion >= .345f)
+        {
+            hit = true;
+            hitAt = age;
+            if (RecoveryIsolation.ReviewRun)
+                Debug.Log($"[SahurImpact] contact frame={Time.frameCount} x1 lane=1 hit=1");
+            BeeHeadBurst.Play(art.TransformPoint(tip),.64f,targetHead ? targetHead : transform.parent);
+            SahurImpactFeedback.Play(transform.parent,skin);
+            if (latest == this) RecoveryGiftSound.SahurImpact(transform.position);
+            OnHit?.Invoke();
+            OnHit = null;
+        }
         if(skin && hit && latest==this)skin.SetBlendShapeWeight(squash,100*(1-Mathf.SmoothStep(0,1,Mathf.InverseLerp(.018f,.115f,age-hitAt))));
-        if(age>=1.08f)Destroy(gameObject);
+        if(age>=Duration)Destroy(gameObject);
     }
-    void OnDestroy(){if(skin && latest==this)skin.SetBlendShapeWeight(squash,0);}
+
+    float ContactTime(int index)
+    {
+        if (tier == 10) return .36f + lane * .079f + index * .31f;
+        if (tier == 50) return HeavyHitTimes[lane == 0 ? 3 : lane-1];
+        if (index >= KingNoteCount) return KingFinalHit;
+        int beat = KingNoteIndices[lane][index];
+        return DrumLead + DrumBeats[beat];
+    }
+
+    void UpdateCombo()
+    {
+        int count = tier == 10 ? 5 : tier == 50 ? 1 : KingNoteCount+(lane == KingCenter ? 1 : 0);
+        bool charging = tier == 100 && lane == KingCenter && hits == KingNoteCount;
+        bool heavyWindup = tier == 50 && lane == 0 && hits == 0;
+        float motionAge = tier == 100 ? DrumAge : age;
+        float next = hits < count ? ContactTime(hits) : float.PositiveInfinity;
+        float aimLength = charging ? 1.04f : heavyWindup ? .53f : tier == 100 ? .24f : .20f;
+        float swingLength = tier == 100 && !charging ? .085f : .095f;
+        float aim = Mathf.SmoothStep(0,1,Mathf.InverseLerp(next-aimLength,next-swingLength,motionAge));
+        if (charging) aim = Mathf.SmoothStep(0,1,Mathf.InverseLerp(next-aimLength,next-aimLength+.25f,motionAge));
+        float strike = Mathf.SmoothStep(0,1,Mathf.InverseLerp(next-swingLength,next,motionAge));
+        float recoil = hits == 0 ? 0 : 1 - Mathf.SmoothStep(0,1,Mathf.InverseLerp(0,tier == 100 ? .064f : .18f,motionAge-ContactTime(hits-1)));
+        strike = Mathf.Max(strike,recoil * .75f);
+        int Pose(int index) => tier == 10 ? 0 : ((index+lane)%3)*2;
+        int nextPose = charging || heavyWindup ? 0 : Pose(hits);
+        int previousPose = hits == 0 || hits == count ? 0 : Pose(hits-1);
+        int swingPose = recoil*.75f >= strike && recoil > 0 ? previousPose : nextPose;
+        for (int i = 0; i < poseRenderer.sharedMesh.blendShapeCount; i++)
+            poseRenderer.SetBlendShapeWeight(i,i == swingPose+1 ? 100*strike : i == nextPose ? 100*aim*(1-strike) : 0f);
+
+        float entry = 1f - Mathf.SmoothStep(0,1,Mathf.InverseLerp(0,.23f,age));
+        art.localPosition = new Vector3(.28f * side * entry,.28f * entry,-1.1f * entry);
+        float size = tier == 10 ? 1.46f : tier == 50 ? 2f : leaderStrike ? 1.55f : 1.78f;
+        art.localScale = Vector3.one * size * Mathf.Min(Mathf.Clamp01(age/.12f),
+            1-Mathf.InverseLerp(Duration-.30f,Duration,age));
+        Vector3 strikeTip = tier == 50 && giantClubMesh ? giantStrikeTip : restTip+strikeDelta;
+        Vector3 contact = targetHead ? targetHead.position + Vector3.up*.24f : owner.transform.position + Vector3.up*1.6f;
+        Quaternion aimAtPlayer = Quaternion.FromToRotation(strikeTip,transform.InverseTransformDirection(contact-art.position));
+        art.localRotation = Quaternion.Slerp(Quaternion.Euler(-13f*aim,0,0),aimAtPlayer,strike);
+        if (charge != null && charging && motionAge >= next-aimLength)
+        {
+            Vector3 raisedTip = art.TransformPoint(restTip + aimDelta*aim*(1-strike) + strikeDelta*strike);
+            if (!chargeStarted)
+            {
+                chargeStarted = true;
+                RecoveryGiftSound.Play("sahur-charge",raisedTip,volume:.72f);
+                if (RecoveryIsolation.ReviewRun) Debug.Log($"[SahurCharge] frame={Time.frameCount}");
+            }
+            charge.Draw(raisedTip,owner.ViewCamera,Mathf.InverseLerp(next-aimLength,next,motionAge));
+        }
+        while (hits < count && motionAge >= ContactTime(hits))
+        {
+            hits++;
+            bool final = tier == 100 && lane == KingCenter && hits == count;
+            bool heavy = tier == 50 && lane == 0;
+            int strikeIndex = tier != 100 ? 0 : final ? DrumActors.Length : KingNoteIndices[lane][hits-1];
+            if (RecoveryIsolation.ReviewRun)
+                Debug.Log($"[SahurImpact] contact frame={Time.frameCount} x{tier} lane={lane+1} hit={hits}");
+            float intensity = tier == 100 ? Mathf.Lerp(1f,1.85f,strikeIndex/(float)DrumActors.Length) : 1f;
+            if (final && owner.TryGetComponent<FarmBroadcastView>(out var broadcast))
+                broadcast.PopStungHeadNow(2.4f,foregroundLayer);
+            else
+                BeeHeadBurst.Play(contact,tier == 50 ? (heavy ? 1.48f : .64f) : .64f * intensity,
+                    (tier == 10 || tier == 100 && !final) ? targetHead : null,foregroundLayer);
+            if (tier == 100)
+            {
+                var feedbackOwner = leaderStrike ? leaderStrike : this;
+                feedbackOwner.kingSquash = final ? 0f : 100f*intensity;
+                feedbackOwner.hitAt = feedbackOwner.age;
+                SahurImpactFeedback.Play(owner.transform,skin,power:intensity,kingHit:true,finisher:final);
+                if (RecoveryIsolation.ReviewRun)
+                    Debug.Log($"[SahurDrumBeat] frame={Time.frameCount} lane={lane+1} beat={strikeIndex} target={DrumBeats[strikeIndex]:F3}");
+                if (final) charge.Release(contact,owner.ViewCamera);
+            }
+            else if (tier == 50)
+            {
+                var feedbackOwner = leaderStrike ? leaderStrike : this;
+                feedbackOwner.kingSquash = heavy ? 145f : 100f;
+                feedbackOwner.hitAt = feedbackOwner.age;
+                SahurImpactFeedback.Play(owner.transform,skin,fillScreen:heavy,power:heavy ? 1.65f : 1f,kingHit:!heavy);
+                if (heavy)
+                {
+                    SahurComboFlash.Play(contact,owner.ViewCamera,new Color(.86f,.44f,1f),3.1f,foregroundLayer);
+                    Vector3 away = Vector3.ProjectOnPlane(owner.transform.position-transform.position,Vector3.up).normalized;
+                    launchOrigin = owner.transform.position;
+                    launchAt = age;
+                    foreach (var teammate in groundTeam)
+                        if (teammate) teammate.transform.SetParent(null,true);
+                    transform.SetParent(null,true);
+                    owner.GetComponentInChildren<NativeMolePlayer>()?.BeginBlowerRoll(away);
+                    if (RecoveryIsolation.ReviewRun)
+                        Debug.Log($"[SahurFlySpin] groundTeam={groundTeam.Count+1} detached");
+                    owner.ServerCommandImpulse(away*4.6f + Vector3.up*9.05f);
+                    owner.ServerCommandWindDrift(away*4.3f,.44f);
+                }
+            }
+            else
+            {
+                var feedbackOwner = leaderStrike ? leaderStrike : this;
+                feedbackOwner.kingSquash = 100f;
+                feedbackOwner.hitAt = feedbackOwner.age;
+                SahurImpactFeedback.Play(owner.transform,skin,kingHit:true);
+                if (RecoveryIsolation.ReviewRun)
+                    Debug.Log($"[SahurTenFeedback] frame={Time.frameCount} lane={lane+1} hit={hits}");
+            }
+            RecoveryGiftSound.SahurImpact(transform.position,tier == 100 && !final ? .10f : .7f);
+            OnHit?.Invoke();
+            OnHit = null;
+        }
+        if (skin && latest == this)
+            skin.SetBlendShapeWeight(squash,kingSquash*(1f-Mathf.SmoothStep(0,1,
+                Mathf.InverseLerp(.020f,.108f,age-hitAt))));
+        if (launchAt > 0f && RecoveryIsolation.ReviewRun)
+        {
+            Vector3 travel = owner.transform.position-launchOrigin;
+            maxFlightDistance = Mathf.Max(maxFlightDistance,Vector3.ProjectOnPlane(travel,Vector3.up).magnitude);
+            maxFlightHeight = Mathf.Max(maxFlightHeight,travel.y);
+            if (age >= Duration)
+                Debug.Log($"[SahurLaunch] distance={maxFlightDistance:F2} height={maxFlightHeight:F2}");
+        }
+        if (age >= Duration) Destroy(gameObject);
+    }
+    void OnDestroy()
+    {
+        if (ComboLeaders.Remove(this) && !ComboLeaders.Exists(combo => combo && combo.skin == skin) &&
+            !ReferenceEquals(skin,null) && OriginalPlayerRenderingLayers.Remove(skin,out uint layers) && skin)
+            skin.renderingLayerMask = layers;
+        if (skin && latest==this) skin.SetBlendShapeWeight(squash,0);
+    }
+}
+
+internal sealed class SahurKingCharge
+{
+    const float ChargeScale = 3f;
+    static readonly Color Amber = new Color(1f,.57f,.14f);
+    static readonly Color Gold = new Color(1f,.77f,.32f);
+    static readonly Color White = new Color(1f,.98f,.82f);
+    readonly Transform root;
+    readonly LineRenderer[] ribbons = new LineRenderer[2];
+    readonly LineRenderer[] motes = new LineRenderer[18];
+    readonly LineRenderer[] glint = new LineRenderer[3];
+    Vector3 lastTip;
+    int layer;
+
+    internal SahurKingCharge(Transform parent)
+    {
+        root = new GameObject("Sahur king charge").transform;
+        root.SetParent(parent,false);
+        for (int i = 0; i < ribbons.Length; i++) ribbons[i] = Stroke(root,Amber,21,.12f);
+        for (int i = 0; i < motes.Length; i++) motes[i] = Stroke(root,i%3==0 ? White : Gold,3,.05f);
+        for (int i = 0; i < glint.Length; i++) glint[i] = Stroke(root,i==0 ? White : Gold,3,.065f);
+        root.gameObject.SetActive(false);
+    }
+
+    static LineRenderer Stroke(Transform parent, Color color, int points, float width)
+    {
+        var line = GiftCastArt.Line(parent,color,width,points);
+        line.useWorldSpace = true;
+        line.widthCurve = new AnimationCurve(new Keyframe(0f,.03f),new Keyframe(.64f,1f),new Keyframe(1f,.10f));
+        line.numCapVertices = 2;
+        return line;
+    }
+
+    internal void SetLayer(int next)
+    {
+        if (layer == next) return;
+        layer = next;
+        foreach (Transform child in root) child.gameObject.layer = layer;
+    }
+
+    internal void Draw(Vector3 tip, Camera view, float progress)
+    {
+        root.gameObject.SetActive(progress < .98f);
+        Vector3 right = view ? view.transform.right : Vector3.right;
+        Vector3 up = view ? view.transform.up : Vector3.up;
+        if (progress < .94f) lastTip = tip;
+        float pull = ChargeScale*Mathf.Lerp(1.65f,.14f,progress*progress);
+        for (int i = 0; i < ribbons.Length; i++)
+        {
+            var ribbon = ribbons[i];
+            ribbon.startColor = new Color(1f,.53f,.15f,.48f);
+            ribbon.endColor = Color.Lerp(Gold,White,.48f+progress*.52f);
+            ribbon.widthMultiplier = ChargeScale*(.16f + .065f * progress);
+            for (int j = 0; j < ribbon.positionCount; j++)
+            {
+                float u = j/(ribbon.positionCount-1f);
+                float turn = (1f-u)*2.75f + i*Mathf.PI + progress*4.9f;
+                Vector3 spiral = right*Mathf.Cos(turn) + up*Mathf.Sin(turn);
+                ribbon.SetPosition(j,tip + spiral * (pull*(1f-u)) - up*(1f-u)*1.15f*ChargeScale);
+            }
+        }
+        for (int i = 0; i < motes.Length; i++)
+        {
+            float angle = i*2.399963f + progress*2.1f;
+            float flow = Mathf.Repeat(progress*1.90f + i*.163f,1f);
+            Vector3 outward = right*Mathf.Cos(angle) + up*Mathf.Sin(angle)*.78f;
+            Vector3 edge = tip + outward*(.36f+i%5*.24f)*pull - up*(.45f+i%4*.23f)*ChargeScale;
+            Vector3 point = Vector3.Lerp(edge,tip,flow*flow);
+            var mote = motes[i];
+            mote.widthMultiplier = ChargeScale*(.038f+i%4*.015f) * Mathf.Sin(Mathf.PI*flow);
+            mote.SetPosition(0,Vector3.Lerp(point,edge,.17f));
+            mote.SetPosition(1,point);
+            mote.SetPosition(2,Vector3.Lerp(point,tip,.12f));
+        }
+        float pin = ChargeScale*(Mathf.Lerp(.52f,.23f,progress) + Mathf.Sin(progress * 29f) * .052f);
+        for (int i = 0; i < glint.Length; i++)
+        {
+            Vector3 axis = i == 0 ? up : i == 1 ? right : (up+right).normalized;
+            glint[i].widthMultiplier = ChargeScale*Mathf.Lerp(.12f,.21f,progress);
+            glint[i].SetPosition(0,tip-axis*pin);
+            glint[i].SetPosition(1,tip);
+            glint[i].SetPosition(2,tip+axis*pin);
+        }
+    }
+
+    internal void Release(Vector3 contact, Camera view)
+    {
+        root.gameObject.SetActive(false);
+        var node = new GameObject("Sahur king finishing slash");
+        var trail = node.AddComponent<SahurKingSlash>();
+        var rim = Stroke(node.transform,Amber,20,.59f);
+        var core = Stroke(node.transform,White,20,.30f);
+        rim.gameObject.layer = core.gameObject.layer = layer;
+        Vector3 from = lastTip;
+        Vector3 to = contact + (contact-from).normalized*.42f;
+        Vector3 bend = view ? view.transform.right : Vector3.right;
+        bend *= Vector3.Dot(to-from,bend) >= 0 ? 1f : -1f;
+        Vector3 control = (from+to)*.5f + bend*.96f + Vector3.up*.66f;
+        for (int i = 0; i < rim.positionCount; i++)
+        {
+            float t = i/(rim.positionCount-1f);
+            var point = Vector3.Lerp(Vector3.Lerp(from,control,t),Vector3.Lerp(control,to,t),t);
+            rim.SetPosition(i,point);
+            core.SetPosition(i,point);
+        }
+        trail.Begin(rim,core);
+    }
+}
+
+internal sealed class SahurKingSlash : MonoBehaviour
+{
+    LineRenderer rim, core;
+    float age;
+    internal void Begin(LineRenderer outer, LineRenderer inner) { rim = outer; core = inner; }
+    void Update()
+    {
+        age += Time.deltaTime;
+        if (age >= .23f) { Destroy(gameObject); return; }
+        float fade = 1f-Mathf.SmoothStep(0,1,age/.23f);
+        rim.widthMultiplier = .59f*fade;
+        core.widthMultiplier = .30f*fade;
+        rim.startColor = rim.endColor = new Color(1f,.48f,.11f,fade);
+        core.startColor = core.endColor = new Color(1f,.96f,.79f,fade);
+    }
+}
+
+internal static class SahurDizzySymbols
+{
+    static Texture2D texture;
+    const int Count = 30;
+    internal static void Draw(Vector2 contact, float age)
+    {
+        if (age < 0f || age > 1.58f) return;
+        if (!texture)
+        {
+            string path = Path.Combine(GiftCastArt.Folder,"Sahur-dizzy-symbols.png");
+            if (!File.Exists(path)) return;
+            texture = new Texture2D(2,2,TextureFormat.RGBA32,false);
+            texture.LoadImage(File.ReadAllBytes(path),true);
+            texture.wrapMode = TextureWrapMode.Clamp;
+        }
+        Matrix4x4 matrix = GUI.matrix;
+        Color previous = GUI.color;
+        var center = new Vector2(Screen.width*.5f,Screen.height*.5f);
+        for (int i = 0; i < Count; i++)
+        {
+            float elapsed = age - (i%5)*.024f;
+            if (elapsed < 0) continue;
+            float spread = 1f-Mathf.Pow(1f-Mathf.Clamp01(elapsed/.52f),3);
+            float spin = i%2==0 ? 1f : -1f;
+            float angle = i*2.399963f + spin*elapsed*.64f;
+            Vector2 orbit = new Vector2(Mathf.Cos(angle)*Screen.width*.49f,Mathf.Sin(angle)*Screen.height*.50f);
+            Vector2 target = center + orbit*(.70f + (i%4)*.105f);
+            Vector2 point = Vector2.Lerp(contact,target,spread);
+            float fade = 1f-Mathf.SmoothStep(0,1,Mathf.InverseLerp(.58f+i%3*.09f,1.42f,elapsed));
+            float size = Screen.height * (.072f+i%5*.019f) * Mathf.Lerp(.59f,1.39f,spread);
+            int glyph = i%6;
+            if (elapsed < .65f)
+            {
+                Vector2 tangent = (point-contact).normalized;
+                Vector2 curve = new Vector2(-tangent.y,tangent.x) * spin;
+                Vector2 end = point - tangent*size*.23f;
+                for (int segment = 1; segment <= 4; segment++)
+                {
+                    float t = segment/4f;
+                    Vector2 tail = point - tangent*size*(.23f + 1.12f*t) + curve*size*t*t*.85f;
+                    Vector2 direction = end-tail;
+                    GUI.matrix = matrix;
+                    GUIUtility.RotateAroundPivot(Mathf.Atan2(direction.y,direction.x)*Mathf.Rad2Deg,tail);
+                    GUI.color = new Color(1f,.79f,.39f,fade*.58f*(1f-t*.9f));
+                    GUI.DrawTexture(new Rect(tail.x,tail.y,direction.magnitude+1,size*.073f*(1f-t*.75f)),Texture2D.whiteTexture);
+                    end = tail;
+                }
+            }
+            DrawGlyph(glyph,point,size,(i*79f+elapsed*212f)*spin,fade);
+        }
+        GUI.matrix = matrix;
+        GUI.color = previous;
+
+        void DrawGlyph(int glyph, Vector2 point, float size, float angle, float fade)
+        {
+            GUI.matrix = matrix;
+            GUIUtility.RotateAroundPivot(angle,point);
+            GUI.color = new Color(1,1,1,fade);
+            GUI.DrawTextureWithTexCoords(new Rect(point.x-size*.5f,point.y-size*.5f,size,size),
+                texture,new Rect((glyph+0.012f)/6f,.012f,.976f/6f,.976f));
+        }
+    }
+}
+
+internal sealed class SahurComboFlash : MonoBehaviour
+{
+    LineRenderer ring, outerRing;
+    LineRenderer[] sparks;
+    Vector3[] directions;
+    Color tint;
+    float age, strength;
+
+    internal static void Play(Vector3 contact, Camera view, Color tint, float strength,int renderLayer = -1)
+    {
+        var flash = new GameObject("Sahur impact ring").AddComponent<SahurComboFlash>();
+        flash.transform.SetPositionAndRotation(contact, view ? view.transform.rotation : Quaternion.identity);
+        flash.tint = tint;
+        flash.strength = strength;
+        flash.ring = GiftCastArt.Line(flash.transform, tint, .045f, 29);
+        if (strength > 1.5f) flash.outerRing = GiftCastArt.Line(flash.transform, Color.white, .035f, 29);
+        flash.sparks = new LineRenderer[strength > 1.5f ? 20 : 12];
+        flash.directions = new Vector3[flash.sparks.Length];
+        for (int i = 0; i < flash.sparks.Length; i++)
+        {
+            float angle = i * Mathf.PI * 2 / flash.sparks.Length + UnityEngine.Random.Range(-.12f,.12f);
+            flash.directions[i] = new Vector3(Mathf.Cos(angle),Mathf.Sin(angle),0);
+            flash.sparks[i] = GiftCastArt.Line(flash.transform, i % 3 == 0 ? Color.white : tint, .035f, 2);
+        }
+        if (renderLayer >= 0)
+            foreach (Transform child in flash.transform) child.gameObject.layer = renderLayer;
+        flash.Draw(0);
+    }
+
+    void Update()
+    {
+        age += Time.deltaTime;
+        if (age >= .29f) { Destroy(gameObject); return; }
+        Draw(age / .29f);
+    }
+
+    void Draw(float t)
+    {
+        float radius = strength * Mathf.Lerp(.1f,1.08f,Mathf.Sqrt(t));
+        Color color = tint;
+        color.a = .9f * (1f - t);
+        ring.startColor = ring.endColor = color;
+        ring.widthMultiplier = .055f * (1f - t);
+        for (int i = 0; i < ring.positionCount; i++)
+        {
+            float angle = i * Mathf.PI * 2 / (ring.positionCount - 1);
+            var direction = new Vector3(Mathf.Cos(angle),Mathf.Sin(angle),0);
+            ring.SetPosition(i,direction * radius);
+            if (outerRing) outerRing.SetPosition(i,direction * radius * 1.32f);
+        }
+        if (outerRing)
+        {
+            outerRing.startColor = outerRing.endColor = new Color(1f,.8f,.4f,color.a * .9f);
+            outerRing.widthMultiplier = .037f * (1f - t);
+        }
+        for (int i = 0; i < sparks.Length; i++)
+        {
+            float travel = radius * (.8f + i % 4 * .2f);
+            Color spark = i % 3 == 0 ? Color.white : color;
+            spark.a = color.a;
+            sparks[i].startColor = color;
+            sparks[i].endColor = spark;
+            sparks[i].widthMultiplier = .047f * (1f-t);
+            sparks[i].SetPosition(0,directions[i] * travel * .55f);
+            sparks[i].SetPosition(1,directions[i] * (travel + .21f * strength));
+        }
+    }
 }
 
 internal sealed class RiftMouth : MonoBehaviour
@@ -279,9 +952,9 @@ internal sealed class RiftMouth : MonoBehaviour
     internal bool Returning => age >= IntroEnd-ReturnBlend;
     internal float Shot=>Mathf.SmoothStep(0,1,Mathf.Min(age/.15f,(IntroEnd-age)/ReturnBlend));
         float age,duration,radius;
-    Light sunlight;
-    Color originalSun,lastSun;
     Transform facing;
+    internal bool FramingPortal => Wide > 0f || FilmBlend > 0f;
+    internal static bool LocksCameraLook => Current && Current.FramingPortal;
     internal float Wide => Mathf.SmoothStep(0,1,age/.7f)*Mathf.SmoothStep(0,1,(duration+.36f-age)/.55f);
     internal float BelchCloseup => Mathf.SmoothStep(0,1,(age-duration+1.65f)/.5f)*Mathf.SmoothStep(1,0,(age-duration+.12f)/.48f);
     internal Vector3 BelchFocus => Vector3.Lerp(origin,impact,.16f+.62f*Mathf.SmoothStep(0,1,(age-duration+.78f)/.55f));
@@ -364,12 +1037,12 @@ internal sealed class RiftMouth : MonoBehaviour
         renderer.sharedMaterial=streamMaterials[2];renderer.shadowCastingMode=UnityEngine.Rendering.ShadowCastingMode.Off;
         renderer.receiveShadows=false;
     }
-    void SprayDown(NeedleInAHaystack.Gameplay.HaystackDirector pile,float progress,float remaining){
+    void SprayDown(NeedleInAHaystack.Gameplay.HaystackDirector pile,float progress,float remaining,float packetsPerSecond=300f){
         if(!pile || pile.PhysicsHay==null || remaining<1.55f)return;
         float strength=Mathf.SmoothStep(0,1,(progress-.28f)/.40f);
         if(strength<=0)return;
         if(!blowRain.isPlaying)blowRain.Play();
-        sprayCredit+=Mathf.Min(Time.unscaledDeltaTime,.06f)*strength*300;
+        sprayCredit+=Mathf.Min(Time.unscaledDeltaTime,.06f)*strength*packetsPerSecond;
         int packets=Mathf.FloorToInt(sprayCredit);sprayCredit-=packets;
         for(int j=0;j<packets;j++){
             float a=SprayRoll()*Mathf.PI*2,r=Mathf.Sqrt(SprayRoll());
@@ -384,7 +1057,7 @@ internal sealed class RiftMouth : MonoBehaviour
                 var dest=end+offset+new Vector3(SprayRoll()-.5f,0,SprayRoll()-.5f)*1.7f;
                 float life=flight*(.90f+.2f*SprayRoll());
                 var velocity=(dest-source)/life-Physics.gravity*(life*.5f);
-                blowRain.Emit(new ParticleSystem.EmitParams{position=source,velocity=velocity,startLifetime=Mathf.Min(life,remaining-1.54f)},1);
+                HayVisualBudget.Emit(blowRain, new ParticleSystem.EmitParams{position=source,velocity=velocity,startLifetime=Mathf.Min(life,remaining-1.54f)}, 1);
             }
         }
     }
@@ -404,7 +1077,8 @@ internal sealed class RiftMouth : MonoBehaviour
             mouth.origin=center;
             mouth.origin.y=Mathf.Max(center.y+pile.DomeHeight,pile.PhysicsHay.SurfaceHeight(center))+Mathf.Max(28f,Mathf.Clamp(pile.DomeRadius,7,18)*2.7f);
         }
-        mouth.SprayDown(pile,1,10);
+        // Only a small seed of airborne straw is needed behind the opaque film.
+        mouth.SprayDown(pile,1,10,30f);
     }
     internal static void CancelFilmSpray(Transform anchor){
         if(!standby || standby.filmAnchor!=anchor)return;
@@ -429,6 +1103,7 @@ internal sealed class RiftMouth : MonoBehaviour
     }
     void Park(){
         sprayCredit=0;if(blowRain)blowRain.Stop(true,ParticleSystemStopBehavior.StopEmittingAndClear);
+        visualFlights.Clear();
         wave.enabled=false;grass.Clear();transform.SetParent(null,true);transform.localScale=Vector3.one;
         debrisRoot.SetParent(transform,true);waveRoot.SetParent(transform,true);
         standby=this;gameObject.SetActive(false);if(Current==this)Current=null;
@@ -446,7 +1121,6 @@ internal sealed class RiftMouth : MonoBehaviour
     void Restart(float width,float seconds){
         Current=this;radius=width;duration=seconds;origin=transform.position;age=0;belched=false;shed=0;
         var view=Camera.main;if(view){var away=Vector3.ProjectOnPlane(origin-view.transform.position,Vector3.up).normalized;facing.rotation=Quaternion.FromToRotation(Vector3.up,(Vector3.up+away*1.2f).normalized);}
-        sunlight=RenderSettings.sun;if(sunlight)originalSun=lastSun=sunlight.color;
         var mole=FindFirstObjectByType<NativeMolePlayer>();player=mole?mole.GetComponentInParent<NeedleInAHaystack.PhysicsPlayerController>()?.transform:null;
         if(player)previous=player.position;
         impact=NeedleInAHaystack.Gameplay.HaystackDirector.ActiveLocalDirector.DomeCenterWorld;
@@ -465,7 +1139,7 @@ internal sealed class RiftMouth : MonoBehaviour
         Current=this;radius=width;duration=seconds;origin=transform.position;
         var pile=NeedleInAHaystack.Gameplay.HaystackDirector.ActiveLocalDirector;
         impact=pile.DomeCenterWorld;
-        sunlight=RenderSettings.sun;if(sunlight)originalSun=lastSun=sunlight.color; facing=Child("Inclined aperture",transform);var view=Camera.main;if(view){Vector3 away=Vector3.ProjectOnPlane(origin-view.transform.position,Vector3.up).normalized;facing.rotation=Quaternion.FromToRotation(Vector3.up,(Vector3.up+away*1.2f).normalized);} tunnel=Child("Spiral throat",facing);
+        facing=Child("Inclined aperture",transform);var view=Camera.main;if(view){Vector3 away=Vector3.ProjectOnPlane(origin-view.transform.position,Vector3.up).normalized;facing.rotation=Quaternion.FromToRotation(Vector3.up,(Vector3.up+away*1.2f).normalized);} tunnel=Child("Spiral throat",facing);
         var verts=new System.Collections.Generic.List<Vector3>();var colors=new System.Collections.Generic.List<Color>();var indices=new System.Collections.Generic.List<int>();
         const int sides=64,depth=12;
         var apertureUV=new System.Collections.Generic.List<Vector2>();
@@ -580,7 +1254,7 @@ internal sealed class RiftMouth : MonoBehaviour
                 shards.Rotate(0,-(29+progress*40)*Time.unscaledDeltaTime,0);
         for(int i=0;i<48;i++){float a=i*Mathf.PI/24;lensEdge.SetPosition(i,Around(a,1.015f+.043f*Mathf.Sin(a*5+age*8),.06f*Mathf.Sin(a*4-age*6)));}
         for(int k=0;k<bolts.Length;k++)bolts[k].enabled=Mathf.Repeat(age*(1.7f+progress*2)+k*.37f,1)<.06f+.37f*progress;
-        glow.intensity=aperture*(1+Strength*2);if(sunlight && sunlight.color==lastSun){lastSun=Color.Lerp(originalSun,originalSun*new Color(.87f,.77f,.96f),Wide*(.38f+.62f*progress));sunlight.color=lastSun;}
+        glow.intensity=aperture*(1+Strength*2);
         if(!belched && final>=-.85f){belched=true;voice.PlayOneShot(hiccup);}
         var pile=NeedleInAHaystack.Gameplay.HaystackDirector.ActiveLocalDirector;
                 if(pile && pile.PhysicsHay!=null){
@@ -606,6 +1280,8 @@ internal sealed class RiftMouth : MonoBehaviour
             var tip=Vector3.Lerp(origin+Vector3.ProjectOnPlane(end-impact,Vector3.up)*.83f,end,t*t);
             line.SetPosition(0,tip+Vector3.up*(.7f+2.6f*t));line.SetPosition(1,tip);
         }
+        visualFlights.Begin(this);
+        visualLane = 0;
         int count=0;
         if(player){
             shed+=Mathf.Min(1,Vector3.Distance(previous,player.position));previous=player.position;
@@ -631,8 +1307,8 @@ internal sealed class RiftMouth : MonoBehaviour
                 if(pile && pile.PhysicsHay!=null)end.y=pile.PhysicsHay.SurfaceHeight(end);
                 var pos=Vector3.Lerp(origin+(end-impact)*.75f,end,t*t);
                 if(t>.83f)pos=end+Around(i*2.4f,(t-.83f)*6,Mathf.Sin((t-.83f)*18)*.65f);
-                Add(ref count,pos,t>.83f?.85f:.35f,i*54);
-                if(t<.83f)tufts[count-1].startColor=new Color(.92f,.97f,.87f);
+                bool visible = Add(ref count,pos,t>.83f?.85f:.35f,i*54);
+                if(visible && t<.83f)tufts[count-1].startColor=new Color(.92f,.97f,.87f);
             }
         }
         if(final>=-.85f && final<-.28f){
@@ -644,14 +1320,18 @@ internal sealed class RiftMouth : MonoBehaviour
             float t=(final+.28f)/.63f;wave.enabled=true;wave.transform.position=impact;wave.widthMultiplier=.38f;
             for(int i=0;i<48;i++){wave.SetPosition(i,Around(i*Mathf.PI/24,t*radius*.64f,.08f));Add(ref count,impact+Around(i*2.4f,t*(3+i%8),4*t*(1-t)*(1+i%3)),2*(1-t),i*63+t*250);}
         }else wave.enabled=false;
+        visualFlights.End();
         grass.SetParticles(tufts,count);
         if(final>ShakeDelay+ShakeLength+.12f)Park();
     }
-    void Add(ref int count,Vector3 pos,float size,float spin){
+    readonly HayVisualBudget.Flights visualFlights = new();
+    int visualLane;
+    bool Add(ref int count,Vector3 pos,float size,float spin){
+        if (!visualFlights.Show(visualLane++)) return false;
         ref var p=ref tufts[count++];p.position=pos;p.startColor=Color.Lerp(new Color(.76f,.51f,.12f),new Color(1,.85f,.39f),(count%9)/8f);
         p.startSize=size;p.rotation3D=new Vector3(spin*.61f,spin,spin*.83f);p.startLifetime=p.remainingLifetime=1;
+        return true;
     }
-    void OnDisable(){if(sunlight && sunlight.color==lastSun)sunlight.color=originalSun;}
     void OnDestroy(){if(Current==this)Current=null;Destroy(funnel);Destroy(apertureSurface);Destroy(apertureTexture);Destroy(grassMesh);Destroy(leafMaterial);Destroy(curtainMesh);if(streamMaterials!=null)foreach(var mat in streamMaterials)Destroy(mat);Destroy(hiccup);}
 }
 internal sealed class StormFlash : MonoBehaviour
@@ -817,6 +1497,8 @@ internal sealed class SahurImpactFeedback : MonoBehaviour
 {
     static float lastHit = -10f;
     static Texture2D atlas;
+    bool fullScreenStars, kingHit, finisher;
+    static Texture2D bonkOverlay, burstOverlay;
     static SahurImpactFeedback current;
     Vector3 projected;
     int projectedFrame=-1;
@@ -912,11 +1594,9 @@ internal sealed class SahurImpactFeedback : MonoBehaviour
 
     static Vector2 Shake {
         get {
-            float t = Time.unscaledTime - lastHit;
-            float amplitude = Mathf.Clamp01(1 - t / .22f) * Screen.height * .012f;
             float age=Time.unscaledTime-lastBlast;
             float kick=Mathf.Pow(Mathf.Clamp01(1-age/BlastDuration),1.4f)*Screen.height*.035f;
-            return new Vector2(Mathf.Cos(age*61),Mathf.Cos(age*47)*.8f)*kick + ToyRoverRide.RoadShake + RecoveryRapidSweep.ShakeOffset + amplitude * new Vector2(Mathf.Cos(t * 84), Mathf.Cos(t * 61) * .65f);
+            return new Vector2(Mathf.Cos(age*61),Mathf.Cos(age*47)*.8f)*kick + ToyRoverRide.RoadShake + RecoveryRapidSweep.ShakeOffset;
         }
     }
     internal static Matrix4x4 Translation {
@@ -933,17 +1613,22 @@ internal sealed class SahurImpactFeedback : MonoBehaviour
     }
     internal static GuiScope OffsetGui() => new GuiScope(GUI.matrix);
 
-    internal static void Play(Transform player, SkinnedMeshRenderer skin) {
+    internal static void Play(Transform player, SkinnedMeshRenderer skin, bool fillScreen = false,
+        float power = 1f, bool kingHit = false, bool finisher = false) {
         var feedback = player.GetComponent<SahurImpactFeedback>();
         if (!feedback) feedback = player.gameObject.AddComponent<SahurImpactFeedback>();
         current=feedback;
         feedback.start = lastHit = Time.unscaledTime;
-        feedback.BeginTint(skin);
+        feedback.fullScreenStars = fillScreen;
+        feedback.kingHit = kingHit;
+        feedback.finisher = finisher;
+        if (feedback.beforeTint == null || feedback.body != skin) feedback.BeginTint(skin);
+        else feedback.ApplyTint(0f);
         var controller = player.GetComponent<PhysicsPlayerController>();
         feedback.view = controller.ViewCamera;
         feedback.BeginBlur();
         GameplayCameraShake.Install(controller);
-        GameplayCameraShake.Impulse(player.position, 12f, .7f, .22f);
+        GameplayCameraShake.Impulse(player.position,12f,.7f*power,kingHit && !finisher ? .11f : fillScreen || finisher ? .32f : .22f);
         var mole=player.GetComponentInChildren<NativeMolePlayer>();
         var rig = player.GetComponentInChildren<Animator>();
         if(mole) feedback.head=mole.BeeHead;
@@ -955,7 +1640,7 @@ internal sealed class SahurImpactFeedback : MonoBehaviour
                 atlas.LoadImage(File.ReadAllBytes(path),true);
             }
         }
-        feedback.TrackWidgets();
+        if (feedback.widgets.Count == 0) feedback.TrackWidgets();
     }
     internal static void TrackSweepHud(GameObject player) {
         var feedback = player.GetComponent<SahurImpactFeedback>();
@@ -990,7 +1675,7 @@ internal sealed class SahurImpactFeedback : MonoBehaviour
             else focus.gaussianMaxRadius.value=1.5f*strength;
         }
         if(beforeTint!=null) {
-            float fade=Mathf.SmoothStep(0,1,Mathf.InverseLerp(.045f,.9f,age));
+            float fade=Mathf.SmoothStep(0,1,Mathf.InverseLerp(.025f,kingHit && !finisher ? .108f : .9f,age));
             if(fade>=1) RestoreTint();
             else ApplyTint(fade);
         }
@@ -1018,5 +1703,33 @@ internal sealed class SahurImpactFeedback : MonoBehaviour
         int frame = Mathf.FloorToInt((Time.unscaledTime-start)*30)%36;
         GUI.DrawTextureWithTexCoords(new Rect(screen.x-width/2,Screen.height-screen.y-height/2,width,height),
             atlas,new Rect(frame%6/6f,(5-frame/6)/6f,1f/6,1f/6));
+        float age = Time.unscaledTime - start;
+        var origin = new Vector2(screen.x,Screen.height-screen.y);
+        if (fullScreenStars || finisher) DrawScreenImpact(origin,age,finisher);
+        if (fullScreenStars) SahurDizzySymbols.Draw(origin,age);
+    }
+
+    static void DrawScreenImpact(Vector2 origin,float age,bool ending)
+    {
+        float lifetime = ending ? .35f : .38f;
+        if (age < 0f || age >= lifetime) return;
+        Texture2D image = ending ? burstOverlay : bonkOverlay;
+        if (!image)
+        {
+            string path = Path.Combine(GiftCastArt.Folder,ending ? "Sahur-screen-burst.png" : "Sahur-screen-bonk.png");
+            if (!File.Exists(path)) return;
+            image = new Texture2D(2,2,TextureFormat.RGBA32,false);
+            image.LoadImage(File.ReadAllBytes(path),true);
+            if (ending) burstOverlay = image;
+            else bonkOverlay = image;
+        }
+        float reach = 1-Mathf.Pow(1-Mathf.Clamp01(age/(ending ? .12f : .19f)),3);
+        float diagonal = Mathf.Sqrt(Screen.width*Screen.width+Screen.height*Screen.height);
+        float span = Mathf.Lerp(Screen.height*.25f,diagonal*(ending ? 1.45f : .86f),reach);
+        if (ending) origin = Vector2.Lerp(origin,new Vector2(Screen.width*.5f,Screen.height*.5f),reach*.77f);
+        Color previous = GUI.color;
+        GUI.color = new Color(1,1,1,1-Mathf.SmoothStep(0,1,Mathf.InverseLerp(ending ? .075f : .10f,lifetime,age)));
+        GUI.DrawTexture(new Rect(origin.x-span*.5f,origin.y-span*.5f,span,span),image);
+        GUI.color = previous;
     }
 }

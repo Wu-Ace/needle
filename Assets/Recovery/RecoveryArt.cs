@@ -48,7 +48,7 @@ public sealed class RecoveryArt:MonoBehaviour
  {
   string key=slot+"/"+tint.ToString();if(machineMaterials.TryGetValue(key,out var material))return material;
   Color color=slot=="Working"?new Color(.09f,.11f,.10f):slot=="Trim"?new Color(.84f,.76f,.54f):slot=="Accent"?new Color(.83f,.37f,.09f):new Color(.045f,.25f,.27f);
-  material=new Material(Shader.Find("Universal Render Pipeline/Lit"));material.name="Original factory "+slot;material.color=color*tint;material.SetFloat("_Smoothness",.32f);material.SetFloat("_Metallic",slot=="Working"?.25f:.08f);machineMaterials[key]=material;return material;
+  material=new Material(RecoveryShaderMigration.SurfaceShader);material.name="Original factory "+slot;material.color=color*tint;material.SetFloat("_Smoothness",.32f);material.SetFloat("_Metallic",slot=="Working"?.25f:.08f);machineMaterials[key]=material;return material;
  }
  public static string PayloadPath=>Path.Combine(RuntimeFolder,"ReplacementPayload");
  readonly HashSet<int> seen=new HashSet<int>();
@@ -56,6 +56,7 @@ public sealed class RecoveryArt:MonoBehaviour
  int savedRows;
  Material sky;
  Material previewSky;
+ internal bool IsActiveWinterSky(Material material) => previewSky && material == previewSky;
  readonly List<Renderer> retiredSky=new List<Renderer>();
  readonly HashSet<int> terrainSeen=new HashSet<int>();
  public static void Install(GameObject host)
@@ -106,6 +107,7 @@ public sealed class RecoveryArt:MonoBehaviour
     }
    }
   }
+  StartCoroutine(PrepareLandscapes());
   while(true)
   {
    RecoveryMenuBackdrop.Refresh();
@@ -113,8 +115,19 @@ public sealed class RecoveryArt:MonoBehaviour
    yield return RefreshUi();
    yield return null;
    RefreshTerrain();
-   yield return RecoveryLandscape.Refresh();
+
    yield return new WaitForSecondsRealtime(RecoveryIsolation.IsReleasePlay ? 3f : .5f);
+  }
+ }
+ IEnumerator PrepareLandscapes()
+ {
+  while (true)
+  {
+   var scene = SceneManager.GetActiveScene();
+   yield return RecoveryLandscape.Refresh();
+   float next = Time.realtimeSinceStartup + (RecoveryIsolation.IsReleasePlay ? 3f : .5f);
+   while (scene == SceneManager.GetActiveScene() && Time.realtimeSinceStartup < next)
+    yield return null;
   }
  }
  void LateUpdate()
@@ -122,10 +135,8 @@ public sealed class RecoveryArt:MonoBehaviour
   if(!IndependentFarmSky.ApplyActive(previewSky != null) && sky && sky.shader.isSupported)
   {
    RenderSettings.skybox=sky;
-   float daylight=RenderSettings.sun ? Mathf.InverseLerp(.02f,1.1f,RenderSettings.sun.intensity) : 1f;
-   sky.SetFloat("_Daylight",RecoveryWinterPalette.Enabled ? 1f : Mathf.Min(daylight,
-       Mathf.Min(Mathf.Lerp(1f,.28f,CampaignVanHub.PileResetOvercast),RecoveryStrawAscension.SkyDaylight)));
-   sky.SetFloat("_StarVisibility",RecoveryStrawAscension.SkyDaylight < 1f ? 0f : 1f);
+   sky.SetFloat("_Daylight", 1f);
+   sky.SetFloat("_StarVisibility", 1f);
   }
   foreach(var renderer in retiredSky)if(renderer)renderer.enabled=false;
  }
@@ -142,7 +153,7 @@ public sealed class RecoveryArt:MonoBehaviour
  static string ObjectPath(Transform t){var path=t.name;while(t.parent!=null){t=t.parent;path=t.name+"/"+path;}return path.Replace('\t',' ');}
  IEnumerator Inventory()
  {
-  RecoveryUnclearedProps.Refresh();
+  yield return RecoveryUnclearedProps.RefreshOverFrames();
   bool diagnostics = !RecoveryIsolation.IsReleasePlay;
   float slice = Time.realtimeSinceStartup;
   foreach(var renderer in FindObjectsByType<Renderer>(FindObjectsInactive.Include,FindObjectsSortMode.None))
@@ -158,50 +169,24 @@ public sealed class RecoveryArt:MonoBehaviour
    if(renderer is SkinnedMeshRenderer skin)RecoveryCharacterArt.Replace(skin);
    RecoverySuppliers.ReplaceNature(renderer);
    RecoveryShaderMigration.Replace(renderer);
-#if UNITY_EDITOR
    // Exported ShaderLab contains white placeholder passes rather than original code.
    var materials=renderer.sharedMaterials;bool repaired=false;
    for(int i=0;i<materials.Length;i++)
    {
     var old=materials[i];if(!old||!old.shader)continue;
-    bool supplierNature=old.shader.name=="Workspace/Supplier Nature Surface";
-    if(!supplierNature)
-    {
-     var source=UnityEditor.AssetDatabase.GetAssetPath(old.shader);
-     if(!File.Exists(source)||!File.ReadAllText(source).Contains("DummyShaderTextExporter"))continue;
-    }
-    var shader=Shader.Find("Universal Render Pipeline/Lit");if(!shader)continue;
+    var treeSurface=RecoveryWinterTrees.NatureMaterial(old);
+    if(treeSurface!=old){materials[i]=treeSurface;repaired=true;continue;}
+#if UNITY_EDITOR
+    var source=UnityEditor.AssetDatabase.GetAssetPath(old.shader);
+    if(!File.Exists(source)||!File.ReadAllText(source).Contains("DummyShaderTextExporter"))continue;
+    var shader=RecoveryShaderMigration.SurfaceShader;if(!shader)continue;
     var copy=new Material(old){shader=shader,name=old.name+" (editor surface)"};
-    if(supplierNature)
-    {
-     copy.SetTexture("_BaseMap",old.GetTexture("_BaseMap"));
-     copy.SetColor("_BaseColor",old.GetColor("_BaseColor"));
-     copy.SetFloat("_Cull",(float)UnityEngine.Rendering.CullMode.Off);
-    }
-    else if(old.shader.name=="BK/VegetationLeaves")
-    {
-     var tint=old.GetColor("_MainColor");
-     tint.a=1f;
-     copy.SetColor("_BaseColor",tint);
-     copy.SetTexture("_BaseMap",old.GetTexture("_Diffuse"));
-     copy.SetTextureScale("_BaseMap",old.GetTextureScale("_Diffuse"));
-     copy.SetTextureOffset("_BaseMap",old.GetTextureOffset("_Diffuse"));
-     copy.SetFloat("_AlphaClip",1f);
-     copy.SetFloat("_Cutoff",old.GetFloat("_AlphaCutoff"));
-     copy.SetFloat("_Cull",(float)UnityEngine.Rendering.CullMode.Off);
-     copy.EnableKeyword("_ALPHATEST_ON");
-     copy.SetOverrideTag("RenderType","TransparentCutout");
-     copy.renderQueue=(int)UnityEngine.Rendering.RenderQueue.AlphaTest;
-    }
-    else
-    {
-     if(old.HasProperty("_Color"))copy.SetColor("_BaseColor",old.GetColor("_Color"));
-     if(old.HasProperty("_MainTex"))copy.SetTexture("_BaseMap",old.GetTexture("_MainTex"));
-    }
+    if(old.HasProperty("_Color"))copy.SetColor("_BaseColor",old.GetColor("_Color"));
+    if(old.HasProperty("_MainTex"))copy.SetTexture("_BaseMap",old.GetTexture("_MainTex"));
     materials[i]=copy;repaired=true;
+#endif
    }
    if(repaired)renderer.sharedMaterials=materials;
-#endif
    if(renderer is ParticleSystemRenderer weather)RecoveryWeatherArt.Replace(weather,path);
    if(diagnostics) inventory.Add(SceneManager.GetActiveScene().name+"\t"+path+"\t"+renderer.GetType().Name+"\t"+mesh+"\t"+string.Join("|",renderer.sharedMaterials.Select(m=>m?m.name:"null"))+"\tIDENTITY_REVIEW_REQUIRED");
   }

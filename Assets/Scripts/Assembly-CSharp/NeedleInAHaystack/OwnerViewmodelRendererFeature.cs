@@ -57,10 +57,12 @@ namespace NeedleInAHaystack
 				};
 			}
 
-			public void Setup(LayerMask layerMask, bool shouldClearWorldDepth)
+			public void Setup(LayerMask layerMask, bool shouldClearWorldDepth, uint renderingLayers = uint.MaxValue)
 			{
 				opaqueFilteringSettings.layerMask = layerMask;
 				transparentFilteringSettings.layerMask = layerMask;
+                opaqueFilteringSettings.renderingLayerMask = renderingLayers;
+                transparentFilteringSettings.renderingLayerMask = renderingLayers;
 				clearWorldDepth = shouldClearWorldDepth;
 			}
 
@@ -152,7 +154,8 @@ namespace NeedleInAHaystack
 		[SerializeField]
 		private Settings settings = new Settings();
 
-		private OwnerViewmodelPass pass;
+        private OwnerViewmodelPass pass;
+        private OwnerViewmodelPass sahurPlayerPass;
 
 		public void Configure(LayerMask layerMask, RenderPassEvent passEvent)
 		{
@@ -165,6 +168,8 @@ namespace NeedleInAHaystack
 		{
 			pass = new OwnerViewmodelPass();
 			pass.renderPassEvent = settings.passEvent;
+            sahurPlayerPass = new OwnerViewmodelPass();
+            sahurPlayerPass.renderPassEvent = settings.passEvent;
 		}
 
 		public override void AddRenderPasses(ScriptableRenderer renderer, ref RenderingData renderingData)
@@ -179,7 +184,14 @@ namespace NeedleInAHaystack
 			GuideReadingMotionBlur.Apply(camera, VolumeManager.instance.stack.GetComponent<MotionBlur>(), readingGuide);
 			bool shouldClearWorldDepth = camera != null && camera.GetComponentInParent<PhysicsPlayerController>() != null;
 			pass.Setup(settings.layerMask, shouldClearWorldDepth);
-			renderer.EnqueuePass(pass);
-		}
-	}
+            renderer.EnqueuePass(pass);
+            if (physicsPlayerController && physicsPlayerController.IsOwner &&
+                physicsPlayerController.ViewCamera == camera &&
+                global::SahurStrike.TryGetForegroundPlayer(physicsPlayerController,out var body))
+            {
+                sahurPlayerPass.Setup(1 << body.gameObject.layer,true,global::SahurStrike.PlayerForegroundBit);
+                renderer.EnqueuePass(sahurPlayerPass);
+            }
+        }
+    }
 }

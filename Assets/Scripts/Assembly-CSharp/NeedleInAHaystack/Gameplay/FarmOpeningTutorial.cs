@@ -18,9 +18,11 @@ namespace NeedleInAHaystack.Gameplay
         private static readonly Color FarmOpeningPaper = new Color32(255, 243, 209, 255);
         private static readonly Color FarmOpeningSky = new Color32(57, 99, 78, 255);
 
-        internal int FarmGoalNeedleCount => IsBonusSearchLevel || ObjectiveIsHay ? 0 : 1;
-        internal int FarmFoundNeedleCount => FarmGoalNeedleCount == 1 &&
-            (IsVictory || (NeedleLogicalIndex >= 0 && IsNeedleStoredByAnyPlayerServer(NeedleLogicalIndex))) ? 1 : 0;
+        internal int FarmGoalNeedleCount => IsBonusSearchLevel || ObjectiveIsHay ? 0
+            : FarmNeedleChestMode ? FarmNeedleChestCount : 1;
+        internal int FarmFoundNeedleCount => FarmGoalNeedleCount == 0 ? 0
+            : FarmNeedleChestMode ? farmChestNeedlesFound
+            : IsVictory || (NeedleLogicalIndex >= 0 && IsNeedleStoredByAnyPlayerServer(NeedleLogicalIndex)) ? 1 : 0;
         internal bool IsFarmOpeningPlaying => farmOpeningState == FarmOpeningState.Playing;
 
         private void ResetFarmOpening()
@@ -47,6 +49,7 @@ namespace NeedleInAHaystack.Gameplay
         {
             // The automated farm cases exercise gameplay directly. The explicit
             // preview switch allows those same runs to inspect the opening card.
+            if (RecoveryIsolation.FarmAutomationPreview) return false;
             if (RecoveryIsolation.ReviewRun &&
                 System.Array.IndexOf(System.Environment.GetCommandLineArgs(), "-farm-opening-preview") < 0)
                 return false;
@@ -129,24 +132,42 @@ namespace NeedleInAHaystack.Gameplay
                 "FarmOpening", FarmOpeningClips[farmOpeningPage - 1]);
             farmOpeningVideo.Play();
         }
+        internal float DrawFarmNeedleProgress(Rect hayPanel, Rect safe)
+        {
+            if (!ClearingFarm || IsVictory || FarmGoalNeedleCount == 0)
+                return hayPanel.yMax;
+
+            const float sizeMultiplier = 2f;
+            float scale = Mathf.Min(Mathf.Clamp(safe.height / 1080f, .55f, 1.7f) * sizeMultiplier,
+                (safe.width - 16f) / 126f);
+            if (scale <= 0f) return hayPanel.yMax;
+
+            string label = GameLocalization.CurrentCode.StartsWith("zh") ? "针 " : "Needles ";
+            var content = new GUIContent(label + FarmFoundNeedleCount + " / " + FarmGoalNeedleCount);
+            var style = new GUIStyle(GUI.skin.label) {
+                alignment = TextAnchor.MiddleCenter, wordWrap = false,
+                fontStyle = FontStyle.Bold, fontSize = Mathf.Max(1, Mathf.RoundToInt(17f * scale))
+            };
+            style.normal.textColor = FarmOpeningInk;
+            float maxWidth = safe.width - 16f;
+            float padding = 12f * scale;
+            Vector2 measured = style.CalcSize(content);
+            while (measured.x + padding > maxWidth && style.fontSize > 1)
+            {
+                style.fontSize--;
+                measured = style.CalcSize(content);
+            }
+            float width = Mathf.Clamp(Mathf.Ceil(measured.x + padding), 126f * scale, maxWidth);
+            float left = Mathf.Clamp(hayPanel.center.x - width * .5f, safe.xMin + 8f, safe.xMax - 8f - width);
+            var badge = new Rect(left, hayPanel.yMax, width, Mathf.Max(29f * scale, measured.y));
+            OpeningRect(badge, FarmOpeningPaper, 7f * scale);
+            GUI.Label(badge, content, style);
+            return badge.yMax;
+        }
+
         private bool DrawFarmOpening()
         {
-            if (farmOpeningState != FarmOpeningState.Playing)
-            {
-                if (farmOpeningState == FarmOpeningState.Dismissed && !IsVictory &&
-                    Event.current.type == EventType.Repaint && FarmGoalNeedleCount > 0)
-                {
-                    float hudScale = Mathf.Clamp(Screen.height / 1080f, .55f, 1.7f);
-                    float badgeWidth = 126 * hudScale;
-                    var progress = new Rect((Screen.width - badgeWidth) * .5f, Screen.height * .128f,
-                        badgeWidth, 29 * hudScale);
-                    OpeningRect(progress, FarmOpeningPaper, 7 * hudScale);
-                    string label = GameLocalization.CurrentCode.StartsWith("zh") ? "针 " : "Needles ";
-                    OpeningText(progress, label + FarmFoundNeedleCount + " / " + FarmGoalNeedleCount,
-                        Mathf.RoundToInt(17 * hudScale), FarmOpeningInk, true);
-                }
-                return false;
-            }
+            if (farmOpeningState != FarmOpeningState.Playing) return false;
             var mouse = Mouse.current;
             if (Event.current.type != EventType.Repaint) return true;
 
@@ -192,7 +213,9 @@ namespace NeedleInAHaystack.Gameplay
             else if (farmOpeningVideo && farmOpeningVideo.isPrepared && farmOpeningVideo.texture)
                 GUI.DrawTexture(footage, farmOpeningVideo.texture, ScaleMode.ScaleToFit);
             string caption = finalPage
-                ? (zh ? "靠近按 E 开箱，再按 E 拾取针" : "Press E to open the chest, then E to pick up the needle")
+                ? (FarmNeedleChestMode
+                    ? (zh ? "靠近按 E 开箱，即可获得一根针" : "Press E to open the chest and collect a needle")
+                    : (zh ? "靠近按 E 开箱，再按 E 拾取针" : "Press E to open the chest, then E to pick up the needle"))
                 : (zh ? "左键清草，露出草堆里埋着的宝箱" : "Left-click to clear hay and uncover the chest");
             if (!controlsPage)
                 OpeningText(Region(38, 512, 704, 52), caption, (int)(25 * scale), FarmOpeningInk, true);

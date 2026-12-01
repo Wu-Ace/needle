@@ -30,7 +30,7 @@ public sealed class RecoveryGrass : MonoBehaviour
  readonly Straw[] batch = new Straw[ChunkSize];
  readonly HashSet<int> rare = new HashSet<int>();
  int cursor, sampleCount, layers, filled;
- bool building, lobby, winter;
+ bool building, lobby, winter, layeredFarm;
  double buildCpuMs;
  readonly Color snow = new Color(.87f,.91f,.94f);
  readonly List<ComputeBuffer> chunks=new List<ComputeBuffer>();
@@ -87,7 +87,12 @@ public sealed class RecoveryGrass : MonoBehaviour
   lastVersion=dome.MeshPileStateVersion;
   lobby=gameObject.scene.name=="Lobby";
   winter=RecoveryWinter.Applies(gameObject.scene);
-  int budget=lobby ? 160000 : (SystemInfo.graphicsMemorySize>0 && SystemInfo.graphicsMemorySize<3072 ? 130000 : 240000);
+  layeredFarm=gameObject.scene.name=="NeedleInAHaystack" &&
+      dome.PileMode==SearchPileMode.NeedleInHay &&
+      HaystackDirector.ActiveLocalDirector is { UsesPhysicsPile: false, FarmTasksActive: true };
+  bool lowMemory=SystemInfo.graphicsMemorySize>0 && SystemInfo.graphicsMemorySize<3072;
+  int budget=lobby ? 160000 : lowMemory ? 130000 : 240000;
+  if(layeredFarm) budget=lowMemory ? 520000 : 1200000;
   int cells=Mathf.Max(1,dome.CellCount);
   layers=Mathf.Max(1,budget/cells);
   sampleCount=Mathf.Min(layout.strandCount,layers*cells);
@@ -119,10 +124,13 @@ public sealed class RecoveryGrass : MonoBehaviour
    var pose=dome.PoseFromGeometry(in geometry);
    int cap=HayDomeRenderer.GetCellStrandCapacity(pose.CellIndex,cells,layout.strandCount);
    Color color=StrandColor(dome,in geometry);
-   if(winter && geometry.LocalHeight>layout.height*.55f && (geometry.HashState&7u)<6u)
+   if(layeredFarm && dome.ResolveFiniteRarity(logical)==HayRarity.Common)
+     color=Color.Lerp(new Color(.37f,.16f,.035f),new Color(.97f,.59f,.13f),((geometry.HashState >> 8) & 255u)/255f);
+   if(winter && !layeredFarm && geometry.LocalHeight>layout.height*.55f && (geometry.HashState&7u)<6u)
      color=Color.Lerp(color,snow,Mathf.InverseLerp(layout.height*.55f,layout.height*.95f,geometry.LocalHeight)*.88f);
-   float width=sampleCount<layout.strandCount ? pose.Width*2.8f : pose.Width;
-   batch[filled++]=new Straw{rootLength=new Vector4(pose.Root.x,pose.Root.y,pose.Root.z,pose.Length),
+   float sampleWidth = layeredFarm ? 1.35f : 2.8f;
+   float width=sampleCount<layout.strandCount ? pose.Width*sampleWidth : pose.Width;
+   batch[filled++]=new Straw{rootLength=new Vector4(pose.Root.x,pose.Root.y,pose.Root.z,layeredFarm ? pose.Length*1.4f : pose.Length),
       directionWidth=new Vector4(pose.Direction.x,pose.Direction.y,pose.Direction.z,width),color=color,cell=(uint)pose.CellIndex,
       logical=(uint)logical,height=geometry.LocalHeight/Mathf.Max(.0001f,geometry.DomeSurface),ordinal=(logical/cells+.5f)/Mathf.Max(1,cap)};
    if(filled==ChunkSize){Upload(batch,filled);filled=0;}

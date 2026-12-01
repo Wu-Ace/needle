@@ -72,12 +72,12 @@ namespace NeedleInAHaystack
 
 		public static List<SnakeSpawnPoint> GenerateLayout(HaystackDirector director, int desiredCount)
 		{
-			List<SnakeSpawnPoint> list = new List<SnakeSpawnPoint>(Mathf.Clamp(desiredCount, 0, 12));
+			List<SnakeSpawnPoint> list = new List<SnakeSpawnPoint>(Mathf.Clamp(desiredCount, 0, SnakePopulationPolicy.MaximumSnakeCount));
 			if (director == null || desiredCount <= 0 || director.TotalHayPieces <= 0 || director.CellCount <= 0 || director.DomeRadius <= 0f || director.DomeHeight <= 0f)
 			{
 				return list;
 			}
-			int num = Mathf.Clamp(desiredCount, 0, 12);
+			int num = Mathf.Clamp(desiredCount, 0, SnakePopulationPolicy.MaximumSnakeCount);
 			HashSet<int> hashSet = new HashSet<int> { director.NeedleCellIndex };
 			List<Vector3> list2 = new List<Vector3>(director.BuriedFindCount + 1);
 			if (director.TryGetBuriedFindAnchorPose(director.NeedleLogicalIndex, out var pose))

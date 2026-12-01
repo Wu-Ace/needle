@@ -302,6 +302,7 @@ namespace NeedleInAHaystack
             return slot.streamerAvatar = (int)(seed & 7) + 1;
         }
 
+        internal int ActiveSkyPalette => ActiveSlot?.skyPalette ?? 0;
         public int ActiveRunSeed => ActiveSlot?.runSeed ?? 0;
 
 		internal double ActiveWeatherTimelineStartSeconds => ActiveSlot?.weatherTimelineStartSeconds ?? 0.0;
@@ -863,6 +864,12 @@ namespace NeedleInAHaystack
 			campaignSaveData.highestUnlockedLevelIndex = Mathf.Max(campaignSaveData.highestUnlockedLevelIndex, campaignSaveData.currentLevelIndex);
 			campaignSaveData.pendingDestinationLevelIndex = -1;
 			campaignSaveData.runSeed = runSeed;
+            int count = IndependentFarmSky.PaletteCount;
+            int previous = slotsData.lastSkyPalette;
+            bool skip = previous >= 1 && previous <= count;
+            int palette = 1 + (int)((uint)runSeed % (skip ? count - 1 : count));
+            if (skip && palette >= previous) palette++;
+            campaignSaveData.skyPalette = slotsData.lastSkyPalette = palette;
             ResolveStreamerAvatar(campaignSaveData);
 			campaignSaveData.generationVersion = Math.Max(1, generationVersion);
 			campaignSaveData.sessionName = (sessionName ?? string.Empty).Trim();
@@ -1775,6 +1782,7 @@ namespace NeedleInAHaystack
 			goto IL_00c0;
 			IL_00c0:
 			campaignSaveData.runSeed = runSeed;
+            campaignSaveData.skyPalette = activeSlot.skyPalette;
             campaignSaveData.streamerAvatar = ResolveStreamerAvatar(activeSlot);
 			campaignSaveData.generationVersion = Math.Max(1, activeSlot.generationVersion);
 			campaignSaveData.sessionName = activeSlot.sessionName;
@@ -2360,6 +2368,7 @@ namespace NeedleInAHaystack
 				formatVersion = slotsData.formatVersion,
 				transactionRevision = slotsData.transactionRevision,
 				selectedSlotIndex = slotsData.selectedSlotIndex,
+                lastSkyPalette = slotsData.lastSkyPalette,
 				slots = new List<CampaignSaveData>(slotsData.slots?.Count ?? 0)
 			};
 			for (int i = 0; i < (slotsData.slots?.Count ?? 0); i++)

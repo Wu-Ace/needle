@@ -593,7 +593,7 @@ namespace NeedleInAHaystack
 		private float nextReferenceRefresh;
 
 		private static ProductionCanvasHud activeHud;
-        internal static bool CoveringFarm => RecoveryMeteorLasso.CoversHud || RecoveryStrawAscension.CoversHud || RecoveryHayEngraving.CoversHud || AirstrikeIntro.CoversHud || (TornadoGiftFilm.CoversHud || SharkPaperRelay.CoversHud) || HayRainIntro.CoversHud || (HaystackDirector.ActiveLocalDirector?.ShowingClearingResult ?? false) || !activeHud || activeHud.lastScreen != "gameplay" || activeHud.gameplayRevealPending || (activeHud.view != null && activeHud.view.LoadingCoverAlpha > .01f);
+        internal static bool CoveringFarm => RecoveryMeteorLasso.CoversHud || RecoveryStrawAscension.CoversHud || RecoveryHayEngraving.CoversHud || AirstrikeIntro.CoversHud || (TornadoGiftFilm.CoversHud || SharkPaperRelay.CoversHud) || HayRainIntro.CoversHud || (HaystackDirector.ActiveLocalDirector is { } farm && (farm.ShowingClearingResult || farm.ShowingFarmNeedleReveal)) || !activeHud || activeHud.lastScreen != "gameplay" || activeHud.gameplayRevealPending || (activeHud.view != null && activeHud.view.LoadingCoverAlpha > .01f);
         private string lastScreen = string.Empty;
 
 		private Coroutine autoStartRoutine;
@@ -813,7 +813,7 @@ namespace NeedleInAHaystack
 		{
 			get
 			{
-				if (PhysicsHaystackOffered && NewGameUsesPhysicsHaystack && newGameMap == NeedleMap.Haystack && !newGameCompetitive && !newGameImpossibleMode)
+				if (PhysicsHaystackOffered && !newGameFreePlay && newGameMap == NeedleMap.Haystack && !newGameCompetitive && !newGameImpossibleMode)
 				{
 					return !newGameLegacyMode;
 				}
@@ -3189,7 +3189,7 @@ namespace NeedleInAHaystack
 			bool hasResult = HasResult;
 			bool isLocalOpen = VanWardrobeLocker.IsLocalOpen;
 			bool isLocalOpen2 = DevAdminPanel.IsLocalOpen;
-			bool flag17 = (haySearchDirector && haySearchDirector.ShowingClearingResult) || flag6 && (((((flag16 || pendingConfirmAction != null || connectionErrorModalVisible) | hasResult | flag15 | isLocalOpen | isLocalOpen2) || PlayerFeedbackForm.IsLocalOpen || CrewUpgradeMenu.IsLocalOpen || HopperSettingsMenu.IsLocalOpen) | flag7) || NeedleVictoryCinematic.BlocksGameplay || CrewTextChat.IsLocalOpen);
+			bool flag17 = (haySearchDirector && (haySearchDirector.ShowingClearingResult || haySearchDirector.ShowingFarmNeedleReveal)) || flag6 && (((((flag16 || pendingConfirmAction != null || connectionErrorModalVisible) | hasResult | flag15 | isLocalOpen | isLocalOpen2) || PlayerFeedbackForm.IsLocalOpen || CrewUpgradeMenu.IsLocalOpen || HopperSettingsMenu.IsLocalOpen) | flag7) || NeedleVictoryCinematic.BlocksGameplay || CrewTextChat.IsLocalOpen);
 			flag17 |= HaystackDirector.ActiveLocalDirector?.IsFarmOpeningPlaying == true;
 			if (flag17 != menuInputMode)
 			{
@@ -5497,7 +5497,6 @@ namespace NeedleInAHaystack
 			Color color = Color.white;
 			HandheldItem handheldItem = ((ownerItems != null) ? (ownerItems.GetHeldItem(HandSide.Right) ?? ownerItems.GetHeldItem(HandSide.Left)) : null);
 			bool flag2 = ownerHands != null && ownerItems != null && ownerHands.IsOwnerOrdinaryHandFree(HandSide.Left) && !ownerItems.IsOwnerHandOccupied(HandSide.Left);
-			bool flag3 = ownerHands != null && ownerItems != null && ownerHands.IsOwnerOrdinaryHandFree(HandSide.Right) && !ownerItems.IsOwnerHandOccupied(HandSide.Right);
 			if (ownerPlayer != null)
 			{
 				HaystackDirector activeLocalDirector = HaystackDirector.ActiveLocalDirector;
@@ -5516,7 +5515,13 @@ namespace NeedleInAHaystack
 				lookPromptRows.Add((BindingKey(GameBindingAction.Jump), "Fire yourself"));
 				lookPromptRows.Add(("G", "Exit"));
 			}
-			else if (HorseNpcItem.IsPlayerRiding(ownerPlayer))
+			else if (handheldItem is PigNpcItem)
+            {
+                text = HayToolNames.DisplayName(HayTool.Pig);
+                lookPromptRows.Add((BindingKey(GameBindingAction.RightGrab), "Throw"));
+                lookPromptRows.Add(("G", "Drop"));
+            }
+            else if (HorseNpcItem.IsPlayerRiding(ownerPlayer))
 			{
 				text = "Horse";
 				lookPromptRows.Add(("W A S D", "Ride"));
@@ -5685,16 +5690,16 @@ namespace NeedleInAHaystack
 								statement = EconomyDisplay.HayText("Hay: {0}", hayBucket.ContainedHayPieces);
 								transform = hayBucket.transform;
 							}
-							else if ((flag2 | flag3) && ownerItems != null && ownerItems.HoveredPickupItem is HayPiecePickup { IsNeedle: false } hayPiecePickup7)
+							else if (flag2 && ownerItems != null && ownerItems.HoveredPickupItem is HayPiecePickup { IsNeedle: false } hayPiecePickup7)
 							{
 								text = PropDisplayNames.Simplify(hayPiecePickup7.DisplayName);
-								lookPromptRows.Add((ResolvePromptKeyToken(HayPickupKey(flag2, flag3)), "Pick up"));
+								lookPromptRows.Add((BindingKey(GameBindingAction.LeftGrab), "Pick up"));
 								transform = hayPiecePickup7.transform;
 							}
 							else if (flag2 && haySearchDirector != null && haySearchDirector.HasLocalHayPickupHover)
 							{
 								text = HayPiecePickup.FormatDisplayName(HayRarity.Common, 1, needle: false);
-								lookPromptRows.Add((ResolvePromptKeyToken(HayPickupKey(true, false)), "Pick up"));
+								lookPromptRows.Add((BindingKey(GameBindingAction.LeftGrab), "Pick up"));
 							}
 							else if (ownerItems != null && ownerItems.HoveredPickupItem is WrappedPackageFindItemBase { CanOpenWhileDropped: not false } wrappedPackageFindItemBase)
 							{
@@ -5910,7 +5915,11 @@ namespace NeedleInAHaystack
 										}
 										else
 										{
-											lookPromptRows.Add((BindingKey(GameBindingAction.Interact), PigNpcItem.CanFeedAimedOwner(ownerItems) ? "Feed" : (HandheldItemController.RequiresStructurePickupHold(ownerItems.HoveredPickupItem) ? "Hold to pick up" : "Pick up")));
+											string action = ownerItems.HoveredPickupItem is PigNpcItem { IsChestCarryPig: true }
+												? (GameLocalization.CurrentCode.StartsWith("zh") ? "扛起小猪" : "Carry pig")
+												: PigNpcItem.CanFeedAimedOwner(ownerItems) ? "Feed"
+												: HandheldItemController.RequiresStructurePickupHold(ownerItems.HoveredPickupItem) ? "Hold to pick up" : "Pick up";
+											lookPromptRows.Add((BindingKey(GameBindingAction.Interact), action));
 										}
 										if (ownerItems.HoveredPickupItem is HayInventoryWorldItem { ToolActive: not false } hayInventoryWorldItem6 && AutomationCargoFilter.IsConfigurable(hayInventoryWorldItem6.Tool))
 										{
@@ -6170,6 +6179,14 @@ namespace NeedleInAHaystack
                 statement = string.Empty;
                 transform = RecoveryStarterShredder.Seller.transform;
             }
+            var focusedMachine = transform ? transform.GetComponentInParent<HayInventoryWorldItem>() : null;
+            if (focusedMachine && haySearchDirector && haySearchDirector.IsFixedFarmMachine(focusedMachine.DropId))
+            {
+                text = string.Empty;
+                statement = string.Empty;
+                lookPromptRows.Clear();
+                transform = null;
+            }
             view.SetLookPrompt(text, lookPromptRows);
 			view.SetInteractionPrompt(statement ?? string.Empty);
 			if (!flag)
@@ -6231,23 +6248,6 @@ namespace NeedleInAHaystack
 					statement = text;
 				}
 			}
-		}
-
-		internal static string HayPickupKey(bool freeLeftHand, bool freeRightHand)
-		{
-			if (freeLeftHand & freeRightHand)
-			{
-				return "LMB/RMB";
-			}
-			if (freeLeftHand)
-			{
-				return "LMB";
-			}
-			if (!freeRightHand)
-			{
-				return string.Empty;
-			}
-			return "RMB";
 		}
 
 		private string ResolvePromptKeyToken(string token)
@@ -8707,9 +8707,14 @@ namespace NeedleInAHaystack
 				gameplayRevealCountedFrame = Time.frameCount;
 				gameplayRevealSmoothFrames = ((Time.unscaledDeltaTime < 0.25f) ? (gameplayRevealSmoothFrames + 1) : 0);
 			}
-			if (haySearchDirector && haySearchDirector.FarmTasksActive &&
-                !RecoveryStarterShredder.Ready(haySearchDirector) && unscaledTime - gameplayRevealWorldReadyAt < 30f)
+            var farmScene = UnityEngine.SceneManagement.SceneManager.GetActiveScene();
+            if (farmScene.name == "NeedleInAHaystack" && RecoveryArt.Ready &&
+                (!RecoveryLandscape.PreparedFarm || RecoveryLandscape.PreparedFarm.gameObject.scene != farmScene) &&
+                unscaledTime - gameplayRevealWorldReadyAt < 10f)
+            {
+                gameplayRevealSmoothFrames = 0;
                 return false;
+            }
             return IsGameplayRevealSettled(gameplayRevealSmoothFrames, unscaledTime - gameplayRevealWorldReadyAt);
 		}
 
@@ -8749,11 +8754,7 @@ namespace NeedleInAHaystack
 			{
 				return FilmCameraController.IsActive;
 			}
-			if (networkManager.LocalClient?.PlayerObject != null && ownerItems != null && ownerVoice != null && ownerHands != null)
-			{
-				return ownerPlayer != null;
-			}
-			return false;
+			return networkManager.LocalClient?.PlayerObject != null && ownerPlayer != null && ownerPlayer.ViewCamera && ownerPlayer.ViewCamera.isActiveAndEnabled;
 		}
 
 		private void ApplyVoiceSettings()

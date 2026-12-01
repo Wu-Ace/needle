@@ -649,7 +649,7 @@ namespace NeedleInAHaystack
             TickTemporarySlipServer();
 			TickMaxHealthServer();
 			TickHealthRegenerationServer();
-            if (AwaitingGiftAirstrikeRevive) { TickGiftAirstrikeRevive(); return; }
+            if (AwaitingGiftBlastRevive) { TickGiftBlastRevive(); return; }
 			if (NeedleGameMode.IsGameplayScene(this))
 			{
 				if (networkDead.Value)
@@ -1636,34 +1636,51 @@ namespace NeedleInAHaystack
 			return num;
 		}
 
-		private double giftAirstrikeReviveAt;
-        private double giftAirstrikeProtectedUntil;
+		private double giftBlastReviveAt;
+        private double giftBlastProtectedUntil;
 
-        internal bool AwaitingGiftAirstrikeRevive => giftAirstrikeReviveAt > 0.0;
+        internal bool AwaitingGiftBlastRevive => giftBlastReviveAt > 0.0;
+
+        internal static void ApplyLethalBlastServer(UnityEngine.SceneManagement.Scene scene, Vector3 origin, float radius, PlayerVitals spared = null, bool giftBlast = false)
+        {
+            foreach (var target in ActiveVitals)
+            {
+                if (!target || target == spared || !target.IsServer || !target.IsSpawned || target.IsDead || target.gameObject.scene != scene ||
+                    (giftBlast && Time.timeAsDouble < target.giftBlastProtectedUntil)) continue;
+                var body = target.GetComponent<CapsuleCollider>();
+                var nearest = body && body.enabled ? body.ClosestPoint(origin) : target.transform.position;
+                if ((nearest - origin).sqrMagnitude <= radius * radius && target.KillInstantlyServer() && target.IsDowned)
+                {
+                    target.DieServer();
+                    if (giftBlast && NeedleGameMode.IsGameplayScene(target))
+                        target.giftBlastReviveAt = Time.timeAsDouble + .55;
+                }
+            }
+        }
 
         internal static void ApplyGiftAirstrikeServer(UnityEngine.SceneManagement.Scene scene, Vector3 origin)
         {
             foreach (var target in ActiveVitals)
             {
                 if (!target || !target.IsSpawned || !target.IsServer || target.gameObject.scene != scene ||
-                    target.IsDowned || target.IsDead || !target.player || Time.timeAsDouble < target.giftAirstrikeProtectedUntil) continue;
+                    target.IsDowned || target.IsDead || !target.player || Time.timeAsDouble < target.giftBlastProtectedUntil) continue;
                 target.ApplyDamageServer(target.Health, origin);
                 if (!target.IsDowned) continue;
                 target.DieServer();
-                target.giftAirstrikeReviveAt = Time.timeAsDouble + .55;
+                target.giftBlastReviveAt = Time.timeAsDouble + .55;
                 Debug.Log("[GiftAirstrike] player killed " + target.OwnerClientId);
             }
         }
 
-        private void TickGiftAirstrikeRevive()
+        private void TickGiftBlastRevive()
         {
-            if (!AwaitingGiftAirstrikeRevive || Time.timeAsDouble < giftAirstrikeReviveAt) return;
-            giftAirstrikeReviveAt = 0.0;
+            if (!AwaitingGiftBlastRevive || Time.timeAsDouble < giftBlastReviveAt) return;
+            giftBlastReviveAt = 0.0;
             if (!IsDead) return;
             ResetServer();
             NotifyTeleportedServer();
-            giftAirstrikeProtectedUntil = Time.timeAsDouble + 1.0;
-            Debug.Log("[GiftAirstrike] player revived " + OwnerClientId);
+            giftBlastProtectedUntil = Time.timeAsDouble + 1.0;
+            Debug.Log("[GiftBlast] player revived " + OwnerClientId);
         }
 
         public bool KillInstantlyServer()

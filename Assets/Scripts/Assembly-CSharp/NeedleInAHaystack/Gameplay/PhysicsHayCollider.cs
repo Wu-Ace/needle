@@ -29,15 +29,13 @@ namespace NeedleInAHaystack.Gameplay
 			public int Spare;
 
 			public MeshCollider Collider;
+            public Mesh CutSurface;
 
 			public Mesh Building => Meshes[Spare];
 		}
 
 		private const int MaxRebuildsPerFrame = 6;
         private float[] sortDistances;
-        private static int budgetFrame = -1;
-        private static long rebuildTicks;
-        internal const double FarRebuildMilliseconds = 1.0;
 
 		internal const float FarRebuildDistance = 50f;
 
@@ -79,13 +77,31 @@ namespace NeedleInAHaystack.Gameplay
 
 		private float nextPlayerScan;
 
-		private readonly float[] cornerHeights = new float[1089];
+		
 
 		public bool Bound => field != null;
 
 		public int PendingChunks => dirtyList.Count;
 
-		public void Bind(HayHeightfield heap, int collisionLayer)
+		#if UNITY_EDITOR
+        internal static void DisableOrphanedEditorColliders()
+        {
+            // Older play sessions left generated colliders in an unnamed editor scene.
+            // They still answer physics queries alongside the loaded farm.
+            foreach (var owner in Resources.FindObjectsOfTypeAll<PhysicsHayCollider>())
+            {
+                if (UnityEditor.EditorUtility.IsPersistent(owner) || owner.name != "Physics Haystack" ||
+                    !string.IsNullOrEmpty(owner.gameObject.scene.name)) continue;
+                foreach (var collider in owner.GetComponentsInChildren<MeshCollider>(true))
+                {
+                    if (collider.name.StartsWith("Physics Hay Collision ", System.StringComparison.Ordinal))
+                        collider.enabled = false;
+                }
+            }
+        }
+#endif
+
+        public void Bind(HayHeightfield heap, int collisionLayer)
 		{
 			Release();
 			field = heap;
@@ -232,19 +248,10 @@ namespace NeedleInAHaystack.Gameplay
 
 		private void RebuildListed(bool deferFar)
 		{
-            if (budgetFrame != Time.frameCount) { budgetFrame = Time.frameCount; rebuildTicks = 0; }
-            long started = System.Diagnostics.Stopwatch.GetTimestamp();
-            long allowance = (long)(System.Diagnostics.Stopwatch.Frequency * FarRebuildMilliseconds / 1000.0);
 			bakeNow.Clear();
 			bakeLater.Clear();
 			foreach (int item in rebuildNow)
 			{
-                // Player-contact chunks remain immediate; only distant work can wait.
-                if (deferFar && NearestPlayerSqr(item) > 256f &&
-                    rebuildTicks + System.Diagnostics.Stopwatch.GetTimestamp() - started >= allowance) {
-                    dirtyList.Add(item);
-                    continue;
-                }
 				dirty[item] = false;
 				if (BuildChunk(item))
 				{
@@ -274,7 +281,6 @@ namespace NeedleInAHaystack.Gameplay
 				JobHandle.ScheduleBatchedJobs();
 				baking.AddRange(bakeLater);
 			}
-            rebuildTicks += System.Diagnostics.Stopwatch.GetTimestamp() - started;
 		}
 
 		private NativeArray<EntityId> GatherMeshes(List<int> list)
@@ -310,7 +316,134 @@ namespace NeedleInAHaystack.Gameplay
 			chunk2.GameObject.SetActive(value: true);
 		}
 
-		private bool BuildChunk(int chunk)
+        private void AddCollisionQuad(Vector3 a,Vector3 b,Vector3 c,Vector3 d)
+        {
+            int first=vertices.Count;
+            vertices.Add(a);vertices.Add(b);vertices.Add(c);vertices.Add(d);
+            triangles.Add(first);triangles.Add(first+1);triangles.Add(first+2);
+            triangles.Add(first);triangles.Add(first+2);triangles.Add(first+3);
+        }
+        private float RoofCorner(int x,int z)
+        {
+            float sum=0;
+            for(int k=-1;k<=0;k++)for(int j=-1;j<=0;j++){
+                int cell=field.CellIndex(Mathf.Clamp(x+j,0,field.Width-1),Mathf.Clamp(z+k,0,field.Width-1));
+                field.openings.TryGetValue(cell,out var cut);
+                sum+=field.Origin.y+field.GroundAt(cell)+(field.UnitsAt(cell)+cut.gap)*field.MetresPerUnit;
+            }
+            return sum*.25f;
+        }
+        private void AddRoofCollision(int startX,int startZ)
+        {
+            if(field.openings.Count==0)return;
+            for(int z=startZ;z<startZ+32;z++)for(int x=startX;x<startX+32;x++)
+            {
+                int cell=field.CellIndex(x,z);
+                if(!field.openings.TryGetValue(cell,out var cut))continue;
+                var center=field.CellCenter(x,z);
+                float low=center.y+(cut.floor+cut.gap)*field.MetresPerUnit;
+                float high=center.y+(field.UnitsAt(cell)+cut.gap)*field.MetresPerUnit;
+                if(high<=low)continue;
+                float h=HayHeightfield.CellSize*.5f;
+                var a=new Vector3(center.x-h,low,center.z-h);
+                var b=new Vector3(center.x-h,low,center.z+h);
+                var c=new Vector3(center.x+h,low,center.z+h);
+                var d=new Vector3(center.x+h,low,center.z-h);
+                var ta=a;ta.y=Mathf.Max(low+.01f,RoofCorner(x,z));
+                var tb=b;tb.y=Mathf.Max(low+.01f,RoofCorner(x,z+1));
+                var tc=c;tc.y=Mathf.Max(low+.01f,RoofCorner(x+1,z+1));
+                var td=d;td.y=Mathf.Max(low+.01f,RoofCorner(x+1,z));
+                AddCollisionQuad(a,d,c,b);
+                AddCollisionQuad(ta,tb,tc,td);
+                AddCollisionQuad(a,b,tb,ta);
+                AddCollisionQuad(b,c,tc,tb);
+                AddCollisionQuad(c,d,td,tc);
+                AddCollisionQuad(d,a,ta,td);
+            }
+        }
+
+        private Material cutMaterial;
+        private readonly List<Vector3> cutVertices = new();
+        private readonly List<Vector2> cutHeights = new();
+        private readonly List<int> cutIndices = new();
+
+        private void AddOuterFace(int x, int z, Vector3 outward)
+        {
+            int cell = field.CellIndex(x, z);
+            float depth = field.FloorDepth(cell);
+            if (depth < .03f) return;
+            float half = HayHeightfield.CellSize * .5f;
+            Vector3 mid = field.CellCenter(x, z) + outward * half;
+            Vector3 along = Vector3.Cross(Vector3.up, outward) * half;
+            AddCollisionQuad(mid - along, mid + along, mid + along + Vector3.up * depth,
+                mid - along + Vector3.up * depth);
+        }
+
+        private void UpdateCutSurface(Chunk chunk, int firstVertex, int firstIndex)
+        {
+            if (firstIndex == triangles.Count)
+            {
+                if (chunk.CutSurface) chunk.CutSurface.Clear();
+                return;
+            }
+            if (!cutMaterial)
+            {
+                var shader = Resources.Load<Shader>("LayeredFarmPackedHay");
+                if (!shader || !shader.isSupported) return;
+                cutMaterial = new Material(shader) { hideFlags = HideFlags.HideAndDontSave };
+                var farm = HaystackDirector.ActiveLocalDirector;
+                if (farm)
+                {
+                    var look = farm.PhysicsStrawLook;
+                    cutMaterial.SetColor("_HayBaseColor", look.Base);
+                    cutMaterial.SetColor("_HayTipColor", look.Tip);
+                    cutMaterial.SetColor("_HayDarkColor", look.Dark);
+                    cutMaterial.SetVector("_PhysHayStraw", look.Parameters);
+                    cutMaterial.SetFloat("_HayPileHeight", look.PileHeight);
+                }
+            }
+            if (!chunk.CutSurface)
+            {
+                chunk.CutSurface = new Mesh { name = "Exposed packed hay", hideFlags = HideFlags.HideAndDontSave };
+                chunk.CutSurface.MarkDynamic();
+                chunk.GameObject.AddComponent<MeshFilter>().sharedMesh = chunk.CutSurface;
+                chunk.GameObject.AddComponent<MeshRenderer>().sharedMaterial = cutMaterial;
+            }
+            cutVertices.Clear();
+            cutIndices.Clear();
+            cutHeights.Clear();
+            // The straw shader scatters a bounded number of blades per triangle.
+            // Split tall faces for even coverage, keeping the collision mesh coarse.
+            for (int i = firstVertex; i < vertices.Count; i += 4)
+            {
+                Vector3 a = vertices[i], b = vertices[i+1], c = vertices[i+2], d = vertices[i+3];
+                Vector3 normal = Vector3.Cross(b-a, d-a).normalized;
+                Vector3 offset = normal * .012f;
+                // Split faces belong to a single field column.
+                float ground = field.GroundHeight((a+b+c+d)*.25f);
+                int strips = Mathf.Clamp(Mathf.CeilToInt(Mathf.Max((d-a).magnitude, (c-b).magnitude) / .2f), 1, 96);
+                for (int j = 0; j < strips; j++)
+                {
+                    float low = j / (float)strips, high = (j+1) / (float)strips;
+                    int v = cutVertices.Count;
+                    cutVertices.Add(Vector3.Lerp(a,d,low) + offset);
+                    cutVertices.Add(Vector3.Lerp(b,c,low) + offset);
+                    cutVertices.Add(Vector3.Lerp(b,c,high) + offset);
+                    cutVertices.Add(Vector3.Lerp(a,d,high) + offset);
+                    for (int corner = v; corner < v+4; corner++)
+                        cutHeights.Add(new Vector2(cutVertices[corner].y - ground, 0f));
+                    cutIndices.Add(v); cutIndices.Add(v+1); cutIndices.Add(v+2);
+                    cutIndices.Add(v); cutIndices.Add(v+2); cutIndices.Add(v+3);
+                }
+            }
+            chunk.CutSurface.indexFormat = cutVertices.Count > 65535
+                ? UnityEngine.Rendering.IndexFormat.UInt32 : UnityEngine.Rendering.IndexFormat.UInt16;
+            chunk.CutSurface.Clear();
+            chunk.CutSurface.SetVertices(cutVertices);
+            chunk.CutSurface.SetUVs(0, cutHeights);
+            chunk.CutSurface.SetTriangles(cutIndices, 0);
+        }
+        private bool BuildChunk(int chunk)
 		{
 			int num = 32;
 			int chunksPerSide = field.ChunksPerSide;
@@ -319,34 +452,43 @@ namespace NeedleInAHaystack.Gameplay
 			int num3 = chunk / chunksPerSide * num;
 			vertices.Clear();
 			triangles.Clear();
-			float[] array = cornerHeights;
-			for (int i = 0; i <= num; i++)
-			{
-				for (int j = 0; j <= num; j++)
-				{
-					int x = Mathf.Min(num2 + j, width - 1);
-					int z = Mathf.Min(num3 + i, width - 1);
-					float num4 = (array[i * (num + 1) + j] = field.HeightAt(x, z));
-					vertices.Add(field.CellCenter(x, z) + Vector3.up * num4);
-				}
-			}
-			for (int k = 0; k < num; k++)
-			{
-				for (int l = 0; l < num; l++)
-				{
-					int num5 = k * (num + 1) + l;
-					if (!(array[num5] <= 0.001f) || !(array[num5 + 1] <= 0.001f) || !(array[num5 + num + 1] <= 0.001f) || !(array[num5 + num + 2] <= 0.001f))
-					{
-						triangles.Add(num5);
-						triangles.Add(num5 + num + 1);
-						triangles.Add(num5 + 1);
-						triangles.Add(num5 + 1);
-						triangles.Add(num5 + num + 1);
-						triangles.Add(num5 + num + 2);
-					}
-				}
-			}
-			Chunk chunk2 = chunks[chunk];
+			for (int z = num3; z <= num3 + num; z++)
+            {
+                for (int x = num2; x <= num2 + num; x++)
+                {
+                    float height = 0f;
+                    for (int dz = -1; dz <= 0; dz++)
+                    for (int dx = -1; dx <= 0; dx++)
+                    {
+                        int cell = field.CellIndex(Mathf.Clamp(x + dx, 0, width - 1), Mathf.Clamp(z + dz, 0, width - 1));
+                        height += field.GroundAt(cell) + field.FloorDepth(cell);
+                    }
+                    vertices.Add(field.Origin + new Vector3(x * HayHeightfield.CellSize, height * .25f, z * HayHeightfield.CellSize));
+                }
+            }
+            for (int z = 0; z < num; z++)
+            for (int x = 0; x < num; x++)
+            {
+                // Match the rendered cell footprint, diagonal and visibility threshold.
+                if (field.FloorDepth(field.CellIndex(num2 + x, num3 + z)) < .03f) continue;
+                int a = z * (num + 1) + x;
+                int b = a + 1;
+                int c = a + num + 1;
+                int d = c + 1;
+                triangles.Add(a); triangles.Add(d); triangles.Add(b);
+                triangles.Add(a); triangles.Add(c); triangles.Add(d);
+            }
+            int firstCutVertex = vertices.Count;
+            int firstCutIndex = triangles.Count;
+            for (int i = 0; i < num; i++)
+            {
+                if (num2 == 0) AddOuterFace(0, num3 + i, Vector3.left);
+                if (num2 + num == width) AddOuterFace(width - 1, num3 + i, Vector3.right);
+                if (num3 == 0) AddOuterFace(num2 + i, 0, Vector3.back);
+                if (num3 + num == width) AddOuterFace(num2 + i, width - 1, Vector3.forward);
+            }
+            AddRoofCollision(num2, num3);
+            Chunk chunk2 = chunks[chunk];
 			if (triangles.Count == 0)
 			{
 				chunk2?.GameObject.SetActive(value: false);
@@ -356,7 +498,7 @@ namespace NeedleInAHaystack.Gameplay
 			{
 				GameObject gameObject = new GameObject($"Physics Hay Collision {chunk}")
 				{
-					hideFlags = (HideFlags.HideInHierarchy | HideFlags.DontSaveInEditor),
+					// Runtime chunks follow the lifetime of their game scene.
 					layer = layer
 				};
 				gameObject.transform.SetParent(base.transform, worldPositionStays: false);
@@ -387,7 +529,9 @@ namespace NeedleInAHaystack.Gameplay
 			}
 			chunk2.GameObject.transform.SetPositionAndRotation(Vector3.zero, Quaternion.identity);
 			chunk2.GameObject.transform.localScale = InverseScale(base.transform.lossyScale);
-			Mesh building = chunk2.Building;
+			
+            UpdateCutSurface(chunk2, firstCutVertex, firstCutIndex);
+            Mesh building = chunk2.Building;
 			building.Clear();
 			building.SetVertices(vertices);
 			building.SetTriangles(triangles, 0);
@@ -449,7 +593,8 @@ namespace NeedleInAHaystack.Gameplay
 					{
 						continue;
 					}
-					Mesh[] meshes = chunk.Meshes;
+					if (chunk.CutSurface) Object.Destroy(chunk.CutSurface);
+                    Mesh[] meshes = chunk.Meshes;
 					foreach (Mesh mesh in meshes)
 					{
 						if (mesh != null)
@@ -459,7 +604,9 @@ namespace NeedleInAHaystack.Gameplay
 					}
 					if (chunk.GameObject != null)
 					{
-						Object.Destroy(chunk.GameObject);
+
+
+                        Object.Destroy(chunk.GameObject);
 					}
 				}
 			}
@@ -471,7 +618,10 @@ namespace NeedleInAHaystack.Gameplay
 		private void OnDestroy()
 		{
 			Release();
-			if (material != null)
+
+
+			if (cutMaterial) Object.Destroy(cutMaterial);
+            if (material != null)
 			{
 				Object.Destroy(material);
 			}

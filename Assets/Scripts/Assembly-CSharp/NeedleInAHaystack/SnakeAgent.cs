@@ -277,6 +277,8 @@ namespace NeedleInAHaystack
 		private const float MaximumForwardRouteDeflection = 89f;
 
 		private bool serverSentByChat;
+		private bool serverFollowHaySurface;
+		private NetworkObject serverStreamerTarget;
 
 		private double serverChatLeavesAt = double.PositiveInfinity;
 
@@ -352,10 +354,11 @@ namespace NeedleInAHaystack
 			presentation?.ConfigurePhase(ResolveSeed01(seed, 1463899717u));
 		}
 
-		public void ConfigureChatServer(Vector3 home, int seed, float lifetimeSeconds)
+		public void ConfigureChatServer(Vector3 home, int seed, float lifetimeSeconds, NetworkObject streamer)
 		{
 			ConfigureActiveServer(home, seed);
 			serverSentByChat = true;
+			serverStreamerTarget = streamer;
 			serverChatLeavesAt = Time.timeAsDouble + (double)Mathf.Max(5f, lifetimeSeconds);
 		}
 
@@ -363,6 +366,7 @@ namespace NeedleInAHaystack
 		{
 			ConfigureBuriedServer(director, home, seed);
 			serverBushAmbush = true;
+			serverFollowHaySurface = true;
 		}
 
 		public void NotifyHayCollisionCommittedServer()
@@ -511,7 +515,7 @@ namespace NeedleInAHaystack
 					}
 					return;
 				}
-				if (Time.time >= nextHayCollisionRefresh)
+				if (!serverFollowHaySurface && Time.time >= nextHayCollisionRefresh)
 				{
 					nextHayCollisionRefresh = Time.time + 0.5f;
 					serverDirector?.LetSnakeFallThroughHay(body);
@@ -529,7 +533,7 @@ namespace NeedleInAHaystack
 					serverNextSightCheck = time + targetRefreshSeconds;
 					serverCanSeeTarget = flag && CanNoticeTarget(target, targetAbandonDistance);
 				}
-				if (serverAttention.TickPursuit(time, flag && serverCanSeeTarget, loseSightSeconds))
+				if (!serverSentByChat && serverAttention.TickPursuit(time, flag && serverCanSeeTarget, loseSightSeconds))
 				{
 					serverRetreatFrom = (flag ? target.transform.position : (body.position - base.transform.forward));
 					SetTargetServer(null);
@@ -821,6 +825,24 @@ namespace NeedleInAHaystack
 				num2 = 0;
 			}
 			bool overlapsCertifiedHay = serverDirector.HasBuriedFindCollisionOverlap(snakeColliders);
+			bool exposedOnSurface = false;
+			if (num2 > 0 && !overlapsCertifiedHay && !serverDirector.IsHayDropSpaceOccupied(bounds.center)
+				&& !serverDirector.IsHayDropSpaceOccupied(bounds.center + forward * num)
+				&& !serverDirector.IsHayDropSpaceOccupied(bounds.center - forward * num))
+			{
+				// Excavating the sides can expose a snake with hay still supporting its belly.
+				PhysicsPlayerController.CopySpawnedPlayers(serverPlayerScratch);
+				foreach (var player in serverPlayerScratch)
+				{
+					if (player && player.gameObject.scene == gameObject.scene && IsEligiblePlayer(player.NetworkObject)
+						&& CanNoticeTarget(player.NetworkObject, restWakeDistance))
+					{
+						num2 = 0;
+						exposedOnSurface = true;
+						break;
+					}
+				}
+			}
 			if (num2 == 0)
 			{
 				serverConsecutiveClearChecks++;
@@ -831,6 +853,7 @@ namespace NeedleInAHaystack
 			}
 			if (SnakeExposureRules.ShouldActivate(num2, 3, overlapsCertifiedHay, serverConsecutiveClearChecks))
 			{
+				serverFollowHaySurface = exposedOnSurface;
 				networkActive.Value = true;
 				serverConsecutiveClearChecks = 0;
 				UnsubscribeFromCollisionCommitsServer();
@@ -928,6 +951,11 @@ namespace NeedleInAHaystack
 			if (singleton == null || !singleton.IsListening)
 			{
 				return false;
+			}
+			if (serverSentByChat && IsEligiblePlayer(serverStreamerTarget) && serverStreamerTarget.gameObject.scene == gameObject.scene)
+			{
+				target = serverStreamerTarget;
+				return true;
 			}
 			bool flag = IsEligibleAttackTarget(serverTargetActor) && serverTargetActor.NetworkObjectId == serverTargetNetworkObjectId && (serverTargetActor.transform.position - body.position).sqrMagnitude <= targetAbandonDistance * targetAbandonDistance;
 			if ((serverTargetActor != null && !flag) || Time.time >= serverNextTargetRefreshTime)
@@ -1129,7 +1157,10 @@ namespace NeedleInAHaystack
 			}
 			Vector3 vector = target.ClosestPoint(origin);
 			Vector3 vector2 = vector - origin;
-			if (Mathf.Abs(vector2.y) > 0.45f || vector2.sqrMagnitude > biteRange * biteRange || !SnakePursuitRules.IsInsideForwardBiteArc(origin, facing, vector, biteRange, biteMinimumForwardDot))
+			// Check the arc from the body: at contact the head can already be past
+			// the near side of a capsule while the player is directly in front.
+			if (Mathf.Abs(vector2.y) > 0.45f || vector2.sqrMagnitude > biteRange * biteRange ||
+				!SnakePursuitRules.IsInsideForwardBiteArc(body.position, facing, target.bounds.center, float.PositiveInfinity, biteMinimumForwardDot))
 			{
 				return false;
 			}
@@ -1424,7 +1455,7 @@ namespace NeedleInAHaystack
 				{
 					body.isKinematic = false;
 					body.useGravity = true;
-					serverDirector?.LetSnakeFallThroughHay(body);
+					if (!serverFollowHaySurface) serverDirector?.LetSnakeFallThroughHay(body);
 					body.constraints = (RigidbodyConstraints)80;
 					body.angularVelocity = Vector3.zero;
 					body.WakeUp();

@@ -1,43 +1,25 @@
-Shader "Needle in a Haystack/Hay Strand Mesh" {
-	Properties {
-	}
-	//DummyShaderTextExporter
-	SubShader{
-		Tags { "RenderType" = "Opaque" }
-		LOD 200
-
-		Pass
-		{
-			HLSLPROGRAM
-			#pragma vertex vert
-			#pragma fragment frag
-
-			float4x4 unity_ObjectToWorld;
-			float4x4 unity_MatrixVP;
-
-			struct Vertex_Stage_Input
-			{
-				float4 pos : POSITION;
-			};
-
-			struct Vertex_Stage_Output
-			{
-				float4 pos : SV_POSITION;
-			};
-
-			Vertex_Stage_Output vert(Vertex_Stage_Input input)
-			{
-				Vertex_Stage_Output output;
-				output.pos = mul(unity_MatrixVP, mul(unity_ObjectToWorld, input.pos));
-				return output;
-			}
-
-			float4 frag(Vertex_Stage_Output input) : SV_TARGET
-			{
-				return float4(1.0, 1.0, 1.0, 1.0); // RGBA
-			}
-
-			ENDHLSL
-		}
-	}
+Shader "Needle in a Haystack/Hay Strand Mesh"
+{
+    SubShader
+    {
+        Tags { "RenderType"="Opaque" }
+        Cull Off
+        Pass
+        {
+            CGPROGRAM
+            #pragma vertex vert
+            #pragma fragment frag
+            #include "UnityCG.cginc"
+            struct Varyings { float4 position : SV_POSITION; fixed4 color : COLOR; };
+            Varyings vert(appdata_full input)
+            {
+                Varyings output;
+                output.position = UnityObjectToClipPos(input.vertex);
+                output.color = input.color;
+                return output;
+            }
+            fixed4 frag(Varyings input) : SV_Target { return input.color; }
+            ENDCG
+        }
+    }
 }

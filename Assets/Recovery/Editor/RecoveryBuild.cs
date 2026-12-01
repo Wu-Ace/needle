@@ -7,7 +7,7 @@ public static class RecoveryBuild
     public static void Windows()
     {
         PlayerSettings.companyName="RecoveryWorkspace";
-        PlayerSettings.productName="Needle Recovery Local";
+        PlayerSettings.productName="Find That Needle!";
         PlayerSettings.allowUnsafeCode=true;
         PlayerSettings.defaultScreenWidth=1280; PlayerSettings.defaultScreenHeight=720;
         PlayerSettings.fullScreenMode=FullScreenMode.Windowed;

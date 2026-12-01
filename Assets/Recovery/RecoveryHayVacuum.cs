@@ -93,6 +93,65 @@ internal sealed class RecoveryHayVacuum : MonoBehaviour
         return true;
     }
 
+    private GUIStyle hintStyle;
+
+    private void OnGUI()
+    {
+        if (Event.current.type != EventType.Repaint || CameraTarget != transform ||
+            !host || !host.AcceptGameplayInput || host.IsCollapsed || host.IsRagdollActive ||
+            !pile || pile.IsPileResetting || pile.IsVictory || pile.GiftPileGeneration != generation || Time.time >= end)
+            return;
+
+        string language = GameLocalization.CurrentCode;
+        string message = language switch
+        {
+            "zh-Hans" => "靠近草堆按“W”就能向上飞",
+            "zh-Hant" => "靠近草堆按「W」就能向上飛",
+            "ru" => "Подойдите к стогу сена и нажмите W, чтобы взлететь.",
+            "es" or "es-419" => "Acércate al montón de heno y pulsa W para volar hacia arriba.",
+            "pt-BR" => "Chegue perto da pilha de feno e pressione W para subir voando.",
+            "pt-PT" => "Aproxima-te da pilha de feno e prime W para subir a voar.",
+            "de" => "Drücke in der Nähe des Heuhaufens W, um nach oben zu fliegen.",
+            "ja" => "干し草の山に近づいて W キーを押すと、上に飛べます。",
+            "fr" => "Près du tas de foin, appuyez sur W pour vous envoler.",
+            "pl" => "Podejdź do stogu siana i naciśnij W, aby wzlecieć.",
+            "ko" => "건초 더미 가까이에서 W 키를 누르면 위로 날아올라요.",
+            "tr" => "Saman yığınına yaklaş ve yükselmek için W tuşuna bas.",
+            "uk" => "Підійдіть до копиці сіна й натисніть W, щоб злетіти.",
+            "it" => "Avvicinati al mucchio di fieno e premi W per volare in alto.",
+            "th" => "เข้าใกล้กองฟางแล้วกด W เพื่อบินขึ้น",
+            "cs" => "Přistup ke kupce sena a stiskni W, abys vzlétl.",
+            "hu" => "Menj közel a szénakazalhoz, és nyomd meg a W gombot a felszálláshoz.",
+            "nl" => "Ga dicht bij de hooiberg staan en druk op W om omhoog te vliegen.",
+            "vi" => "Đến gần đống cỏ khô và nhấn W để bay lên.",
+            "da" => "Gå tæt på høstakken, og tryk på W for at flyve op.",
+            "no" => "Gå nær høystakken og trykk på W for å fly opp.",
+            "sv" => "Gå nära höstacken och tryck på W för att flyga uppåt.",
+            "fi" => "Mene heinäkasan lähelle ja paina W, niin lennät ylöspäin.",
+            "ro" => "Apropie-te de căpița de fân și apasă W pentru a zbura în sus.",
+            "bg" => "Приближи се до купата сено и натисни W, за да полетиш нагоре.",
+            "el" => "Πλησίασε τη θημωνιά και πάτησε W για να πετάξεις ψηλά.",
+            "id" => "Dekati tumpukan jerami dan tekan W untuk terbang ke atas.",
+            "ms" => "Dekati timbunan jerami dan tekan W untuk terbang ke atas.",
+            "ar" => "اقترب من كومة القش واضغط على W لتطير إلى الأعلى.",
+            "az" => "Ot tayasına yaxınlaş və yuxarı uçmaq üçün W düyməsini bas.",
+            "my" => "ကောက်ရိုးပုံအနားသို့ သွားပြီး အပေါ်သို့ ပျံတက်ရန် W ကို နှိပ်ပါ။",
+            "he" => "כדי לעוף למעלה, יש להתקרב לערימת החציר וללחוץ על W.",
+            "hr" => "Priđi stogu sijena i pritisni W za uzlet.",
+            _ => "Press W near the haystack to fly up."
+        };
+        hintStyle ??= new GUIStyle(GUI.skin.label) { alignment = TextAnchor.MiddleCenter, fontStyle = FontStyle.Bold, wordWrap = true };
+        hintStyle.normal.textColor = Color.white;
+        hintStyle.fontSize = Mathf.Clamp(Mathf.RoundToInt(Screen.height * .028f), 14, 48);
+        var content = new GUIContent(GameLocalizationSupplement.ForDisplay(message, language));
+        float width = Mathf.Min(Screen.width * .92f, hintStyle.CalcSize(content).x + hintStyle.fontSize * 2);
+        float height = hintStyle.CalcHeight(content, width) + hintStyle.fontSize * .6f;
+        float bottom = Screen.height * .81f;
+        var rect = new Rect((Screen.width - width) * .5f, bottom - height, width, height);
+        GUI.Box(rect, GUIContent.none);
+        GUI.Label(rect, content, hintStyle);
+    }
+
     private float nextHover;
     private void FixedUpdate()
     {
@@ -132,7 +191,8 @@ internal sealed class RecoveryHayVacuum : MonoBehaviour
         targetFill=Mathf.Clamp01(targetFill+taken/61200f);
         surface = contact;
         flowUntil = Time.time + .45f;
-        for (int i=0; i<48; i++)
+        int bundles = HayVisualBudget.Reserve(straw, 48);
+        for (int i=0; i<bundles; i++)
         {
             uint id = ++serial;
             origins[id] = contact + Random.insideUnitSphere * .55f;
@@ -194,7 +254,7 @@ internal sealed class RecoveryHayVacuum : MonoBehaviour
             nextVent=now+Random.Range(.16f,.23f);
             Vector3 outlet=pack.TransformPoint(ventRest+fill*ventDelta);
             Vector3 backwards=-pack.forward;
-            for(int blade=0;blade<2;blade++)ventStraw.Emit(new ParticleSystem.EmitParams {
+            for(int blade=0;blade<2;blade++)HayVisualBudget.Emit(ventStraw, new ParticleSystem.EmitParams {
                 position=outlet+backwards*.035f,
                 velocity=backwards*Random.Range(1.35f,2.05f)+pack.right*Random.Range(-.48f,.48f)+Vector3.up*Random.Range(.55f,1.05f),
                 startSize=Random.Range(.24f,.37f),startLifetime=.83f,rotation3D=Random.insideUnitSphere*160f,
@@ -203,7 +263,7 @@ internal sealed class RecoveryHayVacuum : MonoBehaviour
         if(now<flowUntil && now>=nextChaff){
             nextChaff=now+.34f;
             Vector3 mouth=motor.TransformPoint(Nozzle);
-            chaff.Emit(new ParticleSystem.EmitParams {position=mouth,velocity=transform.right*Random.Range(-.8f,.8f)+Vector3.up*.75f,
+            HayVisualBudget.Emit(chaff, new ParticleSystem.EmitParams {position=mouth,velocity=transform.right*Random.Range(-.8f,.8f)+Vector3.up*.75f,
                 startLifetime=.45f,startSize=.095f,startColor=new Color(.93f,.73f,.32f)},1);
             for(int j=1;shimmer && j<=4;j++)
                 shimmer.Emit(new ParticleSystem.EmitParams {position=Vector3.Lerp(mouth,surface,j*.18f),

@@ -14,6 +14,7 @@ public sealed class RecoveryAirdropGround : MonoBehaviour
     const float BaseRidgeHeight = 5f;
     internal const float RidgeHeight = BaseRidgeHeight * DropMultiplier;
     const int StrandsPerSample = 512 * DropMultiplier;
+    const int LandingBandsPerFrame = 96;
 
     [StructLayout(LayoutKind.Sequential)]
     struct Straw
@@ -25,13 +26,14 @@ public sealed class RecoveryAirdropGround : MonoBehaviour
 
     readonly List<(Vector3 source, List<(int cell, int units)> cells, long pieces, float arrival)> pendingLandings = new();
     readonly List<(Vector3 point, float arrival)> pending = new List<(Vector3, float)>();
-    Straw[] blades = new Straw[16384];
+    Straw[] blades;
     readonly List<(Vector3 surface, float offset)> landingLanes = new List<(Vector3, float)>();
     readonly RaycastHit[] hits = new RaycastHit[32];
     readonly HashSet<int> depositedCells = new HashSet<int>();
     readonly List<(int cell, int units)> columns = new List<(int cell, int units)>();
     readonly List<Vector3> contactPuffs = new();
-    readonly Dictionary<int, int> spreadUnits = new();
+    int[] spreadUnits;
+    readonly List<int> touchedCells = new();
     long batchUnits;
     int batchPieces;
     Vector3 batchFirst, batchLast;
@@ -64,12 +66,13 @@ public sealed class RecoveryAirdropGround : MonoBehaviour
     void Awake()
     {
         director = GetComponent<HaystackDirector>();
-        dome = FindFirstObjectByType<HayDomeRenderer>();
+
     }
 
     internal void BindPhysicalRoute(Vector3 entry, Vector3 exit)
     {
         physicalHeap = director.PhysicsHay;
+        if (physicalHeap != null) spreadUnits = new int[physicalHeap.CellCount];
         flightEntry = entry;
         Vector3 span = Vector3.ProjectOnPlane(exit - entry, Vector3.up);
         flightLength = span.magnitude;
@@ -82,6 +85,7 @@ public sealed class RecoveryAirdropGround : MonoBehaviour
         lastSample = Time.time;
         if (!started)
         {
+            if (physicalHeap == null) dome = FindFirstObjectByType<HayDomeRenderer>();
             FirstEmission = previous = point;
             ScheduleDeposit(point, trail);
             started = true;
@@ -124,36 +128,51 @@ public sealed class RecoveryAirdropGround : MonoBehaviour
         foreach (var lane in landingLanes)
         {
             float weight = RidgeProfile(Mathf.Abs(lane.offset) / HalfWidth);
-            trail.EmitLane(source, lane.surface, travelTime, Mathf.RoundToInt(13f * weight));
+            trail.QueueVisualLane(lane.surface, travelTime, Mathf.RoundToInt(13f * weight));
         }
+        trail.EmitStrip(source);
         pending.Add((source, Time.time + travelTime));
     }
+    internal bool HasPendingDeposits => pendingLandings.Count != 0 || pending.Count != 0;
+    static int landingFrame = -1, remainingBands;
     void LateUpdate()
     {
         float now = Time.time;
-        for (int i = 0; i < pendingLandings.Count;)
+        if (landingFrame != Time.frameCount)
         {
-            var landing = pendingLandings[i];
-            if (landing.arrival > now)
+            landingFrame = Time.frameCount;
+            remainingBands = LandingBandsPerFrame;
+        }
+        // Compact once per frame. Repeated RemoveAt shifts a large backlog for each band.
+        int write = 0;
+        for (int read = 0; read < pendingLandings.Count; read++)
+        {
+            var landing = pendingLandings[read];
+            if (remainingBands <= 0 || landing.arrival > now)
             {
-                i++;
+                if (write != read) pendingLandings[write] = landing;
+                write++;
                 continue;
             }
-            pendingLandings.RemoveAt(i);
+            remainingBands--;
             LandedBands++;
             QueueDeposit(landing.source, landing.cells, (int)landing.pieces);
         }
-        for (int i = 0; i < pending.Count;)
+        pendingLandings.RemoveRange(write, pendingLandings.Count - write);
+        write = 0;
+        for (int read = 0; read < pending.Count; read++)
         {
-            var sample = pending[i];
-            if (sample.arrival > now)
+            var sample = pending[read];
+            if (remainingBands <= 0 || sample.arrival > now)
             {
-                i++;
+                if (write != read) pending[write] = sample;
+                write++;
                 continue;
             }
-            pending.RemoveAt(i);
+            remainingBands -= 24;
             Deposit(sample.point);
         }
+        pending.RemoveRange(write, pending.Count - write);
         FlushSettlingBatch();
         if (started && pendingLandings.Count == 0 && pending.Count == 0 && Time.time - lastSample > 90f)
         {
@@ -176,6 +195,7 @@ public sealed class RecoveryAirdropGround : MonoBehaviour
     void Deposit(Vector3 source)
     {
         if (!dome || !RecoveryShaderMigration.ProceduralStrawMaterial) return;
+        blades ??= new Straw[16384];
         if (count + StrandsPerSample > blades.Length)
             System.Array.Resize(ref blades, blades.Length * 2);
 
@@ -224,6 +244,12 @@ public sealed class RecoveryAirdropGround : MonoBehaviour
             }
         }
 
+        if (!physicsPile && physicalHeap == null && director.IsServer)
+        {
+            int deposited = RecoveryYeetCannon.Deposit(director, GiftSender, () => director.RestoreLayeredGiftHay(source, HalfWidth, StrandsPerSample));
+            DepositedPieces += deposited;
+            if (GiftSender != null) GiftSender.Added += deposited;
+        }
         if (count == first) return;
         LastDeposit = source;
         if (poses == null || poses.count != blades.Length)
@@ -245,7 +271,19 @@ public sealed class RecoveryAirdropGround : MonoBehaviour
         int extent = Mathf.CeilToInt((HalfWidth + Spacing) / HayHeightfield.CellSize);
         for (int row = Mathf.Max(0, z - extent); row <= Mathf.Min(physicalHeap.Width - 1, z + extent); row++)
         {
-            for (int col = Mathf.Max(0, x - extent); col <= Mathf.Min(physicalHeap.Width - 1, x + extent); col++)
+            int firstCol = Mathf.Max(0, x - extent);
+            int lastCol = Mathf.Min(physicalHeap.Width - 1, x + extent);
+            // Intersect this row with the narrow strip before sampling any cell heights.
+            float rowZ = physicalHeap.Origin.z + (row + .5f) * HayHeightfield.CellSize - source.z;
+            if (Mathf.Abs(flightDirection.x) > .001f)
+            {
+                float centerX = source.x - rowZ * flightDirection.z / flightDirection.x;
+                float halfSpan = Spacing * .51f / Mathf.Abs(flightDirection.x);
+                firstCol = Mathf.Max(firstCol, Mathf.FloorToInt((centerX - halfSpan - physicalHeap.Origin.x) / HayHeightfield.CellSize) - 1);
+                lastCol = Mathf.Min(lastCol, Mathf.CeilToInt((centerX + halfSpan - physicalHeap.Origin.x) / HayHeightfield.CellSize) + 1);
+            }
+            else if (Mathf.Abs(rowZ * flightDirection.z) > Spacing * .51f + (extent + 1) * HayHeightfield.CellSize * Mathf.Abs(flightDirection.x)) continue;
+            for (int col = firstCol; col <= lastCol; col++)
             {
                 int cell = row * physicalHeap.Width + col;
                 if (depositedCells.Contains(cell) || physicalHeap.IsBlocked(cell)) continue;
@@ -293,11 +331,12 @@ public sealed class RecoveryAirdropGround : MonoBehaviour
             foreach (var column in band.Value) depositedCells.Add(column.cell);
             float travelTime = Mathf.Max(.25f, RecoveryAirdropTrail.FallTime(source.y - landing.y));
             int particles = Mathf.Max(1, Mathf.RoundToInt(12f * RidgeProfile(Mathf.Abs(band.Key * Spacing) / HalfWidth)));
-            trail.EmitLane(source, landing, travelTime, particles);
+            trail.QueueVisualLane(landing, travelTime, particles);
             pendingLandings.Add((source, band.Value, pieces, Time.time + travelTime));
             earliest = Mathf.Min(earliest, travelTime);
             latest = Mathf.Max(latest, travelTime);
         }
+        trail.EmitStrip(source);
         LargestLandingTimeSpread = Mathf.Max(LargestLandingTimeSpread, latest - earliest);
     }
     void QueueDeposit(Vector3 source, List<(int cell, int units)> slice, int pieces)
@@ -323,7 +362,8 @@ public sealed class RecoveryAirdropGround : MonoBehaviour
                 if (amount == 0 || x < 0 || x >= width || z < 0 || z >= width) continue;
                 int cell = z * width + x;
                 if (physicalHeap.IsBlocked(cell)) continue;
-                if (!spreadUnits.TryGetValue(cell, out int previousUnits)) previousUnits = 0;
+                int previousUnits = spreadUnits[cell];
+                if (previousUnits == 0) touchedCells.Add(cell);
                 spreadUnits[cell] = previousUnits + amount;
                 placed += amount;
             }
@@ -344,10 +384,14 @@ public sealed class RecoveryAirdropGround : MonoBehaviour
     void FlushSettlingBatch()
     {
         if (batchPieces == 0) return;
-        foreach (var entry in spreadUnits) columns.Add((entry.Key, entry.Value * DropMultiplier * 2));
-        spreadUnits.Clear();
+        foreach (int cell in touchedCells)
+        {
+            columns.Add((cell, spreadUnits[cell] * DropMultiplier * 2));
+            spreadUnits[cell] = 0;
+        }
+        touchedCells.Clear();
         int pieces = director.IsServer && ReferenceEquals(physicalHeap, director.PhysicsHay)
-            ? director.AddAirdropRidgeServer(columns, batchUnits * DropMultiplier * 2, reserveRandom, batchPieces * DropMultiplier * 2)
+            ? RecoveryYeetCannon.Deposit(director, GiftSender, () => director.AddAirdropRidgeServer(columns, batchUnits * DropMultiplier * 2, reserveRandom, batchPieces * DropMultiplier * 2))
             : 0;
         if (pieces > 0)
         {

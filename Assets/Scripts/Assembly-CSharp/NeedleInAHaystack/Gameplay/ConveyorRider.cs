@@ -529,6 +529,10 @@ namespace NeedleInAHaystack.Gameplay
 				correction = Vector3.ProjectOnPlane(correction, Vector3.up);
 			}
 			float num4 = ((num3 > 0f) ? AllowedAdvance(bounds, vector, num3 * fixedDeltaTime) : 0f);
+			if (deck != null && deck.Tool == HayTool.Conveyor && num3 > 0f &&
+				num4 < num3 * fixedDeltaTime * .2f && hay != null && hay.SourceDirector != null &&
+				hay.SourceDirector.TryUnloadFarmBaleServer(deck, hay, vector))
+				return;
 			Vector3 vector2 = vector * num4 + correction * fixedDeltaTime;
 			if (!ProbeAt(bounds.center + vector2, Offset(bounds, vector2), out var surfaceY2, out var deck2, out var supportRider2))
 			{

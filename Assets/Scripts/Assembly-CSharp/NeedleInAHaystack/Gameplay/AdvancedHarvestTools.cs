@@ -57,6 +57,7 @@ namespace NeedleInAHaystack.Gameplay
         }
         HayTool harvestModel;
         const float MinimumOrbTravel = 6f;
+        const int GravityHarvesterCutBudget = 21000;
         float chargeAt, nextHarvestCut;
         bool charging, waitForRelease;
 
@@ -168,7 +169,10 @@ namespace NeedleInAHaystack.Gameplay
             return load;
         }
         static Material cycloneGlass;
+        const float CycloneCutInterval = .1f;
+        const int CycloneMinimumCutBudget = 600;
         bool cycloneTracking;
+        float nextCycloneCut;
         Vector3 cyclonePreviousPosition;
         Vector3 cyclonePreviousContact;
 
@@ -186,27 +190,33 @@ namespace NeedleInAHaystack.Gameplay
             Vector3 forward = Vector3.ProjectOnPlane(player.ServerViewRotation * Vector3.forward, Vector3.up).normalized;
             Vector3 contact = playerPosition + forward * 0.95f;
             float surface = PhysicsHay.SurfaceHeight(contact);
-            if (Mathf.Abs(surface - playerPosition.y) > 1.5f)
+            if (surface < playerPosition.y - 1.5f)
             {
                 cycloneTracking = false;
                 return;
             }
-            contact.y = surface;
+            contact.y = Mathf.Min(surface, playerPosition.y + .5f);
             Vector3 travel = Vector3.ProjectOnPlane(playerPosition - cyclonePreviousPosition, Vector3.up);
-            if (!cycloneTracking || travel.sqrMagnitude > 2.25f)
+            if (!cycloneTracking || travel.sqrMagnitude > 2.25f ||
+                (contact - cyclonePreviousContact).sqrMagnitude > 2.25f)
             {
                 cycloneTracking = true;
                 cyclonePreviousPosition = playerPosition;
                 cyclonePreviousContact = contact;
-                return;
+                nextCycloneCut = Time.time;
             }
-            if (travel.sqrMagnitude < .09f || Vector3.Dot(travel, forward) <= 0f) return;
+            if (Time.time < nextCycloneCut) return;
+            nextCycloneCut = Time.time + CycloneCutInterval;
 
-            int budget = Mathf.RoundToInt(travel.magnitude * 6000f);
+            float forwardTravel = Mathf.Max(0f, Vector3.Dot(
+                Vector3.ProjectOnPlane(playerPosition - cyclonePreviousPosition, Vector3.up), forward));
+            int budget = 2 * Mathf.Max(CycloneMinimumCutBudget, Mathf.RoundToInt(forwardTravel * 6000f));
             int removed = BlastPhysicsHayServer(cyclonePreviousContact, contact, .75f, budget, loosen: false);
             cyclonePreviousPosition = playerPosition;
             cyclonePreviousContact = contact;
             if (removed <= 0) return;
+            RecoveryHayCountHud.RecordPlayerRemoval(this, removed);
+            CreditPlayerClearing(removed);
             TrackDigChest(player.OwnerClientId, contact);
             ChestStrawBurst(contact, 8, 1.2f);
         }
@@ -216,6 +226,23 @@ namespace NeedleInAHaystack.Gameplay
             radius *= PlayerHarvestWidthScale;
             if(UsesPhysicsPile) return BlastPhysicsHayServer(start,end,radius,budget,loosen:false);
             return BurnHarvestPatch(new Ray(end+Vector3.up*3f,Vector3.down),budget,out _,radius,3f);
+        }
+
+        int CarveGravityFurrow(Vector3 start, Vector3 surface, bool collapse)
+        {
+            // Concentrate the cut under the orb so the removal budget lowers the surface locally.
+            float radius = collapse ? 2.5f : 1.15f;
+            float depth = collapse ? 2.4f : .85f;
+            if (!UsesPhysicsPile)
+                return BurnHarvestPatch(new Ray(surface + Vector3.up * 3f, Vector3.down),
+                    GravityHarvesterCutBudget, out _, radius, depth);
+
+            Vector3 inset = Vector3.down * (radius * .35f);
+            int removed = BlastPhysicsHayServer(collapse ? surface : start + inset,
+                surface + (collapse ? Vector3.down * depth : inset), radius, GravityHarvesterCutBudget, loosen: false);
+            // Moving cuts use the collider's normal dirty-chunk queue.
+            if (collapse && removed > 0) physicsHayCollider?.RebuildNear(surface);
+            return removed;
         }
 
         void TickHarvestTool(PhysicsPlayerController player, HayTool tool)
@@ -274,12 +301,20 @@ namespace NeedleInAHaystack.Gameplay
         {
             Vector3 orbLaunchPoint=harvestShot.position;
             float shotAge=0f, nextCut=0f;
+            float verticalVelocity = 0f;
+            float surfaceHeight = lastOrbCut.y;
             while(harvestShot && player && flyingHarvestShots.Contains(harvestShot)){
                 bool collapsing=false;
-                shotAge+=Time.deltaTime;
+                float step = bale ? Time.deltaTime : Mathf.Min(Time.deltaTime, 1f / 20f);
+                if (step <= 0f) { yield return null; continue; }
+                shotAge+=step;
                 var from=harvestShot.position;
-                var to=from+shotDirection*((bale?8f:5f)*Time.deltaTime);
-                to.y=ClearingSurface(to)+harvestShot.localScale.x*.42f;
+                var to=from+shotDirection*((bale?8f:5f)*step);
+                to.y = surfaceHeight;
+                surfaceHeight = ClearingSurface(to);
+                float targetHeight = surfaceHeight + harvestShot.localScale.x * .42f;
+                to.y = bale ? targetHeight : Mathf.SmoothDamp(from.y, targetHeight,
+                    ref verticalVelocity, .16f, 6f, step);
                 harvestShot.position=to;
                 harvestShot.Rotate(bale?Vector3.right:Vector3.up,(bale?330:170)*Time.deltaTime,Space.Self);
                 if(!bale){
@@ -297,16 +332,21 @@ namespace NeedleInAHaystack.Gameplay
                     collapsing=travel>=MinimumOrbTravel && (orbReleased || shotAge>=2.8f);
                 }
                 if(Time.time>=nextCut || collapsing){
-                    var center=to-Vector3.up*harvestShot.localScale.x*.42f;
-                    float radius=bale?1.9f*harvestShot.localScale.x:collapsing?6f:3.7f;
+                    var center=to;
+                    center.y=surfaceHeight;
                     int removed;
-                    if(bale)removed=CutHarvestPath(center-shotDirection*.65f,center+shotDirection*.6f,radius,7000);
+                    if(bale)removed=CutHarvestPath(center-shotDirection*.65f,center+shotDirection*.6f,1.9f*harvestShot.localScale.x,7000);
                     else{
-                        removed=CutHarvestPath(lastOrbCut,center,3.7f,11000);
+                        removed=CarveGravityFurrow(lastOrbCut,center,false);
                         lastOrbCut=center;
-                        if(collapsing)removed+=CutHarvestPath(center-shotDirection*.65f,center+shotDirection*.6f,radius,26000);
+                        if(collapsing)removed+=CarveGravityFurrow(center,center,true);
                     }
-                    if(removed>0)TrackDigChest(player.OwnerClientId,center);
+                    if (removed > 0)
+                    {
+                        RecoveryHayCountHud.RecordPlayerRemoval(this, removed);
+                        CreditPlayerClearing(removed);
+                        TrackDigChest(player.OwnerClientId, center);
+                    }
                     if(removed>0)ChestStrawBurst(center,bale?8:16,bale?2f:3f);
                     nextCut=Time.time+.16f;
                 }

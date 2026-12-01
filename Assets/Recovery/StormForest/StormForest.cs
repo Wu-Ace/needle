@@ -8,7 +8,7 @@ public static class StormForest
     {
         public Vector3 root, offset, size;
         public Quaternion turn, rest;
-        public float seed, growth;
+        public float seed, growth, caughtAt = -1f;
         public Transform placed;
         public Matrix4x4 delta;
     }
@@ -16,7 +16,7 @@ public static class StormForest
     static readonly List<Tree> trees = new List<Tree>();
     static readonly Dictionary<Matrix4x4,Tree> pieces = new Dictionary<Matrix4x4,Tree>();
     static int frame = -1;
-    static float start, ended;
+    static float ended;
     static Vector3 center;
     public static bool Active => trees.Count != 0;
     public static bool Growing => Active && ended >= 0;
@@ -27,7 +27,7 @@ public static class StormForest
         Reset();
         owner = storm;
         center = storm.transform.position;
-        start = Time.unscaledTime;
+
         ended = -1;
         foreach (var root in storm.gameObject.scene.GetRootGameObjects())
         {
@@ -74,9 +74,17 @@ public static class StormForest
         if (ended >= 0 && now-ended >= 3.6f) { Reset(); return; }
         foreach (var t in trees)
         {
+            if (t.caughtAt < 0f)
+            {
+                const float treePickupRadius = 35f;
+                var distance = Vector3.ProjectOnPlane(t.root - center, Vector3.up);
+                if (ended >= 0f || distance.sqrMagnitude > treePickupRadius * treePickupRadius)
+                    continue;
+                t.caughtAt = now;
+            }
             if (ended < 0)
             {
-                float age = Mathf.Max(0, now-start-.18f*t.seed);
+                float age = Mathf.Max(0, now-t.caughtAt-.18f*t.seed);
                 float lift = Mathf.SmoothStep(0,1,age/1.5f);
                 float angle = t.seed + age*1.9f;
                 var wind = Vector3.ProjectOnPlane(center-t.root,Vector3.up);

@@ -586,14 +586,65 @@ namespace NeedleInAHaystack.Gameplay
 			return false;
 		}
 
-        internal bool IsChestCarryPig { get; private set; }
+        private bool configuredChestPig;
+        internal bool IsChestCarryPig => configuredChestPig || (IsSpawned && chestHayEaten.Value >= 0);
+        private readonly NetworkVariable<int> chestHayEaten = new NetworkVariable<int>(-1);
+        private int savedChestHay;
+        private TextMesh hayLabel;
+        private int displayedHay = -1;
+        private string displayedLanguage;
+
+        private void UpdateChestHayLabel()
+        {
+            var camera = Camera.main;
+            bool visible = IsSpawned && chestHayEaten.Value >= 0 && !InventoryStowed && !IsDead && !IsBeingShredded && camera;
+            if (!visible)
+            {
+                if (hayLabel) hayLabel.gameObject.SetActive(false);
+                return;
+            }
+            if (!hayLabel)
+            {
+                hayLabel = new GameObject("Chest pig hay counter").AddComponent<TextMesh>();
+                hayLabel.transform.SetParent(transform, false);
+                hayLabel.anchor = TextAnchor.MiddleCenter;
+                hayLabel.alignment = TextAlignment.Center;
+                hayLabel.fontSize = 64;
+                hayLabel.characterSize = .055f;
+            }
+            hayLabel.gameObject.SetActive(true);
+            hayLabel.transform.SetPositionAndRotation(transform.position + Vector3.up * .95f, camera.transform.rotation);
+            string language = GameLocalization.CurrentCode;
+            if (displayedHay == chestHayEaten.Value && displayedLanguage == language) return;
+            displayedHay = chestHayEaten.Value;
+            displayedLanguage = language;
+            hayLabel.text = language.StartsWith("zh") ? $"已吃 {displayedHay} 根草" : $"Hay eaten: {displayedHay}";
+        }
+
+        private const float ChestCarryReach = HaystackDirector.FindInteractionRange;
         private float nextChestMeal;
         private float shoulderLiftStarted;
 
-        internal void ConfigureChestCarryPigServer(Vector3 home, int seed)
+        internal static PigNpcItem FindNearbyChestCarryPig(Vector3 position)
+        {
+            PigNpcItem nearest = null;
+            float bestDistance = ChestCarryReach * ChestCarryReach;
+            foreach (var pig in SpawnedByNetworkId.Values)
+            {
+                if (!pig || !pig.IsChestCarryPig || !pig.IsWorldPickup || pig.IsDead || pig.IsHeld) continue;
+                float distance = (pig.transform.position - position).sqrMagnitude;
+                if (distance >= bestDistance) continue;
+                bestDistance = distance;
+                nearest = pig;
+            }
+            return nearest;
+        }
+
+        internal void ConfigureChestCarryPigServer(Vector3 home, int seed, int hayEaten = 0)
         {
             ConfigureBeforeSpawnServer(home, seed, visitsDome: false);
-            IsChestCarryPig = true;
+            configuredChestPig = true;
+            savedChestHay = hayEaten;
         }
 
         private Pose ChestShoulderPose(HandheldItemController holder)
@@ -626,9 +677,11 @@ namespace NeedleInAHaystack.Gameplay
 			prepared = true;
 		}
 
-		internal void ConfigureRestoredBeforeSpawnServer(Vector3 home, int seed, bool visitsDome)
+		internal void ConfigureRestoredBeforeSpawnServer(Vector3 home, int seed, bool visitsDome, bool chestCarryPig, int hayEaten)
 		{
-			ConfigureBeforeSpawnServer(home, seed, visitsDome);
+			ConfigureBeforeSpawnServer(home, seed, visitsDome && !chestCarryPig);
+			configuredChestPig = chestCarryPig;
+            savedChestHay = hayEaten;
 			preparedFromSave = true;
 		}
 
@@ -644,6 +697,8 @@ namespace NeedleInAHaystack.Gameplay
 				yaw = (float.IsFinite(y) ? y : 0f),
 				home = (IsFinite(vector) ? vector : (flag ? position : Vector3.zero)),
 				visitsDome = (!serverPrimed || mayVisitDome),
+				chestCarryPig = IsChestCarryPig,
+                hayEaten = Mathf.Max(0, chestHayEaten.Value),
 				respawn = (!flag || IsDead || IsBeingShredded || InventoryStowed)
 			};
 		}
@@ -719,7 +774,8 @@ namespace NeedleInAHaystack.Gameplay
 			}
 			if (base.IsServer)
 			{
-				serverCooked01 = Mathf.Clamp01(networkCooked01.Value);
+				chestHayEaten.Value = IsChestCarryPig ? Mathf.Max(0, savedChestHay) : -1;
+                serverCooked01 = Mathf.Clamp01(networkCooked01.Value);
 				homePosition = (prepared ? preparedHome : base.transform.position);
 				roamingPlayArea = WildlifePlayArea.Capture(homePosition, 70f);
 				mayVisitDome = !prepared || preparedMayVisitDome;
@@ -932,7 +988,7 @@ namespace NeedleInAHaystack.Gameplay
 
 		public override Pose GetHeldPose(HandheldItemController holder, bool authoritativeServerPose)
 		{
-            if (IsChestCarryPig && holder != null) return ChestShoulderPose(holder);
+            if (IsChestCarryPig && authoritativeServerPose && holder != null) return ChestShoulderPose(holder);
 			Pose heldPose = base.GetHeldPose(holder, authoritativeServerPose);
 			float num = PigHopMotion.Smooth01(authoritativeServerPose ? ResolveServerCharge01() : ResolveOwnerCharge01()) * 0.16f;
 			heldPose.position -= heldPose.rotation * Vector3.forward * num;
@@ -1085,14 +1141,33 @@ namespace NeedleInAHaystack.Gameplay
 			UpdateSatietyServer();
             if (IsChestCarryPig)
             {
-                if (!base.Body.isKinematic) RecoverDynamicBodyServer();
+                if (!base.Body.isKinematic) { RecoverDynamicBodyServer(); return; }
+                if (serverHopStartedAt >= 0.0) { AdvanceHopServer(); return; }
                 if (Time.time >= nextChestMeal && TryGetGroundSupportServer(out _) &&
                     Mathf.Abs(base.Body.linearVelocity.y) < .65f)
                 {
                     nextChestMeal = Time.time + HaystackDirector.NormalHandGrabInterval;
                     var director = HaystackDirector.ActiveServerDirector;
-                    if (director && director.TryFeedChestPigServer(transform.position, transform.forward))
+                    if (director && director.TryFeedChestPigServer(transform.position, transform.forward, out var biteDirection, out int eaten))
+                    {
+                        chestHayEaten.Value += eaten;
+                        base.Body.rotation = Quaternion.LookRotation(biteDirection, Vector3.up);
+                        BeginGrazingServer(2.2f, keepWalking: true);
                         PlayPigEatRpc();
+                    }
+                    else if (director && director.ClearingFarm && !director.IsVictory && !director.IsPileResetting && director.PileCount > 0)
+                    {
+                        Vector3 nearest = director.PileCenter(0);
+                        for (int i = 1; i < director.PileCount; i++)
+                        {
+                            Vector3 candidate = director.PileCenter(i);
+                            if ((candidate - base.Body.position).sqrMagnitude < (nearest - base.Body.position).sqrMagnitude)
+                                nearest = candidate;
+                        }
+                        Vector3 towardHay = Vector3.ProjectOnPlane(nearest - base.Body.position, Vector3.up);
+                        if (towardHay.sqrMagnitude > .09f)
+                            BeginHopServer(ResolvePigTravelHeadingServer(towardHay.normalized, hopDistance), Mathf.Min(towardHay.magnitude, hopDistance));
+                    }
                 }
                 return;
             }
@@ -1422,6 +1497,7 @@ namespace NeedleInAHaystack.Gameplay
 		protected override void UpdateItemPresentation()
 		{
 			base.UpdateItemPresentation();
+            UpdateChestHayLabel();
 			float elapsed = ((networkGrazingStartedAt.Value >= 0.0 && base.NetworkManager != null) ? ((float)(base.NetworkManager.ServerTime.Time - networkGrazingStartedAt.Value)) : (-1f));
 			bool flag = !base.IsHeld && !InventoryStowed && !IsDead && !IsBeingShredded;
 			grazingRig?.SetPitch(flag ? PigGrazingMotion.HeadPitch(elapsed, networkGrazingDuration.Value) : 0f);
@@ -3840,6 +3916,9 @@ namespace NeedleInAHaystack.Gameplay
 			networkGrazingDuration.Initialize(this);
 			__nameNetworkVariable(networkGrazingDuration, "networkGrazingDuration");
 			NetworkVariableFields.Add(networkGrazingDuration);
+            chestHayEaten.Initialize(this);
+            __nameNetworkVariable(chestHayEaten, nameof(chestHayEaten));
+            NetworkVariableFields.Add(chestHayEaten);
 			if (networkInventoryStowed == null)
 			{
 				throw new Exception("PigNpcItem.networkInventoryStowed cannot be null. All NetworkVariableBase instances must be initialized.");

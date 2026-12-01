@@ -69,41 +69,13 @@ namespace NeedleInAHaystack
 			ApplyPalette();
 		}
 
-		private float ResolveNightAmount()
-		{
-			_ = NeedleGameMode.ProjectEnabled;
-			if (ProceduralCampaignLevel.NightDebugOverride >= 0f)
-			{
-				return Mathf.Clamp01(ProceduralCampaignLevel.NightDebugOverride);
-			}
-			if (!Application.isPlaying)
-			{
-				return 0f;
-			}
-			if (levelTimer == null && Time.unscaledTime >= nextTimerSearchTime)
-			{
-				nextTimerSearchTime = Time.unscaledTime + 2f;
-				levelTimer = UnityEngine.Object.FindFirstObjectByType<NetworkLevelTimer>();
-			}
-			HaystackDirector haystackDirector = (NeedleGameMode.ProjectEnabled ? HaystackDirector.ActiveLocalDirector : null);
-			if (haystackDirector != null && haystackDirector.IsSpawned)
-			{
-				return haystackDirector.DailyNightAmount;
-			}
-			if (!(levelTimer != null))
-			{
-				return 0f;
-			}
-			return RunClock.NightAmount(levelTimer.ElapsedSeconds);
-		}
-
 		private void ApplyPalette()
 		{
 			if (weather == null || biome == null)
 			{
 				return;
 			}
-			float num = (ProceduralCampaignLevel.CurrentNightAmount = ResolveNightAmount());
+			float num = (ProceduralCampaignLevel.CurrentNightAmount = 0f);
 			float num3 = ProceduralCampaignLevel.DayCloudAmount(num);
 			shownDayClouds = ((shownDayClouds < 0f) ? num3 : Mathf.MoveTowards(shownDayClouds, num3, Time.unscaledDeltaTime / 8f));
 			float num4 = shownDayClouds;

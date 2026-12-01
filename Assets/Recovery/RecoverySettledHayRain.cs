@@ -42,7 +42,7 @@ public sealed class RecoverySettledHayRain : MonoBehaviour
 
     public static RecoverySettledHayRain Get(HaystackDirector director)
     {
-        if (!director || !director.CanDepositHayRain || !RecoveryShaderMigration.ProceduralStrawMaterial) return null;
+        if (!director || !director.CanDepositHayRain || director.PhysicsHay == null || !RecoveryShaderMigration.ProceduralStrawMaterial) return null;
         var bed = director.GetComponent<RecoverySettledHayRain>();
         if (!bed) bed = director.gameObject.AddComponent<RecoverySettledHayRain>();
         bed.pile = director;

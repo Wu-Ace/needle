@@ -11,7 +11,7 @@ namespace NeedleInAHaystack.Gameplay
     {
         [Serializable] internal sealed class ClearingSettings
         {
-            public int[] cumulativeThresholds = {250000, 1200000, 2900000, 6500000, 12000000, 28000000};
+            public int[] cumulativeThresholds = {650000, 2500000, 3900000, 11900000, 17200000, 28300000};
             public int likesPerDraw = 2000;
             public float rentalMinutes = 3;
             public int[] rarityPoints = {1, 5, 15, 50};
@@ -41,9 +41,9 @@ namespace NeedleInAHaystack.Gameplay
         static ClearingSettings settings;
         internal static ClearingSettings Clearing => settings ?? (settings = ClearingSettings.Read());
         readonly HayTool[] progressionTools = {HayTool.Hands, HayTool.Bucket, HayTool.Shovel, HayTool.Blower, HayTool.Laser, HayTool.BaleLauncher, HayTool.GravityHarvester};
-#if NEEDLE_GIFT_PANEL
-        internal int PreviewEquipmentTier = -1;
-        int EquippedProgressionTier => PreviewEquipmentTier >= 0 ? PreviewEquipmentTier : clearingTier;
+#if UNITY_EDITOR
+        int previewEquipmentTier = -1;
+        int EquippedProgressionTier => previewEquipmentTier >= 0 ? previewEquipmentTier : clearingTier;
 #else
         int EquippedProgressionTier => clearingTier;
 #endif
@@ -68,7 +68,6 @@ namespace NeedleInAHaystack.Gameplay
             long remaining = RemainingPileHay;
             if (previousPileHay > remaining)
             {
-                clearingPoints += previousPileHay - remaining;
                 farmHayCleared += previousPileHay - remaining;
                 MarkRunDirty();
             }
@@ -107,16 +106,27 @@ namespace NeedleInAHaystack.Gameplay
         readonly HashSet<string> wheelSenders = new HashSet<string>(StringComparer.Ordinal);
         long activeWheelRevision, wheelReadyUtcMs;
         static LocalGameSettings WheelSettings => LocalPauseSettingsService.Instance?.Settings;
-        internal static bool WheelUsesLikes => true;
-        internal static int WheelGoal => 2000;
+        internal static bool WheelUsesLikes => WheelSettings?.wheelUsesLikes ?? true;
+        internal static int WheelGoal => WheelUsesLikes ? (WheelSettings?.WheelLikes ?? 2000) : (WheelSettings?.wheelGifterGoal ?? LocalGameSettings.DefaultWheelGifterGoal);
+        static long WheelRevision => (WheelSettings?.wheelRuleRevision ?? 0) != 0 ? WheelSettings.wheelRuleRevision : (WheelUsesLikes ? 2026112801L : -20L);
+        bool spinUsedLikes;
+        int spinGoal;
+        internal string WheelNoticeText()
+        {
+            bool likes = RunningToWheel ? WheelUsesLikes : spinUsedLikes;
+            int goal = RunningToWheel ? WheelGoal : spinGoal;
+            return likes
+                ? RecoveryAudienceEvents.Local($"{goal} likes unlocked your spin!", $"点赞满 {goal}，你获得了一次抽奖机会！", $"點讚滿 {goal}，你獲得了一次抽獎機會！", $"{goal} إعجابًا منحتك دورة!", $"{goal} לייקים זיכו אותך בסיבוב!")
+                : RecoveryAudienceEvents.Local($"{goal} viewers sent gifts and unlocked your spin!", $"送礼人数满 {goal} 人，你获得了一次抽奖机会！", $"送禮人數滿 {goal} 人，你獲得了一次抽獎機會！", $"أرسل {goal} مشاهدًا هدايا فربحت دورة!", $"{goal} צופים שלחו מתנות וזיכו אותך בסיבוב!");
+        }
         const float PlayerHarvestWidthScale = 3f;
-        internal const int ChestLikeGoal = 150;
+        internal const int ChestLikeGoal = 300;
         internal int ChestLikeProgress => eggChestLikes;
         internal int WheelProgress => likeRemainder;
         internal int WheelCooldown => (int)Math.Min(120,Math.Max(0,(wheelReadyUtcMs-DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()+999)/1000));
         void SyncWheelRule()
         {
-            long revision=2026112801L;
+            long revision=WheelRevision;
             if(activeWheelRevision==revision) return;
             activeWheelRevision=revision;
             drawCredits=0; likeRemainder=0; wheelSenders.Clear(); wheelHelp=false; LikeToastUntil=0;
@@ -144,6 +154,8 @@ namespace NeedleInAHaystack.Gameplay
         internal int LikeRemainder => likeRemainder;
         internal long DrawCredits => drawCredits;
 
+        bool automaticWheelSpin;
+        internal bool ShowWheelDashNotice => RunningToWheel || (automaticWheelSpin && Time.time - spinAt < RecoveryMarketFixtures.SpinSeconds);
         internal bool RunningToWheel => drawCredits > 0 && RecoveryMarketFixtures.Lever && Time.time-spinAt >= 2.35f;
         internal float LikeToastUntil { get; private set; }
         internal bool AddEquipmentLikes(int count)
@@ -166,7 +178,7 @@ namespace NeedleInAHaystack.Gameplay
                     Destroy(oldest.model.gameObject);
 
                 }
-                chestNoticeUntil=Time.unscaledTime+2;
+                chestNoticeUntil=Time.unscaledTime+ChestNoticeSeconds;
                 nextChestScan=0;
             }
             eggChestLikes=(int)(chestLikes%ChestLikeGoal);
@@ -196,11 +208,12 @@ namespace NeedleInAHaystack.Gameplay
             clearingTier = Mathf.Clamp(save?.clearingUnlockedTier ?? 0,0,progressionTools.Length-1);
             ResetEggActivity();
             RestoreFarmNeedleChests(save);
+            initialOrdinaryChestsPlaced = Mathf.Clamp(save?.initialOrdinaryChestsPlaced ?? 0, 0, InitialOrdinaryChestCount);
+            nextInitialChestAttempt = 0f;
             bool timedLayout=save?.timedDigChests==true;
             naturalChests=timedLayout ? save.naturalChestCount : 0;
             waitingChests=timedLayout ? save.waitingLikeChests : Mathf.Clamp((int)Math.Min(36,save?.waitingLikeChests??0)-(save?.naturalChestCount??0),0,6);
-            visibleChestsToPlace=save?.visibleChestsInitialized==true ? Mathf.Clamp(save.visibleChestsPending,0,3) : 3;
-            trackingChest=null;
+            visibleChestsToPlace=save?.visibleChestsInitialized==true ? (save.visibleChestsPending >= 3 ? 3 : 0) : 3;
             nextDigChest=Time.time+UnityEngine.Random.Range(10f,40f);
             chestNoticeUntil=0;
             eggChestLikes=Mathf.Clamp(save?.buriedChestLikeProgress ?? 0,0,ChestLikeGoal-1);
@@ -213,7 +226,7 @@ namespace NeedleInAHaystack.Gameplay
                     var position=spot.position;
                     if(!save.variedChestDepths && PhysicsHay!=null && PhysicsHay.HayDepth(position)>.86f)
                         position.y=Mathf.Min(position.y,ClearingSurface(position)-Mathf.Min(PhysicsHay.HayDepth(position),1.48f));
-                    if(timedLayout || !TooCloseToChest(position))PlaceBuriedChest(position,spot.result,save.chestOriginsSaved ? spot.fromLikes : buriedChests.Count>=naturalChests,spot.tiltedCorner,spot.uncovered);
+                    if(timedLayout || !TooCloseToChest(position))PlaceBuriedChest(position,spot.result,save.chestOriginsSaved ? spot.fromLikes : buriedChests.Count>=naturalChests,spot.tiltedCorner,spot.uncovered, timedDig: spot.timedDig);
                 }
             prizeQueue.Clear();
             nextPrizeReadyAt = DrawNoticeUntil = 0;
@@ -225,7 +238,7 @@ namespace NeedleInAHaystack.Gameplay
                     if ((id == 1 || id == 3) && drawCredits < int.MaxValue) drawCredits++;
                     else if (Array.IndexOf(drawPool,id) >= 0) prizeQueue.Enqueue(id);
                 }
-            activeWheelRevision=2026112801L;
+            activeWheelRevision=WheelRevision;
             wheelReadyUtcMs=Math.Max(0,save?.wheelReadyUtcMs ?? 0);
             wheelSenders.Clear();likeRemainder=0;
             if(save!=null && save.wheelRuleSaved && save.wheelRuleRevision==activeWheelRevision){
@@ -247,75 +260,46 @@ namespace NeedleInAHaystack.Gameplay
             return false;
         }
         float nextDigChest;
-        BuriedLikeChest trackingChest;
-        Vector3 trackedDirection, trackedContact;
         int lastChestDigFrame=-1;
-        void UncoverTrackedChest(){
-            trackingChest.uncovered=true;
-            trackingChest=null;
-            MarkRunDirty();
-        }
-        System.Collections.IEnumerator SlideChestToDigEdge(BuriedLikeChest chest,Vector3 edge){
-            var model=chest.model;
-            chest.sliding=true;
-            Vector3 start=model.position;
-            for(float elapsed=0;elapsed<.22f && model;elapsed+=Time.deltaTime){
-                model.position=Vector3.Lerp(start,edge,Mathf.SmoothStep(0,1,elapsed/.22f));
-                yield return null;
-            }
-            chest.sliding=false;
-            if(model){model.position=edge;MarkRunDirty();}
-        }
         float MinChestSurface(Vector3 p){
             float low=ClearingSurface(p);
             for(int i=0;i<4;i++)low=Mathf.Min(low,ClearingSurface(p+new Vector3((i&1)==0?-.58f:.58f,0,(i&2)==0?-.5f:.5f)));
             return low;
         }
         void TrackDigChest(ulong client,Vector3 contact){
-            if(!ClearingFarm || IsVictory || IsPileResetting || PhysicsHay==null || client!=NetworkManager.LocalClientId ||
+            if(!ClearingFarm || IsVictory || IsPileResetting || client!=NetworkManager.LocalClientId ||
                 !TryGetConnectedPlayerServer(client,out var player))return;
-            var view=player.ServerViewRotation*Vector3.forward;
-            var dir=Vector3.ProjectOnPlane(view,Vector3.up).normalized;
-            if(trackingChest==null && (Time.time<nextDigChest || waitingChests>=MaxVisibleChests))return;
-            if(lastChestDigFrame==Time.frameCount)return;
-            lastChestDigFrame=Time.frameCount;
-            var digOffset=contact-trackedContact;
-            bool sameHoleFromAbove=view.y<-.7f && digOffset.y<=.4f &&
-                Vector3.ProjectOnPlane(digOffset,Vector3.up).sqrMagnitude<2.25f*2.25f;
-            if(trackingChest!=null && (sameHoleFromAbove ||
-                (Vector3.Dot(dir,trackedDirection)>.82f && digOffset.sqrMagnitude<2.25f*2.25f))){
-                var towardPlayer=Vector3.ProjectOnPlane(player.transform.position-contact,Vector3.up).normalized;
-                var edge=contact+towardPlayer*.75f;
-                float floor;
-                edge.y=TerrainSandService.TryGetTerrainHeight(edge,out floor)?Mathf.Max(floor,contact.y-.42f):contact.y-.42f;
-                var revealed=trackingChest;
-                UncoverTrackedChest();
-                StartCoroutine(SlideChestToDigEdge(revealed,edge));
-                return;
-            }
-            for(int i=0;i<5;i++){
-                var pos=contact+dir*(.35f+i*.32f);
-                if(!PhysicsHay.TryCellAt(pos,out int x,out int z)||PhysicsHay.IsBlocked(z*PhysicsHay.Width+x))continue;
-                float surface=ClearingSurface(pos);
-                pos.y=Mathf.Min(MinChestSurface(pos)-1.04f,contact.y-.35f);
-                pos.y=Mathf.Max(pos.y,surface-PhysicsHay.HayDepth(pos));
-                if(pos.y<surface-PhysicsHay.HayDepth(pos) || buriedChests.Exists(c=>c!=trackingChest && (c.model.position-pos).sqrMagnitude<1.5f))continue;
-                if(trackingChest==null){
-                    PlaceBuriedChest(pos,RollChest(pos),false);
-                    trackingChest=buriedChests[buriedChests.Count-1];naturalChests++;waitingChests++;
-                    nextDigChest=Time.time+UnityEngine.Random.Range(10f,40f);
-                }else{
-                    trackingChest.model.position=pos;trackingChest.result=RollChest(pos);
-                }
-                trackedDirection=dir;trackedContact=contact;MarkRunDirty();break;
+            if (Time.time < nextDigChest || waitingChests >= MaxVisibleChests ||
+                lastChestDigFrame == Time.frameCount) return;
+            lastChestDigFrame = Time.frameCount;
+            var direction = Vector3.ProjectOnPlane(player.ServerViewRotation * Vector3.forward, Vector3.up).normalized;
+            for (int i = 0; i < 5; i++)
+            {
+                var position = contact + direction * (.525f + i * .48f);
+                if (!TryFarmChestColumn(position, out float floor, out float surface) || surface <= floor + .05f)
+                    continue;
+
+                position.y = Mathf.Max(floor, Mathf.Min(MinChestSurface(position) - 1.04f, contact.y - .35f));
+                if (buriedChests.Exists(chest => (chest.model.position - position).sqrMagnitude < 1.5f))
+                    continue;
+
+                PlaceBuriedChest(position, RollChest(position), false, timedDig: true);
+                naturalChests++;
+                waitingChests++;
+                nextDigChest = Time.time + UnityEngine.Random.Range(10f, 40f);
+                MarkRunDirty();
+                break;
             }
         }
         int naturalChests;
+        const float ChestNoticeSeconds = 2f;
         float chestNoticeUntil;
+        internal float ChestNoticeElapsed => Time.unscaledTime - (chestNoticeUntil - ChestNoticeSeconds);
+        internal bool ShowChestNotice => Time.unscaledTime < chestNoticeUntil;
         long waitingChests;
         sealed class BuriedLikeChest {
             public Transform model;
-            public bool fromLikes,tiltedCorner,uncovered,descending,sliding;
+            public bool fromLikes,tiltedCorner,uncovered,descending,timedDig;
             public float fallSpeed;
             public Vector3[] baseOffsets;
             public int result;
@@ -323,7 +307,7 @@ namespace NeedleInAHaystack.Gameplay
         readonly List<BuriedLikeChest> buriedChests=new List<BuriedLikeChest>();
         BuriedLikeChest nearestChest;
         float nextChestScan;
-        void PlaceBuriedChest(Vector3 pos,int result,bool fromLikes,bool tiltedCorner=false,bool uncovered=false,bool airDrop=false,bool needleObjective=false){
+        BuriedLikeChest PlaceBuriedChest(Vector3 pos,int result,bool fromLikes,bool tiltedCorner=false,bool uncovered=false,bool airDrop=false,bool needleObjective=false,bool timedDig=false){
             var model=new GameObject("Buried chest").transform;
             model.SetParent(transform,true);model.position=pos;
             Transform visual=model;
@@ -344,10 +328,11 @@ namespace NeedleInAHaystack.Gameplay
                 offsets[i]=mesh.transform.TransformPoint(point)-pos;
             }
             var chest = new BuriedLikeChest { model = model, baseOffsets = offsets, fromLikes = fromLikes,
-                tiltedCorner = tiltedCorner, uncovered = uncovered, result = Mathf.Clamp(result, 0, 2) };
+                tiltedCorner = tiltedCorner, uncovered = uncovered, timedDig = timedDig, result = Mathf.Clamp(result, 0, 2) };
             (needleObjective ? farmNeedleChests : buriedChests).Add(chest);
-            if (needleObjective) model.gameObject.SetActive(uncovered);
+            if (needleObjective || timedDig) model.gameObject.SetActive(uncovered);
             if (airDrop) StartCoroutine(LowerAirDrop(visual, chest));
+            return chest;
         }
         System.Collections.IEnumerator LowerAirDrop(Transform visual,BuriedLikeChest chest){
             chest.descending=true;
@@ -355,7 +340,7 @@ namespace NeedleInAHaystack.Gameplay
             var caption=new GameObject("Likes").AddComponent<TextMesh>();
             caption.transform.SetParent(visual,false);
             caption.transform.localPosition=Vector3.up*4f;
-            caption.text="150 likes.";
+            caption.text="300 likes.";
             caption.anchor=TextAnchor.MiddleCenter;
             caption.fontSize=64;
             caption.characterSize=.09f;
@@ -371,13 +356,20 @@ namespace NeedleInAHaystack.Gameplay
             chest.descending=false;
         }
         void SettleChest(BuriedLikeChest chest){
-            if(chest.descending || chest.sliding)return;
+            if (chest.descending) return;
+            if (chest.timedDig && !chest.uncovered)
+            {
+                if (!ChestLidExposed(chest)) return;
+                chest.uncovered = true;
+                chest.model.gameObject.SetActive(true);
+                MarkRunDirty();
+            }
             Vector3 pos=chest.model.position;
             float support=float.NegativeInfinity;
             foreach(var offset in chest.baseOffsets){
                 var sample=pos+offset;
-                float top=ClearingSurface(sample);
-                if(!PhysicsHay.TryCellAt(sample,out _,out _) && TerrainSandService.TryGetTerrainHeight(sample,out float ground))top=ground;
+                float top = FarmChestSupport(sample);
+
                 support=Mathf.Max(support,top-offset.y);
                 if(support>=pos.y-.002f)break;
             }
@@ -385,7 +377,7 @@ namespace NeedleInAHaystack.Gameplay
                 if(chest.fallSpeed>0f){chest.fallSpeed=0f;MarkRunDirty();}
                 return;
             }
-            if(chest==trackingChest)UncoverTrackedChest();
+
             chest.uncovered=true;
             float dt=Time.deltaTime;
             float gravity=Mathf.Abs(Physics.gravity.y);
@@ -395,61 +387,119 @@ namespace NeedleInAHaystack.Gameplay
             if(pos.y<=support){chest.fallSpeed=0f;MarkRunDirty();}
         }
 
+        private float FarmChestSupport(Vector3 sample)
+        {
+            if (UsesPhysicsPile)
+            {
+                var heap = PhysicsHay;
+                if (heap != null && heap.TryCellAt(sample, out int x, out int z))
+                {
+                    int cell = heap.CellIndex(x, z);
+                    if (heap.openings.TryGetValue(cell, out var opening))
+                    {
+                        float groundHeight = heap.Origin.y + heap.GroundAt(cell);
+                        float ceiling = groundHeight + (opening.floor + opening.gap) * heap.MetresPerUnit;
+                        return sample.y < ceiling
+                            ? groundHeight + heap.FloorDepth(cell)
+                            : groundHeight + (heap.UnitsAt(cell) + opening.gap) * heap.MetresPerUnit;
+                    }
+                    return heap.SurfaceHeight(sample);
+                }
+                return TerrainSandService.TryGetTerrainHeight(sample, out float ground) ? ground : sample.y;
+            }
+
+            TryFarmChestGround(sample, out float floor);
+            if (sample.y <= floor) return floor;
+            var ray = new Ray(sample + Vector3.up * .015f, Vector3.down);
+            return TryGetNearestDomeRayHit(ray, ray.origin.y - floor, out var hit)
+                ? Mathf.Max(floor, hit.point.y)
+                : floor;
+        }
         int RollChest(Vector3 pos){
                     float hayChance=.25f;
                     if(TryGetNeedleDebugWorldPosition(out var needle))
                         hayChance=Mathf.Lerp(.85f,.25f,Mathf.Clamp01(Vector3.Distance(pos+Vector3.up*.43f,needle)/(2*DomeRadius)));
             return UnityEngine.Random.value<hayChance?2:UnityEngine.Random.Range(0,2);
         }
+        const int InitialOrdinaryChestCount = 20;
+        int initialOrdinaryChestsPlaced;
+        float nextInitialChestAttempt;
+
+        void PlaceInitialOrdinaryChests()
+        {
+            if (initialOrdinaryChestsPlaced >= InitialOrdinaryChestCount || waitingChests >= MaxVisibleChests ||
+                restoringRun || Phase != HayRunPhase.Searching || Time.time < nextInitialChestAttempt) return;
+
+            nextInitialChestAttempt = Time.time + 1f;
+            for (int attempt = 0; attempt < 80 && initialOrdinaryChestsPlaced < InitialOrdinaryChestCount &&
+                waitingChests < MaxVisibleChests; attempt++)
+            {
+                Vector2 offset = UnityEngine.Random.insideUnitCircle * DomeRadius;
+                Vector3 position = DomeCenterWorld + new Vector3(offset.x, 0f, offset.y);
+                if (!TryFarmChestColumn(position, out float floor, out _)) continue;
+                float highestBase = MinChestSurface(position) - 1.1f;
+                if (highestBase < floor) continue;
+                position.y = UnityEngine.Random.Range(Mathf.Max(floor, highestBase - 1.5f), highestBase);
+                if (buriedChests.Exists(c => (c.model.position - position).sqrMagnitude < 2.25f) ||
+                    farmNeedleChests.Exists(c => (c.model.position - position).sqrMagnitude < 2.25f)) continue;
+
+                PlaceBuriedChest(position, RollChest(position), false, timedDig: true);
+                initialOrdinaryChestsPlaced++;
+                naturalChests++;
+                waitingChests++;
+                MarkRunDirty();
+            }
+        }
+
         int visibleChestsToPlace;
         void PlaceVisibleChest(PhysicsPlayerController player){
-            if(visibleChestsToPlace==0 || !player.AcceptGameplayInput || PhysicsHay==null || waitingChests>=MaxVisibleChests)return;
-            bool first=visibleChestsToPlace==3;
+            if(visibleChestsToPlace==0 || !player.AcceptGameplayInput || waitingChests>=MaxVisibleChests)return;
             Vector3 pos;
-            if(first){
+            {
                 var direction=Vector3.ProjectOnPlane(player.ServerViewRotation*Vector3.forward,Vector3.up);
                 if(direction.sqrMagnitude<.001f)direction=player.transform.forward;
                 direction.Normalize();
                 pos=default;
                 bool found=false;
                 float reach=Vector3.Distance(player.transform.position,DomeCenterWorld)+DomeRadius;
-                for(float distance=1.8f;distance<=reach && !found;distance+=.6f){
+                for(float distance=2.7f;distance<=reach && !found;distance+=.9f){
                     for(int lane=0;lane<3 && !found;lane++){
                         float angle=lane==0?0:lane==1?-12:12;
                         pos=player.transform.position+Quaternion.AngleAxis(angle,Vector3.up)*direction*distance;
-                        if(!PhysicsHay.TryCellAt(pos,out int x,out int z)||PhysicsHay.IsBlocked(z*PhysicsHay.Width+x)||PhysicsHay.HayDepth(pos)<1.2f)continue;
+                        if(!TryFarmChestColumn(pos, out float floor, out float top) || top - floor < 1.2f) continue;
                         float baseY=float.PositiveInfinity;
                         bool supported=true;
                         for(int k=0;k<4;k++){
                             var corner=Quaternion.Euler(13,25,15)*new Vector3((k&1)==0?-.58f:.58f,.86f,(k&2)==0?-.5f:.5f);
                             var sample=pos+corner;
-                            if(!PhysicsHay.TryCellAt(sample,out x,out z)||PhysicsHay.IsBlocked(z*PhysicsHay.Width+x)||PhysicsHay.HayDepth(sample)<1f){supported=false;break;}
-                            baseY=Mathf.Min(baseY,ClearingSurface(sample)-corner.y);
+                            if(!TryFarmChestColumn(sample, out float cornerFloor, out float cornerTop) || cornerTop - cornerFloor < 1f){supported=false;break;}
+                            baseY=Mathf.Min(baseY,cornerTop-corner.y);
                         }
                         if(supported){pos.y=baseY+.12f;found=true;}
                     }
                 }
                 if(!found)return;
-            }else{
-                var offset=UnityEngine.Random.insideUnitCircle*DomeRadius*.92f;
-                pos=DomeCenterWorld+new Vector3(offset.x,0,offset.y);
-                if(!PhysicsHay.TryCellAt(pos,out int x,out int z)||PhysicsHay.IsBlocked(z*PhysicsHay.Width+x)||PhysicsHay.HayDepth(pos)<.55f||TooCloseToChest(pos))return;
-                pos.y=ClearingSurface(pos)-.34f;
             }
-            PlaceBuriedChest(pos,RollChest(pos),false,first);
-            visibleChestsToPlace--;naturalChests++;waitingChests++;MarkRunDirty();
+            PlaceBuriedChest(pos,RollChest(pos),false,true);
+            visibleChestsToPlace=0;naturalChests++;waitingChests++;MarkRunDirty();
         }
         internal const float FindInteractionRange = 3.5f;
         void TickLikeChest(PhysicsPlayerController player)
         {
             nearestChest = null;
-            if (PhysicsHay == null) return;
+            if (UsesPhysicsPile ? PhysicsHay == null : !UsesFarmTasks || networkCellRemaining.Count == 0) return;
             UpdateFarmNeedleChests();
+            if (TickFixedFarmAutomation(player))
+            {
+                chestInputFrame = Time.frameCount;
+                return;
+            }
             PlaceVisibleChest(player);
+            PlaceInitialOrdinaryChests();
             if(Time.time>=nextChestScan && buriedChests.Count<Math.Min(MaxVisibleChests,waitingChests)){
                 nextChestScan=Time.time+.04f;
-                Vector2 offset = UnityEngine.Random.insideUnitCircle * 2f;
-                Vector3 landing = player.transform.position + player.transform.forward * 4f + new Vector3(offset.x,0,offset.y);
+                Vector2 offset = UnityEngine.Random.insideUnitCircle * 3f;
+                Vector3 landing = player.transform.position + player.transform.forward * 6f + new Vector3(offset.x,0,offset.y);
                 landing.y = ClearingSurface(landing);
                 PlaceBuriedChest(landing,RollChest(landing),true,false,true,true);
             }
@@ -467,9 +517,8 @@ namespace NeedleInAHaystack.Gameplay
                 var position = chest.model.position;
                 float distance = (player.transform.position - position).sqrMagnitude;
                 if (chest.descending || distance >= nearest) return;
-                bool exposed = chest.uncovered || (!objective &&
-                    (!PhysicsHay.TryCellAt(position, out _, out _) ||
-                     ClearingSurface(position) <= position.y + (chest.tiltedCorner ? 1.08f : .91f)));
+                bool exposed = chest.uncovered || (!objective && !chest.timedDig &&
+                    !FarmChestHasCover(position, chest.tiltedCorner ? 1.08f : .91f));
                 if (!exposed) return;
                 nearest = distance;
                 nearestChest = chest;
@@ -477,14 +526,14 @@ namespace NeedleInAHaystack.Gameplay
             var keys=Keyboard.current;
             if(nearestChest==null || keys==null || !keys.eKey.wasPressedThisFrame)return;
             var opened=nearestChest;
-            if(opened==trackingChest)trackingChest=null;
+
             nearestChest=null;chestInputFrame=Time.frameCount;
             if (farmNeedleChests.Remove(opened))
             {
                 CollectFarmChestNeedle(opened);
                 return;
             }
-            var at=opened.model.position;if(!opened.uncovered && PhysicsHay.TryCellAt(at,out _,out _))at.y=Mathf.Max(at.y,ClearingSurface(at));
+            var at=opened.model.position;if(!opened.uncovered) at.y=Mathf.Max(at.y,FarmChestSupport(at));
             if(!opened.fromLikes)naturalChests--;
             buriedChests.Remove(opened);waitingChests--;Destroy(opened.model.gameObject);
             MarkRunDirty();StartCoroutine(ShortChest(player,at,opened.result));
@@ -514,7 +563,7 @@ namespace NeedleInAHaystack.Gameplay
                 float angle=i*2.4f;
                 var velocity=new Vector3(Mathf.Cos(angle),0,Mathf.Sin(angle))*speed*(.35f+.65f*(i%9)/8f);
                 velocity.y=2f+(i%7)*.55f;
-                system.Emit(new ParticleSystem.EmitParams{velocity=velocity,startSize=.33f+(i%3)*.12f,rotation=i*37f},1);
+                HayVisualBudget.Emit(system, new ParticleSystem.EmitParams{velocity=velocity,startSize=.33f+(i%3)*.12f,rotation=i*37f},1);
             }
             Destroy(effect,1.3f);
         }
@@ -525,7 +574,8 @@ namespace NeedleInAHaystack.Gameplay
                 float angle=i*2.4f;
                 Vector3 spot=at+new Vector3(Mathf.Cos(angle),0,Mathf.Sin(angle))*Mathf.Sqrt(i)*.55f;
                 spot.y=ClearingSurface(spot);
-                int added=AddGiftGroundHayServer(spot,800,800,out _,bundleEdge:1.1f,heapSpread:.8f,looseAsPile:true);
+                const int hayPerBurst = 40000;
+                int added=AddGiftGroundHayServer(spot,hayPerBurst,hayPerBurst,out _,bundleEdge:1.1f,heapSpread:.8f,looseAsPile:true);
                 if(added>0) ChestStrawBurst(spot,24,1.6f);
                 Debug.Log("[LikeChest] growth="+added);
                 yield return new WaitForSeconds(.12f);
@@ -533,8 +583,13 @@ namespace NeedleInAHaystack.Gameplay
         }
         void CreditStrand(int logical)
         {
-            // The pile delta already credits one point per removed strand.
-            clearingPoints += Clearing.rarityPoints[(int)ResolveHayRarity(logical)] - 1;
+            CreditPlayerClearing(Clearing.rarityPoints[(int)ResolveHayRarity(logical)]);
+        }
+        void CreditPlayerClearing(int points)
+        {
+            if (points <= 0 || !ClearingFarm) return;
+            clearingPoints += points;
+            MarkRunDirty();
         }
         void TickClearing()
         {
@@ -547,6 +602,7 @@ namespace NeedleInAHaystack.Gameplay
             SyncWheelRule();
             SyncClearedHay();
             if (!TryGetConnectedPlayerServer(NetworkManager.LocalClientId, out var player)) return;
+            if (TickFarmNeedleReveal(player)) return;
             if (!FarmNeedleChestMode && !IsBonusSearchLevel && !ObjectiveIsHay && Phase==HayRunPhase.NeedleExposed && IsNeedleStoredByAnyPlayerServer(networkNeedleLogicalIndex.Value))
                 FinishClearingNeedle();
             if (IsVictory) {
@@ -558,6 +614,7 @@ namespace NeedleInAHaystack.Gameplay
             EggControls(player);
             bool openingNeedleChest = nearNeedleChest = !FarmNeedleChestMode && TickNeedleChest(player);
             if (!openingNeedleChest) TickLikeChest(player);
+
             bool pickedNeedle = !FarmNeedleChestMode && !openingNeedleChest && UpdateClearingNeedle(player);
             ulong client = player.OwnerClientId;
             int index = FindPlayerToolStateIndex(client);
@@ -569,11 +626,7 @@ namespace NeedleInAHaystack.Gameplay
                 {
                     var bag = bags[i];
                     if (bag == null || bag.Count == 0) continue;
-                    int consumed = bag.RemoveAll(id => {
-                        if (IsNeedleLogical(id)) return false;
-                        CreditStrand(id);
-                        return true;
-                    });
+                    int consumed = bag.RemoveAll(id => !IsNeedleLogical(id));
                     if (consumed == 0) continue;
                     state.SetStoredHay(i, bag.Count);
                     networkLooseHay.Value = Mathf.Max(0, networkLooseHay.Value - consumed);
@@ -604,7 +657,8 @@ namespace NeedleInAHaystack.Gameplay
                 }
             }
             if(grantedTier==clearingTier)lastOfferedTier=clearingTier;
-            if (rental == 0 && grantSlot >= 0 && state.GetSlot(grantSlot) == progressionTools[desiredTier] && state.SelectedSlot != grantSlot)
+            if (rental == 0 && grantSlot >= 0 && state.GetSlot(grantSlot) == progressionTools[desiredTier] &&
+                state.SelectedSlot != grantSlot)
             {
                 state.SelectedSlot = (byte)grantSlot;
                 networkPlayerTools[index] = state;
@@ -623,8 +677,11 @@ namespace NeedleInAHaystack.Gameplay
             var keys=Keyboard.current;
             bool free=WheelCooldown==0 && Time.time-spinAt>=2.35f && !pickedNeedle;
             wheelHelp=free && nearDrawShop && !RunningToWheel;
-            if(!pickedNeedle && nearDrawShop && (RunningToWheel || (wheelHelp && keys!=null && keys.eKey.wasPressedThisFrame))){
-                if(RunningToWheel) drawCredits--;
+            if(!pickedNeedle && nearDrawShop && ((RunningToWheel && player.ArrivedAtWheel) || (wheelHelp && keys!=null && keys.eKey.wasPressedThisFrame))){
+                automaticWheelSpin = RunningToWheel;
+                spinUsedLikes = WheelUsesLikes;
+                spinGoal = WheelGoal;
+                if(automaticWheelSpin) drawCredits--;
                 else wheelReadyUtcMs=DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()+120000;
                 wheelHelp=false;spinAt=Time.time;WheelMusic();
                 LatestDraw = RecoveryMarketFixtures.RandomPrize();
@@ -637,8 +694,7 @@ namespace NeedleInAHaystack.Gameplay
             }
             if (!prizeActor && prizeQueue.Count>0 && Time.time >= nextPrizeReadyAt && RecoveryGiftPanel.CanStartDrawPrize){
                 rental=prizeQueue.Dequeue();
-                if(rental==5){StartCoroutine(DropPrizeBale(player));nextPrizeReadyAt=Time.time+1f;}
-                else prizeActor=RecoveryDrawPrize.Begin(this,player,rental);
+                prizeActor=RecoveryDrawPrize.Begin(this,player,rental);
                 MarkRunDirty();
             }
             if (prizeActor) return;
@@ -654,12 +710,18 @@ namespace NeedleInAHaystack.Gameplay
             if (progressionTools[grantedTier] == HayTool.Shovel && ToolStrokePhase < 1f) return;
             int tier = grantedTier;
             HayTool tool = progressionTools[tier];
-            int power = tool switch { HayTool.Bucket => 560, HayTool.Shovel => 720, HayTool.Blower => 1440, HayTool.Hands => StandardFarmHandCut, _ => 6 << (tier + (tier > 0 ? 1 : 0)) };
+            int power = tool switch { HayTool.Bucket => StandardFarmBucketCut, HayTool.Shovel => 720, HayTool.Blower => 2160, HayTool.Hands => StandardFarmHandCut, _ => 6 << (tier + (tier > 0 ? 1 : 0)) };
             if (rapid) power *= 2;
-            float radius = PlayerHarvestWidthScale * (tool == HayTool.Bucket ? 1.05f : .34f + .32f * tier);
+            float radius = tool switch {
+                HayTool.Blower => 1.7f * PlayerHarvestWidthScale,
+                HayTool.Bucket => FarmBucketDigRadius,
+                HayTool.Shovel or HayTool.Laser => .98f * PlayerHarvestWidthScale,
+                _ => PlayerHarvestWidthScale * (.34f + .32f * tier)
+            };
             float reach = 3.8f + tier * tier * .75f;
             toolStrokeInterval = tool switch {
                 HayTool.Hands => NormalHandGrabInterval,
+                HayTool.Blower => .10f,
                 HayTool.Shovel => ShovelStrokeInterval,
                 _ => .28f - .035f*tier
             };
@@ -670,8 +732,10 @@ namespace NeedleInAHaystack.Gameplay
             if (tool == HayTool.Hands && (!CanGrabFarmHay(client) || (player.ViewCamera &&
                 TryRapidSweepContact(player.ViewCamera.ViewportPointToRay(new Vector3(.5f,.5f)), out _)))) return;
             if (tool == HayTool.Laser) {
-                FireClearingLaser(player, ray, rapid ? sweep : null);
-                return;
+                reach = 32f;
+                power = rapid ? 3600 : 1800;
+                LaserUntil = Time.time + .16f;
+                LaserEnd = ray.GetPoint(reach);
             }
             bool hit=TryResolveAimedStrand(ray,reach,out var contact,out _,ignoredRoot:player.transform,ignoreLooseHay:true,extendedToolRange:true);
             if(tool==HayTool.Blower){
@@ -683,6 +747,8 @@ namespace NeedleInAHaystack.Gameplay
                 int blown=UsesPhysicsPile ? BlowSurfaceHayServer(start,ray.direction,client,power,radius,outward*10f+Vector3.up*5f)
                     : RemoveHayCapsuleServer(start,end,radius,client);
                 if(blown>0){
+                    if (!rapid) RecoveryHayCountHud.RecordPlayerRemoval(this, blown);
+                    CreditPlayerClearing(blown);
                     TrackDigChest(client,start);
                     global::RecoveryFarmTools.Impact(start,outward,tool,blown);
                     if(rapid && sweep.GiftSender!=null)sweep.GiftSender.Removed+=blown;
@@ -690,8 +756,31 @@ namespace NeedleInAHaystack.Gameplay
                 return;
             }
             if(!hit)return;
+            if (tool == HayTool.Laser) {
+                LaserEnd = contact.Midpoint;
+                if (!IsServer || !IsSpawned || IsVictory || IsPileResetting || saveRecoveryRequired || restoringRun) return;
+            }
+            if(tool == HayTool.Hands){
+                Vector3 point=contact.Midpoint;
+                int removed=DigFarmCommonHay(ray,contact,tool,power);
+                if(removed>0){
+                    RecoveryHayCountHud.RecordPlayerRemoval(this, removed);
+                    CreditPlayerClearing(removed);
+                    TrackDigChest(client,point);
+                    RecordFarmHandGrab(client);
+                    global::RecoveryFarmTools.Impact(point,ray.direction,tool,removed);
+                    PlayHandHayPickupFeedbackRpc(client,point,contact.Direction,.3f,.05f,0);
+                    MarkRunDirty();
+                }
+                return;
+            }
             sweepPieces.Clear();
-            RemoveAimedManualPatchServer(ray,contact,power,(.45f + tier * tier * .20f),radius,sweepPieces);
+            float digDepth = tool switch
+            {
+                HayTool.Bucket or HayTool.Shovel or HayTool.Laser => FarmCutDepth,
+                _ => .45f + tier * tier * .20f
+            };
+            RemoveAimedManualPatchServer(ray,contact,power,digDepth,radius,sweepPieces);
             foreach (int piece in sweepPieces) {
                 if (IsNeedleLogical(piece)) {
                     var needle = new List<int>{piece};
@@ -699,47 +788,38 @@ namespace NeedleInAHaystack.Gameplay
                 } else CreditStrand(piece);
             }
             if (sweepPieces.Count > 0) {
+                if (!rapid) RecoveryHayCountHud.RecordPlayerRemoval(this, sweepPieces.Count);
                 TrackDigChest(client,contact.Midpoint);
-                if (tool == HayTool.Hands) RecordFarmHandGrab(client);
                 if (rapid) RapidToolImpact(sweep,player,contact.Midpoint,sweepPieces.Count);
                 if (tool == HayTool.Shovel) {
                     ShovelContact = contact.Midpoint;
                     ShovelHitSequence++;
                 } else global::RecoveryFarmTools.Impact(contact.Midpoint,ray.direction,tool,sweepPieces.Count);
-                PlayHandHayPickupFeedbackRpc(client, contact.Midpoint, contact.Direction, .3f,.05f,0);
+                if (tool != HayTool.Laser)
+                    PlayHandHayPickupFeedbackRpc(client, contact.Midpoint, contact.Direction, .3f,.05f,0);
                 MarkRunDirty();
             }
         }
-        void FireClearingLaser(PhysicsPlayerController player, Ray ray, global::RecoveryRapidSweep sweep)
+        private const float FarmCutDepth = 1.7f;
+        private const float FarmBucketDigRadius = 1.5f;
+        private const float FarmHandCutRadius = .84f;
+
+        private int DigFarmCommonHay(Ray ray, HayStrandPose hit, HayTool tool, int budget)
         {
-            const float range = 32f;
-            int budget = sweep ? 3600 : 1800;
-            LaserUntil = Time.time + .16f;
-            LaserEnd = ray.GetPoint(range);
-            Vector3 contact;
-            int burned;
-            if (UsesPhysicsPile) {
-                if (!TryRaycastUnobstructedPhysicsHay(ray, range, player.transform, true, true, out contact, out _)) return;
-                LaserEnd = contact;
-                if (!IsServer || !IsSpawned || IsVictory || IsPileResetting || saveRecoveryRequired || restoringRun) return;
-                burned = BlastPhysicsHayServer(contact, contact + ray.direction * 1.25f, 2.6f * PlayerHarvestWidthScale, budget, loosen: false);
-            } else {
-                if (!TryResolveAimedStrand(ray, range, out var strand, out _, ignoredRoot: player.transform, ignoreLooseHay: true, extendedToolRange: true)) return;
-                LaserEnd = strand.Midpoint;
-                burned = BurnHarvestPatch(ray, budget, out contact, 2.6f * PlayerHarvestWidthScale);
-            }
-            if (burned <= 0) return;
-            TrackDigChest(player.OwnerClientId,contact);
-            LaserEnd = contact;
-            if (sweep) RapidToolImpact(sweep, player, contact, burned);
-            global::RecoveryFarmTools.Impact(contact, ray.direction, HayTool.Laser, burned);
-            MarkRunDirty();
+            streamerScratch.Clear();
+            RemoveAimedManualPatchServer(ray, hit, budget, FarmCutDepth,
+                tool == HayTool.Bucket ? FarmBucketDigRadius : FarmHandCutRadius, streamerScratch);
+            int common = 0;
+            foreach (int id in streamerScratch)
+                if (!IsNeedleLogical(id) && !IsRareLogical(id)) common++;
+            DropStreamerSpecialsServer(streamerScratch);
+            return common;
         }
 
         void RapidToolImpact(global::RecoveryRapidSweep sweep, PhysicsPlayerController player, Vector3 point,int removed)
         {
             if(sweep.GiftSender!=null) sweep.GiftSender.Removed+=removed;
-            HayPullFeel.RapidSpray(player,point,Time.frameCount%2==0?1:-1);
+            HayPullFeel.RapidSpray(player,point,Time.frameCount%2==0?1:-1,sweep.ComboTier);
         }
         internal bool UsesProgressionModel(PhysicsPlayerController player, HayTool tool)
         {
@@ -845,43 +925,43 @@ namespace NeedleInAHaystack.Gameplay
         bool leavingClearingResult;
         Button pressedResultChoice;
         string resultLanguage;
-        enum FarmMessage { Found, Next, Menu, Pickup, Unlocked }
+        enum FarmMessage { Found, Next, Menu, Pickup, Unlocked, NewNeedle, RepeatNeedle }
         static readonly Dictionary<string,string[]> FarmMessages=new Dictionary<string,string[]> {
-            {"en",new[]{"Needle found!","Find the next needle","Return to main menu","Pick up needle","Unlocked"}},
-            {"zh-Hans",new[]{"找到针了！","再找下一根针","回到主菜单","拾取针","已解锁"}},
-            {"zh-Hant",new[]{"找到針了！","再找下一根針","回到主選單","撿起針","已解鎖"}},
-            {"ru",new[]{"Игла найдена!","Найти следующую иглу","В главное меню","Поднять иглу","Разблокировано"}},
-            {"es",new[]{"¡Aguja encontrada!","Buscar la siguiente aguja","Volver al menú principal","Recoger la aguja","Desbloqueado"}},
-            {"es-419",new[]{"¡Encontraste la aguja!","Buscar la siguiente aguja","Volver al menú principal","Recoger la aguja","Desbloqueado"}},
-            {"pt-BR",new[]{"Você achou a agulha!","Procurar a próxima agulha","Voltar ao menu principal","Pegar a agulha","Desbloqueado"}},
-            {"pt-PT",new[]{"Encontraste a agulha!","Procurar a próxima agulha","Voltar ao menu principal","Apanhar a agulha","Desbloqueado"}},
-            {"de",new[]{"Nadel gefunden!","Nächste Nadel suchen","Zurück zum Hauptmenü","Nadel aufheben","Freigeschaltet"}},
-            {"ja",new[]{"針を発見！","次の針を探す","メインメニューに戻る","針を拾う","装備解放"}},
-            {"fr",new[]{"Aiguille trouvée !","Chercher la prochaine aiguille","Retour au menu principal","Ramasser l’aiguille","Débloqué"}},
-            {"pl",new[]{"Znaleziono igłę!","Szukaj następnej igły","Wróć do menu głównego","Podnieś igłę","Odblokowano"}},
-            {"ko",new[]{"바늘을 찾았어요!","다음 바늘 찾기","메인 메뉴로 돌아가기","바늘 줍기","장비 잠금 해제"}},
-            {"tr",new[]{"İğne bulundu!","Sıradaki iğneyi ara","Ana menüye dön","İğneyi al","Kilit açıldı"}},
-            {"uk",new[]{"Голку знайдено!","Шукати наступну голку","До головного меню","Підняти голку","Розблоковано"}},
-            {"it",new[]{"Ago trovato!","Cerca il prossimo ago","Torna al menu principale","Raccogli l’ago","Sbloccato"}},
-            {"th",new[]{"เจอเข็มแล้ว!","ค้นหาเข็มเล่มถัดไป","กลับไปเมนูหลัก","เก็บเข็ม","ปลดล็อกแล้ว"}},
-            {"cs",new[]{"Jehla nalezena!","Hledat další jehlu","Zpět do hlavní nabídky","Zvednout jehlu","Odemčeno"}},
-            {"hu",new[]{"Megvan a tű!","Következő tű keresése","Vissza a főmenübe","Tű felvétele","Feloldva"}},
-            {"nl",new[]{"Naald gevonden!","Zoek de volgende naald","Terug naar het hoofdmenu","Naald oppakken","Ontgrendeld"}},
-            {"vi",new[]{"Đã tìm thấy kim!","Tìm cây kim tiếp theo","Về menu chính","Nhặt kim","Đã mở khóa"}},
-            {"da",new[]{"Nålen er fundet!","Find den næste nål","Tilbage til hovedmenuen","Saml nålen op","Låst op"}},
-            {"no",new[]{"Nålen er funnet!","Finn neste nål","Tilbake til hovedmenyen","Plukk opp nålen","Låst opp"}},
-            {"sv",new[]{"Nålen är hittad!","Leta efter nästa nål","Till huvudmenyn","Plocka upp nålen","Upplåst"}},
-            {"fi",new[]{"Neula löytyi!","Etsi seuraava neula","Palaa päävalikkoon","Poimi neula","Avattu"}},
-            {"ro",new[]{"Ai găsit acul!","Caută următorul ac","Înapoi la meniul principal","Ridică acul","Deblocat"}},
-            {"bg",new[]{"Иглата е намерена!","Потърси следващата игла","Към главното меню","Вземи иглата","Отключено"}},
-            {"el",new[]{"Βρέθηκε η βελόνα!","Βρες την επόμενη βελόνα","Επιστροφή στο κύριο μενού","Σήκωσε τη βελόνα","Ξεκλειδώθηκε"}},
-            {"id",new[]{"Jarum ditemukan!","Cari jarum berikutnya","Kembali ke menu utama","Ambil jarum","Terbuka"}},
-            {"ms",new[]{"Jarum ditemui!","Cari jarum seterusnya","Kembali ke menu utama","Ambil jarum","Dibuka"}},
-            {"ar",new[]{"عُثر على الإبرة!","ابحث عن الإبرة التالية","العودة إلى القائمة الرئيسية","التقط الإبرة","تم فتح المعدّة"}},
-            {"az",new[]{"İynə tapıldı!","Növbəti iynəni axtar","Əsas menyuya qayıt","İynəni götür","Kilid açıldı"}},
-            {"my",new[]{"အပ်ကို တွေ့ပြီ။","နောက်ထပ်အပ်ကို ရှာမယ်","ပင်မမီနူးသို့ ပြန်သွားမယ်","အပ်ကို ကောက်ယူပါ","အသုံးပြုနိုင်ပါပြီ"}},
-            {"he",new[]{"המחט נמצאה!","חיפוש המחט הבאה","חזרה לתפריט הראשי","להרים את המחט","הציוד נפתח"}},
-            {"hr",new[]{"Igla je pronađena!","Potraži sljedeću iglu","Povratak na glavni izbornik","Podigni iglu","Otključano"}},
+            {"en",new[]{"Needle found!","Find the next needle","Return to main menu","Pick up needle","Unlocked","Newly unlocked","Already collected, quantity +1"}},
+            {"zh-Hans",new[]{"找到针了！","再找下一根针","回到主菜单","拾取针","已解锁","新解锁","已收集过，数量加1"}},
+            {"zh-Hant",new[]{"找到針了！","再找下一根針","回到主選單","撿起針","已解鎖","新解鎖","已收集過，數量加1"}},
+            {"ru",new[]{"Игла найдена!","Найти следующую иглу","В главное меню","Поднять иглу","Разблокировано","Новая игла","Уже в коллекции, количество +1"}},
+            {"es",new[]{"¡Aguja encontrada!","Buscar la siguiente aguja","Volver al menú principal","Recoger la aguja","Desbloqueado","Nueva aguja desbloqueada","Ya en la colección, cantidad +1"}},
+            {"es-419",new[]{"¡Encontraste la aguja!","Buscar la siguiente aguja","Volver al menú principal","Recoger la aguja","Desbloqueado","Nueva aguja desbloqueada","Ya en la colección, cantidad +1"}},
+            {"pt-BR",new[]{"Você achou a agulha!","Procurar a próxima agulha","Voltar ao menu principal","Pegar a agulha","Desbloqueado","Nova agulha desbloqueada","Já na coleção, quantidade +1"}},
+            {"pt-PT",new[]{"Encontraste a agulha!","Procurar a próxima agulha","Voltar ao menu principal","Apanhar a agulha","Desbloqueado","Nova agulha desbloqueada","Já na coleção, quantidade +1"}},
+            {"de",new[]{"Nadel gefunden!","Nächste Nadel suchen","Zurück zum Hauptmenü","Nadel aufheben","Freigeschaltet","Neu freigeschaltet","Bereits gesammelt, Anzahl +1"}},
+            {"ja",new[]{"針を発見！","次の針を探す","メインメニューに戻る","針を拾う","装備解放","新しく解放！","収集済み、所持数＋1"}},
+            {"fr",new[]{"Aiguille trouvée !","Chercher la prochaine aiguille","Retour au menu principal","Ramasser l’aiguille","Débloqué","Nouvelle aiguille débloquée","Déjà en collection, quantité +1"}},
+            {"pl",new[]{"Znaleziono igłę!","Szukaj następnej igły","Wróć do menu głównego","Podnieś igłę","Odblokowano","Odblokowano nową igłę","Już w kolekcji, liczba +1"}},
+            {"ko",new[]{"바늘을 찾았어요!","다음 바늘 찾기","메인 메뉴로 돌아가기","바늘 줍기","장비 잠금 해제","새로 잠금 해제","이미 수집한 바늘, 수량 +1"}},
+            {"tr",new[]{"İğne bulundu!","Sıradaki iğneyi ara","Ana menüye dön","İğneyi al","Kilit açıldı","Yeni iğne açıldı","Zaten koleksiyonda, adet +1"}},
+            {"uk",new[]{"Голку знайдено!","Шукати наступну голку","До головного меню","Підняти голку","Розблоковано","Нову голку відкрито","Уже в колекції, кількість +1"}},
+            {"it",new[]{"Ago trovato!","Cerca il prossimo ago","Torna al menu principale","Raccogli l’ago","Sbloccato","Nuovo ago sbloccato","Già in collezione, quantità +1"}},
+            {"th",new[]{"เจอเข็มแล้ว!","ค้นหาเข็มเล่มถัดไป","กลับไปเมนูหลัก","เก็บเข็ม","ปลดล็อกแล้ว","ปลดล็อกเข็มใหม่","เก็บแล้ว จำนวน +1"}},
+            {"cs",new[]{"Jehla nalezena!","Hledat další jehlu","Zpět do hlavní nabídky","Zvednout jehlu","Odemčeno","Nově odemčeno","Již ve sbírce, počet +1"}},
+            {"hu",new[]{"Megvan a tű!","Következő tű keresése","Vissza a főmenübe","Tű felvétele","Feloldva","Új tű feloldva","Már a gyűjteményben, mennyiség +1"}},
+            {"nl",new[]{"Naald gevonden!","Zoek de volgende naald","Terug naar het hoofdmenu","Naald oppakken","Ontgrendeld","Nieuwe naald ontgrendeld","Al verzameld, aantal +1"}},
+            {"vi",new[]{"Đã tìm thấy kim!","Tìm cây kim tiếp theo","Về menu chính","Nhặt kim","Đã mở khóa","Đã mở khóa kim mới","Đã sưu tầm, số lượng +1"}},
+            {"da",new[]{"Nålen er fundet!","Find den næste nål","Tilbage til hovedmenuen","Saml nålen op","Låst op","Ny nål låst op","Allerede samlet, antal +1"}},
+            {"no",new[]{"Nålen er funnet!","Finn neste nål","Tilbake til hovedmenyen","Plukk opp nålen","Låst opp","Ny nål låst opp","Allerede samlet, antall +1"}},
+            {"sv",new[]{"Nålen är hittad!","Leta efter nästa nål","Till huvudmenyn","Plocka upp nålen","Upplåst","Ny nål upplåst","Redan insamlad, antal +1"}},
+            {"fi",new[]{"Neula löytyi!","Etsi seuraava neula","Palaa päävalikkoon","Poimi neula","Avattu","Uusi neula avattu","Jo kokoelmassa, määrä +1"}},
+            {"ro",new[]{"Ai găsit acul!","Caută următorul ac","Înapoi la meniul principal","Ridică acul","Deblocat","Ac nou deblocat","Deja în colecție, cantitate +1"}},
+            {"bg",new[]{"Иглата е намерена!","Потърси следващата игла","Към главното меню","Вземи иглата","Отключено","Отключена е нова игла","Вече е в колекцията, брой +1"}},
+            {"el",new[]{"Βρέθηκε η βελόνα!","Βρες την επόμενη βελόνα","Επιστροφή στο κύριο μενού","Σήκωσε τη βελόνα","Ξεκλειδώθηκε","Ξεκλειδώθηκε νέα βελόνα","Ήδη στη συλλογή, ποσότητα +1"}},
+            {"id",new[]{"Jarum ditemukan!","Cari jarum berikutnya","Kembali ke menu utama","Ambil jarum","Terbuka","Jarum baru terbuka","Sudah dikoleksi, jumlah +1"}},
+            {"ms",new[]{"Jarum ditemui!","Cari jarum seterusnya","Kembali ke menu utama","Ambil jarum","Dibuka","Jarum baharu dibuka","Sudah dikumpul, jumlah +1"}},
+            {"ar",new[]{"عُثر على الإبرة!","ابحث عن الإبرة التالية","العودة إلى القائمة الرئيسية","التقط الإبرة","تم فتح المعدّة","فُتحت إبرة جديدة","موجودة في المجموعة، زادت الكمية بمقدار ١"}},
+            {"az",new[]{"İynə tapıldı!","Növbəti iynəni axtar","Əsas menyuya qayıt","İynəni götür","Kilid açıldı","Yeni iynə açıldı","Artıq kolleksiyadadır, say +1"}},
+            {"my",new[]{"အပ်ကို တွေ့ပြီ။","နောက်ထပ်အပ်ကို ရှာမယ်","ပင်မမီနူးသို့ ပြန်သွားမယ်","အပ်ကို ကောက်ယူပါ","အသုံးပြုနိုင်ပါပြီ","အပ်အသစ် ရရှိပြီ","စုဆောင်းပြီးသား၊ အရေအတွက် +1"}},
+            {"he",new[]{"המחט נמצאה!","חיפוש המחט הבאה","חזרה לתפריט הראשי","להרים את המחט","הציוד נפתח","נפתחה מחט חדשה","כבר באוסף, הכמות גדלה באחת"}},
+            {"hr",new[]{"Igla je pronađena!","Potraži sljedeću iglu","Povratak na glavni izbornik","Podigni iglu","Otključano","Otključana nova igla","Već u zbirci, količina +1"}},
         };
         static string FarmText(FarmMessage message){
             string code=GameLocalization.CurrentCode;
@@ -899,6 +979,131 @@ namespace NeedleInAHaystack.Gameplay
             MarkRunDirty();
         }
 
+        private GameObject farmNeedleReveal;
+        internal bool ShowingFarmNeedleReveal => farmNeedleReveal && farmNeedleReveal.activeInHierarchy;
+        private Button farmNeedleRevealContinue;
+        private PhysicsPlayerController farmNeedleRevealPlayer;
+        private bool farmNeedleRevealIsNew;
+        private int farmNeedleRevealType = -1;
+        private bool farmNeedleRevealPressed;
+
+        private bool TickFarmNeedleReveal(PhysicsPlayerController player)
+        {
+            if (farmNeedleRevealType < 0) return false;
+            if (!farmNeedleReveal) ShowFarmNeedleReveal(player);
+            if (Keyboard.current?.enterKey.wasPressedThisFrame == true)
+            {
+                CloseFarmNeedleReveal();
+                return true;
+            }
+            var mouse = Mouse.current;
+            if (mouse != null && farmNeedleRevealContinue)
+            {
+                bool over = RectTransformUtility.RectangleContainsScreenPoint(
+                    (RectTransform)farmNeedleRevealContinue.transform, mouse.position.ReadValue());
+                if (mouse.leftButton.wasPressedThisFrame) farmNeedleRevealPressed = over;
+                if (mouse.leftButton.wasReleasedThisFrame)
+                {
+                    if (farmNeedleRevealPressed && over) CloseFarmNeedleReveal();
+                    farmNeedleRevealPressed = false;
+                }
+            }
+            return true;
+        }
+
+        private void ShowFarmNeedleReveal(PhysicsPlayerController player)
+        {
+            farmNeedleRevealPlayer = player;
+            player.SetMenuInputMode(true);
+            farmNeedleReveal = new GameObject("Farm needle found", typeof(RectTransform), typeof(Canvas),
+                typeof(CanvasScaler), typeof(GraphicRaycaster));
+            farmNeedleReveal.transform.SetParent(transform, false);
+            var canvas = farmNeedleReveal.GetComponent<Canvas>();
+            canvas.renderMode = RenderMode.ScreenSpaceOverlay;
+            canvas.sortingOrder = 32759;
+            var scaler = farmNeedleReveal.GetComponent<CanvasScaler>();
+            scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
+            scaler.referenceResolution = new Vector2(1280, 720);
+            scaler.matchWidthOrHeight = .5f;
+
+            RectTransform Region(string name, float left, float bottom, float right, float top)
+            {
+                var rect = new GameObject(name, typeof(RectTransform)).GetComponent<RectTransform>();
+                rect.SetParent(farmNeedleReveal.transform, false);
+                rect.anchorMin = new Vector2(left, bottom);
+                rect.anchorMax = new Vector2(right, top);
+                rect.offsetMin = rect.offsetMax = Vector2.zero;
+                return rect;
+            }
+
+            var menuView = UnityEngine.Object.FindFirstObjectByType<ProductionCanvasView>();
+            var template = menuView?.SettingsButtonTemplate("main_journal")?.GetComponentInChildren<TMPro.TMP_Text>(true);
+            void Caption(RectTransform region, string text, int size, Color color)
+            {
+                var caption = new GameObject("Caption", typeof(RectTransform), typeof(TMPro.TextMeshProUGUI))
+                    .GetComponent<TMPro.TextMeshProUGUI>();
+                var rect = caption.rectTransform;
+                rect.SetParent(region, false);
+                rect.anchorMin = Vector2.zero;
+                rect.anchorMax = Vector2.one;
+                rect.offsetMin = new Vector2(10, 3);
+                rect.offsetMax = new Vector2(-10, -3);
+                if (template)
+                {
+                    caption.font = template.font;
+                    caption.fontSharedMaterial = template.fontSharedMaterial;
+                }
+                caption.text = text;
+                caption.fontSize = size;
+                caption.enableAutoSizing = true;
+                caption.fontSizeMin = 12;
+                caption.fontSizeMax = size;
+                caption.color = color;
+                caption.alignment = TMPro.TextAlignmentOptions.Center;
+                caption.raycastTarget = false;
+            }
+
+            Region("Translucent farm backdrop", 0, 0, 1, 1).gameObject.AddComponent<Image>().color =
+                new Color(.04f, .11f, .1f, .66f);
+            var paper = new Color(1, .94f, .76f);
+            if (farmNeedleRevealIsNew)
+                Region("Unlock ribbon", .18f, .765f, .82f, .935f).gameObject.AddComponent<NeedleUnlockRibbon>().raycastTarget = false;
+            Caption(Region("Found title", .2f, .79f, .8f, .91f), FarmText(farmNeedleRevealIsNew ? FarmMessage.NewNeedle : FarmMessage.RepeatNeedle), 58, paper);
+            var needle = Region("Rotating needle", .26f, .32f, .74f, .79f).gameObject.AddComponent<RawImage>();
+            needle.raycastTarget = false;
+            needle.gameObject.AddComponent<RotatingResultNeedle>().Show(needle, farmNeedleRevealType);
+            Caption(Region("Needle name", .24f, .27f, .76f, .34f),
+                NeedleTypeCatalog.Name(farmNeedleRevealType), 32, Color.white);
+            Caption(Region("Farm needle progress", .3f, .21f, .7f, .27f),
+                $"{farmChestNeedlesFound} / {FarmNeedleChestCount}", 25, paper);
+
+            var buttonRegion = Region("Continue searching", .34f, .09f, .66f, .175f);
+            var fill = buttonRegion.gameObject.AddComponent<Image>();
+            fill.color = new Color(1f, .77f, .32f);
+            farmNeedleRevealContinue = buttonRegion.gameObject.AddComponent<Button>();
+            farmNeedleRevealContinue.targetGraphic = fill;
+            farmNeedleRevealContinue.onClick.AddListener(CloseFarmNeedleReveal);
+            bool zh = GameLocalization.CurrentCode.StartsWith("zh");
+            string label = IsVictory ? (zh ? "查看结算" : "View results") : (zh ? "继续找针" : "Continue searching");
+            Caption(buttonRegion, GameLocalizationSupplement.ForDisplay(label, GameLocalization.CurrentCode),
+                30, new Color(.16f, .13f, .08f));
+        }
+
+        private void CloseFarmNeedleReveal()
+        {
+            if (farmNeedleRevealType < 0 && !farmNeedleReveal) return;
+            farmNeedleRevealType = -1;
+            farmNeedleRevealPressed = false;
+            farmNeedleRevealContinue = null;
+            if (farmNeedleReveal)
+            {
+                farmNeedleReveal.SetActive(false);
+                Destroy(farmNeedleReveal);
+            }
+            farmNeedleReveal = null;
+            if (farmNeedleRevealPlayer) farmNeedleRevealPlayer.SetMenuInputMode(false);
+            farmNeedleRevealPlayer = null;
+        }
         void ShowClearingResult(PhysicsPlayerController player)
         {
             if(clearingResult && resultLanguage!=GameLocalization.CurrentCode){
@@ -967,15 +1172,53 @@ namespace NeedleInAHaystack.Gameplay
                 if(name=="Next needle" && fieldGuide != null && fieldGuide.Count>=NeedleTypeCatalog.Count)button.interactable=false;
                 Caption(r,label,30,ink);
             }
-            Caption(Region("Victory title",.2f,.85f,.6f,.12f),FarmText(FarmMessage.Found),66,new Color(1,.94f,.76f));
-            bool narrowResult = Screen.width < Screen.height * 1.35f;
-            var preview=Region("Rotating needle",.28f,narrowResult ? .51f : .405f,.44f,narrowResult ? .33f : .46f).gameObject.AddComponent<RawImage>();
-            preview.raycastTarget=false;
-            preview.gameObject.AddComponent<RotatingResultNeedle>().Show(preview,fieldGuide != null ? fieldGuide.LatestType : 0);
-            if (fieldGuide != null && fieldGuide.LatestType >= 0) {
-                int type = fieldGuide.LatestType;
-                Caption(Region("Needle name",.25f,narrowResult ? .465f : .32f,.5f,.06f), NeedleTypeCatalog.Name(type),32,Color.white);
-                Caption(Region("Collection progress",.3f,narrowResult ? .43f : .27f,.4f,.05f), fieldGuide.Count + "/" + NeedleTypeCatalog.Count,24,new Color(1,.86f,.54f));
+            if (FarmNeedleChestMode && farmChestNeedlesFound >= FarmNeedleChestCount)
+            {
+                bool chinese = GameLocalization.CurrentCode.StartsWith("zh");
+                bool narrow = Screen.width < Screen.height * 1.35f;
+                var title = chinese ? "已找到本关全部 15 根针" : "All 15 needles found";
+                Caption(Region("Victory title", .15f, .86f, .7f, .11f),
+                    GameLocalizationSupplement.ForDisplay(title, GameLocalization.CurrentCode), 59, new Color(1,.94f,.76f));
+                float galleryLeft = narrow ? .07f : .276f;
+                float galleryWidth = narrow ? .86f : .448f;
+                float galleryTop = .85f;
+                float galleryHeight = narrow ? .365f : .61f;
+                float cellWidth = galleryWidth / 5f;
+                float cellHeight = galleryHeight / 3f;
+                for (int index = 0; index < FarmNeedleChestCount; index++)
+                {
+                    int type = FarmChestGalleryType(index);
+                    float x = galleryLeft + index % 5 * cellWidth;
+                    float top = galleryTop - index / 5 * cellHeight;
+                    float y = top - cellHeight;
+                    var card = Region("Collected needle " + (index + 1), x + .002f, y + .004f,
+                        cellWidth - .004f, cellHeight - .008f).gameObject.AddComponent<Image>();
+                    card.color = new Color(.045f, .135f, .15f, .9f);
+                    card.raycastTarget = false;
+                    var portraitFrame = Region("Portrait frame " + (index + 1), x + cellWidth * .07f,
+                        y + cellHeight * .28f, cellWidth * .86f, cellHeight * .68f);
+                    var portrait = new GameObject("Needle portrait " + (index + 1), typeof(RectTransform),
+                        typeof(RawImage)).GetComponent<RawImage>();
+                    portrait.rectTransform.SetParent(portraitFrame, false);
+                    portrait.raycastTarget = false;
+                    portrait.gameObject.AddComponent<RotatingResultNeedle>().Show(portrait, type, index);
+                    Caption(Region("Needle name " + (index + 1), x + .001f, y + cellHeight * .045f,
+                        cellWidth - .002f, cellHeight * .235f), NeedleTypeCatalog.Name(type), narrow ? 15 : 17,
+                        new Color(1f, .94f, .76f));
+                }
+            }
+            else
+            {
+                Caption(Region("Victory title",.2f,.85f,.6f,.12f),FarmText(FarmMessage.Found),66,new Color(1,.94f,.76f));
+                bool narrowResult = Screen.width < Screen.height * 1.35f;
+                var preview=Region("Rotating needle",.28f,narrowResult ? .51f : .405f,.44f,narrowResult ? .33f : .46f).gameObject.AddComponent<RawImage>();
+                preview.raycastTarget=false;
+                preview.gameObject.AddComponent<RotatingResultNeedle>().Show(preview,fieldGuide != null ? fieldGuide.LatestType : 0);
+                if (fieldGuide != null && fieldGuide.LatestType >= 0) {
+                    int type = fieldGuide.LatestType;
+                    Caption(Region("Needle name",.25f,narrowResult ? .465f : .32f,.5f,.06f), NeedleTypeCatalog.Name(type),32,Color.white);
+                    Caption(Region("Collection progress",.3f,narrowResult ? .43f : .27f,.4f,.05f), fieldGuide.Count + "/" + NeedleTypeCatalog.Count,24,new Color(1,.86f,.54f));
+                }
             }
             Choice("Next needle",FarmText(FarmMessage.Next),.155f,new Color(1,.77f,.32f),new Color(.16f,.13f,.08f),()=>{
                 if(!IsVictory || leavingClearingResult || (fieldGuide != null && fieldGuide.Count>=NeedleTypeCatalog.Count))return;
@@ -1021,6 +1264,8 @@ namespace NeedleInAHaystack.Gameplay
                 unlockPlate=new Texture2D(2,2,TextureFormat.RGBA32,false);
                 unlockPlate.LoadImage(File.ReadAllBytes(plateFile),true);
             }
+            workshopIcons = Resources.Load<Texture2D>("WorkshopHud/equipment");
+            if (workshopIcons) return workshopIcons;
             string file=Path.Combine(Application.streamingAssetsPath,"WorkshopHud","equipment.png");
             if(File.Exists(file)) {
                 var atlas=new Texture2D(2,2,TextureFormat.RGBA32,false);
@@ -1030,7 +1275,55 @@ namespace NeedleInAHaystack.Gameplay
             return workshopIcons;
         }
 
-        internal float ClearingSurface(Vector3 at) => PhysicsHay != null ? PhysicsHay.SurfaceHeight(at) : at.y;
+        internal float ClearingSurface(Vector3 at)
+        {
+            if (PhysicsHay != null) return PhysicsHay.SurfaceHeight(at);
+            return TryFarmChestColumn(at, out _, out float surface) ? surface : at.y;
+        }
+
+        private bool TryFarmChestColumn(Vector3 position, out float floor, out float surface)
+        {
+            floor = position.y;
+            surface = floor;
+            var heap = PhysicsHay;
+            if (heap != null)
+            {
+                if (!heap.TryCellAt(position, out int x, out int z) || heap.IsBlocked(z * heap.Width + x))
+                    return false;
+                surface = heap.SurfaceHeight(position);
+                floor = surface - heap.HayDepth(position);
+                return true;
+            }
+            if (UsesPhysicsPile || !UsesFarmTasks || !TryFarmChestGround(position, out floor))
+                return false;
+            Vector3 origin = new Vector3(position.x, Mathf.Max(floor, DomeCenterWorld.y) + domeHeight + 2f, position.z);
+            if (!TryGetNearestDomeRayHit(new Ray(origin, Vector3.down), origin.y - floor, out var hit))
+                return false;
+            surface = hit.point.y;
+            return surface > floor;
+        }
+
+        private bool TryFarmChestGround(Vector3 position, out float floor)
+        {
+            if (TerrainSandService.TryGetTerrainHeight(position, out floor)) return true;
+            floor = DomeCenterWorld.y;
+            return rendererLayout.PileCount > 0;
+        }
+
+        private bool ChestLidExposed(BuriedLikeChest chest)
+        {
+            // The crate is 0.86 m tall. A cleared lid corner can be reached from a side tunnel.
+            foreach (var offset in chest.baseOffsets)
+                if (!FarmChestHasCover(chest.model.position + offset * .9f, .8f)) return true;
+            return false;
+        }
+
+        private bool FarmChestHasCover(Vector3 position, float clearance)
+        {
+            return UsesPhysicsPile
+                ? PhysicsHay != null && PhysicsHay.InHay(position + Vector3.up * clearance)
+                : IsAnyHayOccupancyAtWorldPoint(position + Vector3.up * clearance);
+        }
         internal long ClearingScore => clearingPoints;
         internal int ActiveRental => rental;
         // Short equipment captions for the narrow milestone rail, in progression order.
@@ -1087,24 +1380,43 @@ namespace NeedleInAHaystack.Gameplay
         static string ToolCaption(string[] names,int tier,string code) =>
             tier < 5 ? names[tier] : tier == 5 ? (code=="zh-Hans"?"旋风收草机":code=="zh-Hant"?"旋風收草機":"Cyclone Collector") :
             (code=="zh-Hans"?"黑洞收割器":code=="zh-Hant"?"黑洞收割器":"Gravity Harvester");
+#if UNITY_EDITOR
+        internal bool CanPickPreviewEquipment =>
+            IsServer && FarmTasksActive && ClearingFarm && !IsPileResetting && !IsVictory &&
+            rental == 0 && farmOpeningState != FarmOpeningState.Playing;
+
+        internal int PreviewEquipmentChoiceCount => progressionTools.Length + 1;
+        internal int PreviewEquipmentChoice => previewEquipmentTier + 1;
+
+        internal string PreviewEquipmentName(int choice, string code)
+        {
+            if (choice == 0) return code.StartsWith("zh") ? "跟随进度" : "Follow progress";
+            var captions = RailNames.TryGetValue(code, out var localized) ? localized : RailNames["en"];
+            return GameLocalizationSupplement.ForDisplay(ToolCaption(captions, choice - 1, code), code);
+        }
+
+        internal void SelectPreviewEquipment(int choice)
+        {
+            if (CanPickPreviewEquipment && choice >= 0 && choice < PreviewEquipmentChoiceCount)
+                previewEquipmentTier = choice - 1;
+        }
+#endif
+        const float EquipmentRailWidth = 223f;
+        const float EquipmentRowGap = 91f;
+        static float ClearingHudScale => Mathf.Min(Screen.height / 850f, Screen.width / 1510f);
+        float EquipmentRowY(int tier, float scale) =>
+            Screen.height * .16f + (progressionTools.Length - 1 - tier) * EquipmentRowGap * scale;
         void OnGUI()
         {
-            if(ProductionCanvasHud.CoveringFarm) return;
+            if(ProductionCanvasHud.CoveringFarm || farmNeedleRevealType >= 0) return;
             if (!ClearingFarm || IsVictory) return;
             if (DrawFarmOpening() || Event.current.type != EventType.Repaint) return;
-            float scale = Mathf.Min(Screen.height / 850f, Screen.width / 1510f);
+            float scale = ClearingHudScale;
             var saved = GUI.matrix;
             GUI.matrix = Matrix4x4.Scale(new Vector3(scale,scale,1));
             EggWheelHud();
             PrizeWheelHud(scale);
-            if (FarmNeedleChestMode)
-            {
-                bool zh = GameLocalization.CurrentCode.StartsWith("zh");
-                var progress = new GUIStyle(GUI.skin.label) { alignment = TextAnchor.MiddleCenter, fontSize = 19 };
-                GUI.Label(new Rect(Screen.width / scale * .5f - 110, 45, 220, 30),
-                    $"{(zh ? "针" : "Needles")}  {farmChestNeedlesFound} / {FarmNeedleChestCount}", progress);
-            }
-            if(Time.unscaledTime<chestNoticeUntil)GUI.Box(new Rect(Screen.width/scale*.5f-110,Screen.height/scale*.19f,220,34),"点赞达标 · 宝箱已刷新");
+            DrawFixedFarmAutomation(scale);
             GUI.Label(new Rect(20,Screen.height-110,450,28), "Eggs: "+eggCount+" / 3    [R] Spin");
             if(Time.time<activityNoticeEnd) GUI.Label(new Rect(20,Screen.height-80,450,28),activityNotice);
             if(!wheelHelp && Time.time-spinAt>2.35f && (nearestChest!=null || nearNeedleChest)){
@@ -1117,11 +1429,10 @@ namespace NeedleInAHaystack.Gameplay
                 chestLabel.normal.textColor=new Color32(255,244,205,255);
                 GUI.Label(new Rect(left+6,y+4,24,24),"E",chestLabel);
                 chestLabel.normal.textColor=new Color32(25,71,40,255);
-                GUI.Label(new Rect(left+31,y,99,32),GameLocalization.CurrentCode.StartsWith("zh")?"打开宝箱":"Open chest",chestLabel);
+                GUI.Label(new Rect(left+31,y,99,32),GameLocalization.CurrentCode.StartsWith("zh") ? "打开宝箱" : "Open chest", chestLabel);
             }
-            float x=Screen.width/scale-223, top=Screen.height/scale*.16f;
-            const float gap=91;
-            float bottom=top+(progressionTools.Length-1)*gap, rail=x+19;
+            float x=Screen.width/scale-EquipmentRailWidth, top=EquipmentRowY(progressionTools.Length-1, scale)/scale;
+            float bottom=EquipmentRowY(0, scale)/scale, rail=x+19;
             Color ink=new Color32(25,71,40,255), gold=new Color32(243,165,34,255);
             GUI.color=RecoveryStrawAscension.HudTint;
             void Plate(Rect rect,Color tint,float radius) {
@@ -1135,7 +1446,7 @@ namespace NeedleInAHaystack.Gameplay
             int last=progressionTools.Length-1, pointsTier=clearingTier;
             int start=pointsTier==0?0:Clearing.cumulativeThresholds[pointsTier-1];
             float fraction=pointsTier==last?0:Mathf.Clamp01((float)(clearingPoints-start)/(Clearing.cumulativeThresholds[pointsTier]-start));
-            float marker=bottom-gap*(pointsTier+fraction);
+            float marker=bottom-EquipmentRowGap*(pointsTier+fraction);
             Plate(new Rect(rail,top,3,bottom-top),ink,1);
             if(bottom>marker) Plate(new Rect(rail-1,marker,5,bottom-marker),gold,2);
             string code=GameLocalization.CurrentCode;
@@ -1143,7 +1454,7 @@ namespace NeedleInAHaystack.Gameplay
             var label=new GUIStyle(GUI.skin.label){font=RailFont(code),fontStyle=FontStyle.Bold,alignment=TextAnchor.MiddleLeft,clipping=TextClipping.Clip,wordWrap=false,padding=new RectOffset()};
             label.normal.textColor=ink;
             for(int i=0;i<=last;i++){
-                float row=bottom-i*gap;
+                float row=EquipmentRowY(i, scale)/scale;
                 if(i==grantedTier) Plate(new Rect(rail+8,row-35,178,70),new Color32(255,225,144,255),12);
                 Plate(new Rect(rail,row,10,2),ink,0);
                 var atlas=WorkshopIcons();
@@ -1191,6 +1502,62 @@ namespace NeedleInAHaystack.Gameplay
 }
 namespace NeedleInAHaystack.Gameplay
 {
+    internal sealed class NeedleUnlockRibbon : MaskableGraphic
+    {
+        private float phase;
+        private void Update()
+        {
+            phase = Time.unscaledTime * 2.4f;
+            SetVerticesDirty();
+        }
+
+        protected override void OnPopulateMesh(VertexHelper mesh)
+        {
+            mesh.Clear();
+            Rect r = rectTransform.rect;
+            Color gold = new Color32(255, 207, 104, 255);
+            Color wine = new Color32(108, 36, 59, 255);
+            Color berry = new Color32(152, 48, 68, 255);
+            int Point(float x, float y, Color shade)
+            {
+                int index = mesh.currentVertCount;
+                mesh.AddVert(new Vector3(r.xMin + x*r.width, r.yMin + y*r.height), shade, Vector2.zero);
+                return index;
+            }
+            void RibbonFace(float l, float b, float h, float right, Color lower, Color upper)
+            {
+                int i = Point(l,b,lower);
+                Point(l,h,upper); Point(right,h,upper); Point(right,b,lower);
+                mesh.AddTriangle(i,i+1,i+2); mesh.AddTriangle(i,i+2,i+3);
+            }
+            void Tail(bool mirror)
+            {
+                float X(float x) => mirror ? 1f-x : x;
+                int i = Point(X(.15f),.14f,wine);
+                Point(X(.032f),.10f,berry); Point(X(.068f),.36f,wine);
+                Point(X(.022f),.62f,berry); Point(X(.15f),.68f,wine);
+                mesh.AddTriangle(i,i+1,i+2); mesh.AddTriangle(i,i+2,i+4); mesh.AddTriangle(i+2,i+3,i+4);
+            }
+            Tail(false); Tail(true);
+            RibbonFace(.105f,.20f,.80f,.895f,gold,gold);
+            RibbonFace(.1065f,.225f,.775f,.8935f,wine,berry);
+            void Star(float x,float y,float size,float offset)
+            {
+                float radius = size * (.85f + .15f * Mathf.Sin(phase+offset));
+                int center = Point(x,y,Color.white);
+                for (int k=0;k<8;k++)
+                {
+                    float angle=k*Mathf.PI/4;
+                    float arm=(k%2==0 ? radius : radius*.27f);
+                    Point(x+Mathf.Cos(angle)*arm*r.height/r.width,y+Mathf.Sin(angle)*arm,gold);
+                }
+                for(int k=0;k<8;k++) mesh.AddTriangle(center,center+1+k,center+1+(k+1)%8);
+            }
+            Star(.132f,.5f,.105f,0); Star(.868f,.5f,.105f,2);
+            Star(.078f,.84f,.10f,1); Star(.922f,.84f,.10f,3);
+            Star(.048f,.74f,.05f,2); Star(.952f,.74f,.05f,0);
+        }
+    }
     internal sealed class RotatingResultNeedle : UnityEngine.MonoBehaviour
     {
         UnityEngine.GameObject stage;
@@ -1199,19 +1566,22 @@ namespace NeedleInAHaystack.Gameplay
         UnityEngine.Camera lens;
         System.Action<float> posePresenter;
         float opened;
-        public void Show(UnityEngine.UI.RawImage image,int type)
+        public void Show(UnityEngine.UI.RawImage image,int type,int galleryIndex = -1)
         {
             NeedleRarityVisual.ResolveTypeVisual(type,out var mesh,out var materials);
             if(!mesh){image.enabled=false;return;}
             stage=new UnityEngine.GameObject("Result needle studio");
-            stage.transform.position=new UnityEngine.Vector3(0,10000,0);
+            bool gallery = galleryIndex >= 0;
+            stage.transform.position=new UnityEngine.Vector3(gallery ? (galleryIndex + 1) * 16f : 0,10000,0);
             lens=stage.AddComponent<UnityEngine.Camera>();
             lens.orthographic=true;lens.orthographicSize=1.2f;lens.farClipPlane=8;
             lens.clearFlags=UnityEngine.CameraClearFlags.SolidColor;lens.backgroundColor=UnityEngine.Color.clear;
             lens.cullingMask=1<<30;
-            target=new UnityEngine.RenderTexture(1024,512,24);lens.targetTexture=target;image.texture=target;
+            target=new UnityEngine.RenderTexture(gallery ? 256 : 1024,gallery ? 256 : 512,24);lens.targetTexture=target;image.texture=target;
             var fitter=image.gameObject.AddComponent<UnityEngine.UI.AspectRatioFitter>();
-            fitter.aspectMode=UnityEngine.UI.AspectRatioFitter.AspectMode.HeightControlsWidth;fitter.aspectRatio=2;
+            fitter.aspectMode=gallery ? UnityEngine.UI.AspectRatioFitter.AspectMode.FitInParent :
+                UnityEngine.UI.AspectRatioFitter.AspectMode.HeightControlsWidth;
+            fitter.aspectRatio=gallery ? 1f : 2f;
             pivot=new UnityEngine.GameObject("Turntable").transform;pivot.SetParent(stage.transform,false);
             pivot.localPosition=UnityEngine.Vector3.forward*4;
             var model=new UnityEngine.GameObject("Collected model");model.layer=30;model.transform.SetParent(pivot,false);
@@ -1225,7 +1595,20 @@ namespace NeedleInAHaystack.Gameplay
             model.transform.localPosition=-(model.transform.localRotation*mesh.bounds.center)*scale;
             var light=stage.AddComponent<UnityEngine.Light>();light.type=UnityEngine.LightType.Point;light.range=8;light.intensity=3;light.cullingMask=1<<30;
             opened=UnityEngine.Time.unscaledTime;
-            posePresenter=global::NativeMolePlayer.TreasuryPresenter(stage.transform);
+            if (gallery)
+            {
+                pivot.localRotation = UnityEngine.Quaternion.Euler(0f, 25f, 0f);
+                StartCoroutine(CaptureGalleryPortrait(light));
+            }
+            else posePresenter=global::NativeMolePlayer.TreasuryPresenter(stage.transform);
+        }
+
+        private System.Collections.IEnumerator CaptureGalleryPortrait(UnityEngine.Light light)
+        {
+            yield return new UnityEngine.WaitForEndOfFrame();
+            if (lens) lens.enabled = false;
+            if (light) light.enabled = false;
+            pivot = null;
         }
         void Update(){if(pivot)pivot.localRotation=UnityEngine.Quaternion.Euler(0,UnityEngine.Time.unscaledTime*30f,0);posePresenter?.Invoke(UnityEngine.Time.unscaledTime-opened);}
         void OnDestroy(){if(lens)lens.targetTexture=null;if(stage)Destroy(stage);if(target){target.Release();Destroy(target);}}
