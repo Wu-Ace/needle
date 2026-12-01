@@ -3200,7 +3200,7 @@ namespace NeedleInAHaystack
 		public Vector2 ReadOwnerRagdollLookDeltaDegrees() => ReadOrbitDelta(false);
         internal Vector2 ReadOrbitDelta(bool allowTransition)
 		{
-			if (!base.IsOwner || menuInputMode || (transitionInputMode && !allowTransition) || Cursor.lockState != CursorLockMode.Locked)
+			if (!base.IsOwner || menuInputMode || (transitionInputMode && !allowTransition) || RiftMouth.LocksCameraLook || Cursor.lockState != CursorLockMode.Locked)
 			{
 				return Vector2.zero;
 			}
@@ -4095,7 +4095,7 @@ namespace NeedleInAHaystack
 			bool flag4 = grabController != null && grabController.IsRotationModifierHeld;
 			Vector2 input;
 			int num6;
-			if (AcceptMachineInput && !flag4 && !IsOnRescueRope)
+			if (AcceptMachineInput && !flag4 && !IsOnRescueRope && !RiftMouth.LocksCameraLook)
 			{
 				Vector2 vector2 = current2?.delta.ReadValue() ?? Vector2.zero;
 				Vector2 vector3 = ((subscribedSettingsService != null) ? subscribedSettingsService.ReadGamepadLook() : ((Gamepad.current != null) ? Gamepad.current.rightStick.ReadValue() : Vector2.zero));

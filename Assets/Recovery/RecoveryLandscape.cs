@@ -6,6 +6,7 @@ public static class RecoveryLandscape
 {
  static readonly HashSet<int> terrains=new HashSet<int>();
  static readonly HashSet<int> objects=new HashSet<int>();
+ internal const float FarmTreeInnerRadius = .24f;
  internal static Terrain PreparedFarm { get; private set; }
  public static System.Collections.IEnumerator Refresh()
  {
@@ -64,7 +65,7 @@ public static class RecoveryLandscape
    bool menu=t.gameObject.scene.name=="Lobby";
    if(menu && trees.Length>0){var expanded=new TreeInstance[trees.Length*2];for(int j=0;j<expanded.Length;j++)expanded[j]=trees[j%trees.Length];trees=expanded;}
    for(int i=0;i<trees.Length;i++){
-    float angle=i*2.399963f;float radius=(menu?.23f:.24f)+.09f*Mathf.PerlinNoise(i*.71f,17);
+    float angle=i*2.399963f;float radius=(menu?.23f:FarmTreeInnerRadius)+.09f*Mathf.PerlinNoise(i*.71f,17);
     trees[i].position=new Vector3(.5f+Mathf.Cos(angle)*radius,0,.5f+Mathf.Sin(angle)*radius);
     trees[i].rotation=angle;trees[i].widthScale=.85f+.25f*Mathf.PerlinNoise(i,31);trees[i].heightScale=trees[i].widthScale;
    }d.SetTreeInstances(trees,true);t.Flush();

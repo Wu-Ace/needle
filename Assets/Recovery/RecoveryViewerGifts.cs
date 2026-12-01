@@ -90,7 +90,7 @@ public sealed class RecoveryViewerGifts : MonoBehaviour
             return elements.Length > max ? result.Substring(0,elements[max]) : result;
         }
     }
-    sealed class Notice { public string Key, Text; public Sender Sender; public float Until; public Transform Anchor; public float Lift; public Vector3? PopupPosition; public RecoveryHayCourier Courier; }
+    sealed class Notice { public string Key, Text; public Sender Sender; public float Until; public Transform Anchor; public float Lift; public Vector3? PopupPosition; public RecoveryHayCourier Courier; public int ComboCount; public Vector2? PlaneCardPosition; public bool PlaneCardOnLeft; }
     readonly List<Rect> cardPositions=new List<Rect>();
     readonly List<Notice> notices=new List<Notice>();
     readonly Dictionary<string,Texture2D> portraits=new Dictionary<string,Texture2D>();
@@ -109,7 +109,7 @@ public sealed class RecoveryViewerGifts : MonoBehaviour
     public int NoticeCount=>notices.Count;
     internal bool UsesNoticeTimer(string key) =>
         key is not ("StrawSahur" or "HayRain" or "Jail" or "RapidSweep" or "HayVacuum" or
-                    "HarvestFlamethrower" or "HayRover" or "MeteorLasso" or "StrawAscension" or "Tornado")
+                    "HarvestFlamethrower" or "HayRover" or "PigParade" or "MeteorLasso" or "StrawAscension" or "Tornado")
         && notices.Exists(n => n.Key == key && n.Until > Time.unscaledTime);
     internal bool HasRunningActors => actors.Count > 0;
     internal bool HasNativeEffectInProgress => notices.Exists(n => n.Until > Time.unscaledTime &&
@@ -132,11 +132,11 @@ public sealed class RecoveryViewerGifts : MonoBehaviour
         }
         AcceptedEvents++; return true;
     }
-    public void Present(string key,Sender sender,float seconds,Transform anchor,string text=null,float lift=1.6f)
+    public void Present(string key,Sender sender,float seconds,Transform anchor,string text=null,float lift=1.6f,int comboCount=1)
     {
         notices.RemoveAll(n=>n.Key==key && (n.Sender==sender || key==RecoveryHayBlower.GiftName && anchor && n.Anchor==anchor || key=="Tornado" && n.Sender.Id==sender.Id && n.Sender.Event==sender.Event));
         notices.Add(new Notice {Key=key,Sender=sender,Until=Time.unscaledTime+Mathf.Max(5,seconds),Anchor=anchor,
-            Lift=lift,Text=text??DisplayName(key),
+            Lift=lift,Text=text??DisplayName(key),ComboCount=comboCount,
             Courier=key==RecoveryHayCourier.GiftName && anchor ? anchor.GetComponentInParent<RecoveryHayCourier>() : null});
         FetchPortrait(sender.Avatar);
     }
@@ -148,7 +148,7 @@ public sealed class RecoveryViewerGifts : MonoBehaviour
         string caption = notice.Text == DisplayName(notice.Key)
             ? RecoveryGiftCatalog.LocalizedName(notice.Key) ?? GameLocalization.Text(notice.Text)
             : GameLocalization.Text(notice.Text);
-        return GameLocalizationSupplement.ForDisplay(caption, locale);
+        return GameLocalizationSupplement.ForDisplay(notice.ComboCount > 1 ? $"{caption} ×{notice.ComboCount}" : caption, locale);
     }
 
     internal void Dismiss(string key, Sender sender) => notices.RemoveAll(n => n.Key == key && n.Sender == sender);
@@ -209,8 +209,8 @@ public sealed class RecoveryViewerGifts : MonoBehaviour
         if(--group.Remaining!=0)return;
         group.Sender.Models=null;
         FinishedEntities++;TotalCollected+=group.Collected;TotalPaid+=group.Paid;
-        Present(group.Key,group.Sender,8,null,group.Key=="PigParade"?null:
-            "Finished");
+        if (group.Key == "PigParade") Dismiss(group.Key, group.Sender);
+        else Present(group.Key, group.Sender, 8, null, "Finished");
         Debug.Log("[ViewerGifts] Finished "+group.Key+" sender="+group.Sender.Id+" hay="+group.Collected+" paid="+group.Paid+" quota="+group.Quota);
     }
     void Update()
@@ -222,6 +222,9 @@ public sealed class RecoveryViewerGifts : MonoBehaviour
         foreach(var notice in notices)
         {
             var sender=notice.Sender;
+            if (notice.Key == "StrawSahur" && notice.ComboCount == 100 &&
+                notice.Anchor && notice.Anchor.gameObject.activeInHierarchy)
+                notice.Until = Mathf.Max(notice.Until, Time.unscaledTime + 1.25f);
             if(notice.Anchor && notice.Anchor.gameObject.activeInHierarchy &&
                 (notice.Key is RecoveryHayVacuum.GiftName or RecoveryHayBlower.GiftName or RecoveryHayCourier.GiftName or "HaystackDrop" or RecoveryHarvestGift.GiftName or RecoveryMeteorLasso.GiftName))
                 notice.Until=Mathf.Max(notice.Until,Time.unscaledTime+2);
@@ -232,7 +235,9 @@ public sealed class RecoveryViewerGifts : MonoBehaviour
                 else sender.Removed=done;
             }
             if (!AboveGrassChanges(notice)) ShowAddedHay(notice);
-            if(sender.Waiting || sender.Model && sender.Model.gameObject.activeInHierarchy && (sender.JobProgress!=null || notice.Key=="Airstrike"))
+            if (IsHotPotatoCombo(notice) && notice.Anchor)
+                notice.Until = Mathf.Max(notice.Until, Time.unscaledTime + .2f);
+            if(sender.Waiting || sender.Model && sender.Model.gameObject.activeInHierarchy && (sender.JobProgress!=null || notice.Key is "Airstrike" or "HotPotato"))
                 notice.Until=Mathf.Max(notice.Until,Time.unscaledTime+2);
         }
         notices.RemoveAll(n=>Time.unscaledTime>=n.Until);
@@ -492,6 +497,15 @@ public sealed class RecoveryViewerGifts : MonoBehaviour
         GUI.color=original;
     }
     // Cinematics can temporarily move a camera only during rendering.
+    static int broadcastFrame = -1;
+    static Matrix4x4 broadcastProjection;
+    static Vector3 broadcastRight;
+    internal static void CaptureBroadcast(Camera camera)
+    {
+        broadcastProjection = camera.projectionMatrix * camera.worldToCameraMatrix;
+        broadcastRight = camera.transform.right;
+        broadcastFrame = Time.frameCount;
+    }
     int viewFrame=-1;
     float viewDepth;
     Matrix4x4 worldToClip;
@@ -526,12 +540,13 @@ public sealed class RecoveryViewerGifts : MonoBehaviour
         return DrawViewportCard(notice, point, width, height, clustered);
     }
 
-    bool TryProject(Vector3 position, Camera camera, out Vector3 point)
+    bool TryProject(Vector3 position, Camera camera, out Vector3 point, bool useBroadcast = false)
     {
         point = default;
-        if(viewFrame>=0 && viewFrame>=Time.frameCount-1)
+        bool broadcast = useBroadcast && broadcastFrame >= 0 && broadcastFrame >= Time.frameCount - 1;
+        if(broadcast || viewFrame>=0 && viewFrame>=Time.frameCount-1)
         {
-            var clip=worldToClip*new Vector4(position.x,position.y,position.z,1);
+            var clip=(broadcast ? broadcastProjection : worldToClip)*new Vector4(position.x,position.y,position.z,1);
             if(clip.w<=0)return false;
             point=new Vector3(.5f+.5f*clip.x/clip.w,.5f+.5f*clip.y/clip.w,clip.w);
         }
@@ -539,6 +554,31 @@ public sealed class RecoveryViewerGifts : MonoBehaviour
         return point.z>0 && point.x>=0 && point.x<=1 && point.y>=0 && point.y<=1;
     }
 
+    Rect DrawEdgePointer(Vector3 position, Camera camera, float width, float height, float w, float h)
+    {
+        var projection = broadcastFrame >= 0 && broadcastFrame >= Time.frameCount - 1 ? broadcastProjection :
+            viewFrame >= 0 && viewFrame >= Time.frameCount - 1 ? worldToClip : camera.projectionMatrix * camera.worldToCameraMatrix;
+        var clip = projection * new Vector4(position.x, position.y, position.z, 1);
+        // Clip coordinates retain the target's left/right direction even behind the camera.
+        var direction = new Vector2(clip.x * Screen.width, -clip.y * Screen.height).normalized;
+        if (direction.sqrMagnitude < .01f) direction = Vector2.down;
+        var center = new Vector2(width, height) * .5f;
+        var limit = center - new Vector2(w, h) * .5f - Vector2.one * 28f;
+        float travel = Mathf.Min(limit.x / Mathf.Max(.0001f, Mathf.Abs(direction.x)),
+                                 limit.y / Mathf.Max(.0001f, Mathf.Abs(direction.y)));
+        var boxCenter = center + direction * travel;
+        float border = Mathf.Min(w * .5f / Mathf.Max(.0001f, Mathf.Abs(direction.x)),
+                                 h * .5f / Mathf.Max(.0001f, Mathf.Abs(direction.y)));
+        var tip = boxCenter + direction * (border + 18f);
+        var matrix = GUI.matrix;
+        GUIUtility.RotateAroundPivot(Mathf.Atan2(direction.y, direction.x) * Mathf.Rad2Deg, tip);
+        GUIUtility.RotateAroundPivot(35f, tip);
+        GUI.DrawTexture(new Rect(tip.x-14,tip.y-2,14,4), Texture2D.whiteTexture);
+        GUIUtility.RotateAroundPivot(-70f, tip);
+        GUI.DrawTexture(new Rect(tip.x-14,tip.y-2,14,4), Texture2D.whiteTexture);
+        GUI.matrix = matrix;
+        return new Rect(boxCenter.x-w*.5f, boxCenter.y-h*.5f, w, h);
+    }
     bool DrawViewportCard(Notice notice, Vector2 point, float width, float height, bool clustered, bool centered = false)
     {
         float cardWidth=CardWidth(notice, Mathf.Min(width - 32, 390));
@@ -597,14 +637,100 @@ public sealed class RecoveryViewerGifts : MonoBehaviour
             "HarvestFlamethrower" or "Harvest" or "Airstrike" or "MeteorLasso" or "StrawAscension" or
             "StrawSahur" or "HaystackDrop" or "HayCourier" or "HayBlower" or "Airdrop" or "Tornado" or
             "HayDrone" or "BlackHole" or "WhiteHole" or "RemoveHay" or "AddHay" or "Helpers" or "ResetGameNow";
+    static bool BelowComments(string key) => key is "HayRain" or "HayEngraving" or "Tornado"
+        or RecoveryMeteorLasso.GiftName or "Airstrike" or RecoveryStrawAscension.GiftName;
+
+    static bool IsHotPotatoCombo(Notice n) => n.Key == "HotPotato" && n.ComboCount > 1;
+
+    static bool UsesCommentRow(Notice n)
+    {
+        if (n.Key is "Yeet" or "PigParade" || IsHotPotatoCombo(n)) return false;
+        if (BelowComments(n.Key)) return true;
+        if (n.Key == "StrawSahur" || n.Key == RecoveryHayVacuum.GiftName || !AboveGrassChanges(n)) return false;
+        if (n.Text == DisplayName(n.Key) && n.Key is ("Airdrop" or "HayRover" or "HayCourier" or "HayBlower" or "HotPotato")) return false;
+        var squad = n.Sender.CloneSquad;
+        if (n.Key == RecoveryStreamerClones.GiftName && squad)
+            for (int i = 0; i < squad.ActiveCount; i++)
+                if (squad.CloneScreenPoint(i, n.Sender, out _, out _)) return false;
+        return true;
+    }
+
+    GUIStyle senderName, senderGift;
+    internal void DrawCommentSenders(float y)
+    {
+        Styles();
+        senderName ??= new GUIStyle(label) { fontSize = 26, wordWrap = false, clipping = TextClipping.Clip };
+        senderGift ??= new GUIStyle(small) { fontSize = 15, wordWrap = false, clipping = TextClipping.Clip };
+        // Convert the original sender-card units into the comment HUD coordinate system.
+        Rect safe = Screen.safeArea;
+        float oldScale = Mathf.Min(safe.height / 900f, safe.width / 1280f);
+        float unit = oldScale / RecoveryAudienceEvents.HudCardScale;
+        float avatarSize = 46f * unit;
+        senderName.fontSize = Mathf.Max(1, Mathf.RoundToInt(label.fontSize * unit));
+        senderGift.font = small.font;
+        var original = GUI.color;
+        float firstY = y, x = 0;
+        for (int i = notices.Count - 1; i >= 0; i--)
+        {
+            var n = notices[i];
+            if (!UsesCommentRow(n)) continue;
+            if (GUIUtility.GUIToScreenPoint(new Vector2(x,y+56)).y > Screen.height - 4)
+            {
+                x += 331;
+                y = firstY;
+                if (GUIUtility.GUIToScreenPoint(new Vector2(x+325,y)).x > Screen.width - 4) break;
+            }
+            var row = new Rect(x,y,325,56);
+            GUI.DrawTexture(row, Texture2D.whiteTexture, ScaleMode.StretchToFill, true, 0f,
+                new Color(.17f,.20f,.12f,.95f), 0f, 8f);
+            GUI.DrawTexture(new Rect(x+7,y+(56f-avatarSize)*.5f,avatarSize,avatarSize), Portrait(n.Sender), ScaleMode.ScaleToFit);
+            GUI.Label(new Rect(x+64,y,255,36), n.Sender.Name, senderName);
+            GUI.color = original * new Color(1f,.88f,.61f);
+            GUI.Label(new Rect(x+64,y+33,255,22), GiftCaption(n), senderGift);
+            GUI.color = original;
+            y += 60;
+        }
+    }
     internal float GrassSenderHeight(float width)
     {
         Styles();
         float space = 0;
         foreach (var notice in notices)
-            if (!((notice.Key == "Airdrop" || notice.Key == "Airstrike") && notice.Text == DisplayName(notice.Key)) && notice.Key != "HotPotato" && !((notice.Key == "HayRover" || notice.Key == RecoveryHayCourier.GiftName || notice.Key == RecoveryHayBlower.GiftName) && notice.Anchor) && AboveGrassChanges(notice))
+            if (notice.Key != "StrawSahur" && !(HaystackDirector.ActiveLocalDirector?.FarmTasksActive == true && UsesCommentRow(notice)) && !((notice.Key == "Airdrop" || notice.Key == "Airstrike") && notice.Text == DisplayName(notice.Key)) && (notice.Key != "HotPotato" || IsHotPotatoCombo(notice)) && !((notice.Key == "HayRover" || notice.Key == RecoveryHayCourier.GiftName || notice.Key == RecoveryHayBlower.GiftName) && notice.Anchor) && AboveGrassChanges(notice))
                 space += CardHeight(notice, CardWidth(notice, Mathf.Min(390, width - 32))) + 10;
         return space;
+    }
+    Rect PlaceSahurBadge(Rect ideal, Rect safe, float scale)
+    {
+        // Evaluate positions in screen pixels so the badge and HUD use the same coordinates.
+        float top = Screen.height - safe.yMax;
+        var desired = new Vector2(safe.xMin + ideal.x * scale, top + ideal.y * scale);
+        var size = ideal.size * scale;
+        float hud = RecoveryAudienceEvents.HudScale, card = RecoveryAudienceEvents.HudCardScale;
+        Span<Rect> obstacles = stackalloc Rect[] {
+            new Rect(24*hud, 110*hud-76*card, 396*card, 57*card),
+            new Rect(24*hud, 110*hud-10*card, 325*card, 430*card),
+            hayCounter ? new Rect(hayCounter.PanelRect.xMin, hayCounter.PanelRect.yMin, hayCounter.PanelRect.width, Mathf.Max(hayCounter.PanelRect.height, RecoveryHayCountHud.NeedleRowBottom-hayCounter.PanelRect.yMin)) : default,
+            RecoveryYeetCannon.FirstRecordBounds, RecoveryYeetCannon.SecondRecordBounds
+        };
+        float gap = 5 * scale;
+        Vector2 best = desired;
+        float bestScore = float.PositiveInfinity;
+        for (int i = -1; i < obstacles.Length*2; i++)
+        for (int j = -1; j < obstacles.Length*2; j++)
+        {
+            float x = i < 0 ? desired.x : (i%2 == 0 ? obstacles[i/2].xMin-size.x-gap : obstacles[i/2].xMax+gap);
+            float y = j < 0 ? desired.y : (j%2 == 0 ? obstacles[j/2].yMin-size.y-gap : obstacles[j/2].yMax+gap);
+            var pos = new Vector2(Mathf.Clamp(x,safe.xMin+gap,safe.xMax-size.x-gap),
+                Mathf.Clamp(y,top+gap,top+safe.height-size.y-gap));
+            var candidate = new Rect(pos,size);
+            float score = (pos-desired).sqrMagnitude;
+            foreach (var obstacle in obstacles)
+                if (obstacle.width > 0 && candidate.Overlaps(obstacle)) { score = float.PositiveInfinity; break; }
+            if (score < bestScore) { bestScore = score; best = pos; }
+        }
+        ideal.position = (best-new Vector2(safe.xMin,top))/scale;
+        return ideal;
     }
     void OnGUI()
     {
@@ -619,8 +745,9 @@ public sealed class RecoveryViewerGifts : MonoBehaviour
         float scale = Mathf.Min(safe.height/900f,safe.width/1280f);
         if (scale <= 0) return;
         float width = safe.width/scale, height = safe.height/scale;
-        GUI.matrix = SahurImpactFeedback.Translation * Matrix4x4.TRS(new Vector3(safe.xMin,Screen.height-safe.yMax,0),
+        var screenMatrix = Matrix4x4.TRS(new Vector3(safe.xMin,Screen.height-safe.yMax,0),
             Quaternion.identity,new Vector3(scale,scale,1));
+        GUI.matrix = SahurImpactFeedback.Translation * screenMatrix;
 
         cardPositions.Clear();
         // Reserve the lower-center interaction HUD when placing world-anchored cards.
@@ -634,10 +761,12 @@ public sealed class RecoveryViewerGifts : MonoBehaviour
         DrawWorkerDeparture(width,height);
         var camera=Camera.main;
         float meteorBottom=0;
-        float senderTop=130;
+        float senderTop = 130f;
         for(int i=notices.Count-1;i>=0;i--)
         {
             var n=notices[i];
+            bool sahurFinisher = n.Key == "StrawSahur" && n.ComboCount == 100;
+            if (n.Key == "StrawSahur" && n.ComboCount > 1 && !sahurFinisher) continue;
                 if (n.Key == RecoveryRapidSweep.GiftName && n.Sender.RapidDeadline > Time.unscaledTime)
                 {
                     int seconds = Mathf.CeilToInt(n.Sender.RapidDeadline - Time.unscaledTime);
@@ -648,38 +777,66 @@ public sealed class RecoveryViewerGifts : MonoBehaviour
                     GUI.Label(new Rect(width * .5f - 40, height*.68f+36, 80, 36),
                         $"{seconds}s", rapidPrompt);
                 }
+            if (activeFarm && activeFarm.FarmTasksActive && !activeFarm.IsVictory && UsesCommentRow(n)) continue;
             if(n.Key==RecoveryStreamerClones.GiftName && DrawCloneCards(n,width,height))continue;
             if (n.Key == "Airdrop" && n.Text == DisplayName(n.Key))
             {
-                if (camera && n.Anchor && TryProject(n.Anchor.position, camera, out var plane))
+                var previousCardMatrix = GUI.matrix;
+                GUI.matrix = screenMatrix;
+                if (camera && n.Anchor && TryProject(n.Anchor.position, camera, out var plane, true))
                 {
                     float w = CardWidth(n, Mathf.Min(width-32,390));
                     float h = CardHeight(n,w);
                     float x = (plane.x*Screen.width-safe.xMin)/scale;
                     float y = (safe.yMax-plane.y*Screen.height)/scale;
                     float separation = 22f;
-                    if (TryProject(n.Anchor.position + camera.transform.right * RecoveryAirdropTrail.ArrivalRadius, camera, out var edge))
-                        separation += Mathf.Abs(edge.x-plane.x)*Screen.width/scale;
-                    float left = x+separation+w <= width-8 ? x+separation : x-separation-w;
-                    var rect = new Rect(Mathf.Clamp(left,8,width-w-8), Mathf.Clamp(y-h*.5f,8,height-h-8),w,h);
+                    bool broadcast = broadcastFrame >= 0 && broadcastFrame >= Time.frameCount - 1;
+                    var right = broadcast ? broadcastRight : camera.transform.right;
+                    var projection = broadcast ? broadcastProjection : viewFrame >= 0 && viewFrame >= Time.frameCount - 1
+                        ? worldToClip : camera.projectionMatrix * camera.worldToCameraMatrix;
+                    var tip = n.Anchor.position + right * RecoveryAirdropTrail.ArrivalRadius;
+                    var clip = projection * new Vector4(tip.x, tip.y, tip.z, 1);
+                    if (clip.w > .001f)
+                        separation += .5f * Mathf.Abs(.5f + .5f * clip.x / clip.w - plane.x) * Screen.width / scale;
+                    float rightRoom = width - 8 - x - separation - w;
+                    float leftRoom = x - separation - w - 8;
+                    if (rightRoom < 0 && leftRoom > 0) n.PlaneCardOnLeft = true;
+                    else if (leftRoom < 0 && rightRoom > 0) n.PlaneCardOnLeft = false;
+                    float left = n.PlaneCardOnLeft ? x-separation-w : x+separation;
+                    var target = new Vector2(Mathf.Clamp(left,8,width-w-8), Mathf.Clamp(y-h*.5f,8,height-h-8));
+                    var point = n.PlaneCardPosition.HasValue
+                        ? Vector2.Lerp(n.PlaneCardPosition.Value, target, 1f - Mathf.Exp(-18f * Time.unscaledDeltaTime))
+                        : target;
+                    n.PlaneCardPosition = point;
+                    var rect = new Rect(point.x, point.y, w, h);
                     Card(rect,n.Sender,GiftCaption(n));
                     cardPositions.Add(rect);
                 }
+                else
+                {
+                    n.PlaneCardPosition = null;
+                    DrawViewportCard(n, new Vector2(.5f, .25f), width, height, false, centered: true);
+                }
+                GUI.matrix = previousCardMatrix;
                 continue;
             }
             bool overheadBadge = (n.Key == "HayRover" || n.Key == RecoveryHayCourier.GiftName || n.Key == RecoveryHayBlower.GiftName) && n.Text == DisplayName(n.Key);
-            if (overheadBadge || n.Key == "HotPotato" && n.Text == DisplayName(n.Key))
+            if (overheadBadge || n.Key == "HotPotato" && !IsHotPotatoCombo(n) && n.Text == DisplayName(n.Key))
             {
                 var badgeAnchor = overheadBadge ? n.Anchor : n.Sender.Model;
-                if (badgeAnchor && camera && badgeAnchor.gameObject.activeInHierarchy && TryProject(badgeAnchor.position, camera, out var point))
+                if (badgeAnchor && camera && badgeAnchor.gameObject.activeInHierarchy)
                 {
+                    bool tracked = n.Key != "HayRover";
+                    bool visible = TryProject(badgeAnchor.position, camera, out var point, tracked);
+                    if (!visible && !tracked) continue;
                     float w = CardWidth(n, Mathf.Min(width-32,390));
                     float h = CardHeight(n,w);
                     var rect = new Rect(Mathf.Clamp((point.x*Screen.width-safe.xMin)/scale-w*.5f,0,width-w),
                         Mathf.Clamp((safe.yMax-point.y*Screen.height)/scale-(overheadBadge ? h+3f : h*.5f),0,height-h),w,h);
-                    if (n.Courier) rect.x=Mathf.Clamp(rect.x+w*.68f,4,width-w-4);
+                    if (!visible)
+                        rect = DrawEdgePointer(badgeAnchor.position, camera, width, height, w, h);
                     Card(rect,n.Sender,GiftCaption(n));
-                    if(n.Courier && n.Courier.CanBeStruck)
+                    if(visible && n.Courier && n.Courier.CanBeStruck)
                     {
                         string words=GameLocalization.CurrentCode.StartsWith("zh") ? "别打我！" : "Don’t hit me!";
                         courierSpeech.font = small.font;
@@ -704,12 +861,25 @@ public sealed class RecoveryViewerGifts : MonoBehaviour
                 DrawAirstrike(n, camera, width, height);
                 continue;
             }
-            if (AboveGrassChanges(n)) {
+            bool belowRecords = sahurFinisher || IsHotPotatoCombo(n) || n.Key is "Yeet" or "PigParade" or "BeeSwarm" or RecoveryHayVacuum.GiftName;
+            if (belowRecords || n.Key != "StrawSahur" && AboveGrassChanges(n)) {
+                if (belowRecords)
+                    senderTop = Mathf.Max(senderTop, (RecoveryYeetCannon.RecordRowsBottom(safe) - (Screen.height - safe.yMax)) / scale + 10f);
                 float w = CardWidth(n, Mathf.Min(390, width - 32));
                 float h = CardHeight(n, w);
                 var badge = new Rect((width-w)*.5f, senderTop, w, h);
                 cardPositions.Add(badge);
-                Card(badge, n.Sender, GiftCaption(n), n.Key == "HayRain");
+                var otherCardsMatrix = GUI.matrix;
+                int previousDepth = GUI.depth;
+                if (sahurFinisher || IsHotPotatoCombo(n) || n.Key is "BeeSwarm" or RecoveryHayVacuum.GiftName) GUI.matrix = screenMatrix;
+                // Keep the sender readable over the full-screen finisher.
+                if (sahurFinisher) GUI.depth = Mathf.Min(previousDepth, -1);
+                try { Card(badge, n.Sender, GiftCaption(n), n.Key == "HayRain"); }
+                finally
+                {
+                    GUI.depth = previousDepth;
+                    GUI.matrix = otherCardsMatrix;
+                }
                 senderTop += h + 10;
                 continue;
             }
@@ -727,25 +897,19 @@ public sealed class RecoveryViewerGifts : MonoBehaviour
                 continue;
             }
             if(n.Key=="StrawSahur") {
-                if(n.Anchor && camera && TryProject(n.Anchor.position,camera,out var head)) {
+                if(n.Anchor && camera && TryProject(n.Anchor.position,camera,out var head,true)) {
                     float x=(head.x*Screen.width-safe.xMin)/scale;
                     float y=(safe.yMax-head.y*Screen.height)/scale;
                     float w=CardWidth(n,Mathf.Min(width-32,390));
                     float h=CardHeight(n,w);
-                    var badge=new Rect(Mathf.Clamp(x-w*.5f,8,width-w-8),Mathf.Max(4,y-h-4),w,h);
+                    var badge=PlaceSahurBadge(new Rect(x-w*.5f,y-h-4,w,h),safe,scale);
                     Card(badge,n.Sender,GiftCaption(n));
                     cardPositions.Add(badge);
                 }
                 continue;
             }
-            if(n.Key=="PigParade"){DrawViewportCard(n,new Vector2(.5f,.91f),width,height,false,centered:true);continue;}
-            if (n.Key == "Yeet")
-            {
-                DrawAt(n, n.Sender.Model, camera, width, height, false);
-                continue;
-            }
 
-            if (n.Key is "Jail" or "BeeSwarm" or RecoveryRapidSweep.GiftName)
+            if (n.Key is "Jail" or RecoveryRapidSweep.GiftName)
             {
                 // Keep these sender cards in front even when their world anchors leave the visible view.
                 DrawViewportCard(n, new Vector2(n.Key=="Jail" ? .67f : .5f, .64f), width, height, false, centered: n.Key!="Jail");
@@ -781,6 +945,25 @@ public sealed class RecoveryViewerGifts : MonoBehaviour
             if (box.yMax > height - 20) continue;
             cardPositions.Add(box);
             Card(box,n.Sender,GiftCaption(n));
+        }
+        // Render combo cards last and keep them in a fixed screen position.
+        GUI.matrix = screenMatrix;
+        float comboTop = 12f;
+        for (int i = notices.Count-1; i >= 0; i--)
+        {
+            var combo = notices[i];
+            if (combo.Key != "StrawSahur" || combo.ComboCount <= 1 || combo.ComboCount == 100) continue;
+            float w = CardWidth(combo,Mathf.Min(width-32,390));
+            float h = CardHeight(combo,w);
+            float x = (width-w)*.5f;
+            var badge = PlaceSahurBadge(new Rect(x,comboTop,w,h),safe,scale);
+            while (cardPositions.Exists(used => badge.Overlaps(used)))
+                badge.y = cardPositions.Find(used => badge.Overlaps(used)).yMax + 7f;
+            if (badge.yMax > height-8f)
+                badge = PlaceSahurBadge(new Rect(x,comboTop,w,h),safe,scale);
+            Card(badge,combo.Sender,GiftCaption(combo));
+            cardPositions.Add(badge);
+            comboTop = badge.yMax + 7f;
         }
         GUI.matrix=previous;
     }

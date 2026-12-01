@@ -402,7 +402,8 @@ internal sealed class RecoveryDrawPrize : MonoBehaviour
                 part.velocity=outward*radius*Random.Range(1.1f,2.4f)+Vector3.up*vy;
                 part.startLifetime=2f*vy/strawGravity;
             }
-            (straw?strawBurst:dustBurst).Emit(part,1);
+            if (straw) HayVisualBudget.Emit(strawBurst, part, 1);
+            else dustBurst.Emit(part, 1);
         }
     }
     IEnumerator Bomb(Vector3 from,Vector3 to){
@@ -415,6 +416,8 @@ internal sealed class RecoveryDrawPrize : MonoBehaviour
         float effectRadius=originalRadius*3f;
         int cleared=farm.RemoveHaySphereServer(to,clearRadius,host.OwnerClientId);
         removed+=cleared;
+        if (kind == 4 && farm.IsServer)
+            LivingExplosionDamage.ApplyFarmPrizeServer(farm.gameObject.scene, to, originalRadius);
         Vector3 burst=to+Vector3.up*.25f;
         GameplayEventSfx.PlayWorld(GameplaySfxEvent.Explosion,burst,volumeScale:.42f);
         ExplosionFlashPresentation.PlayAirstrikeAccent(burst,effectRadius*.64f);

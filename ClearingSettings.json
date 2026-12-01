@@ -1,5 +1,5 @@
 {
-  "cumulativeThresholds": [840000, 3300000, 5000000, 15400000, 22300000, 36700000],
+  "cumulativeThresholds": [650000, 2500000, 3900000, 11900000, 17200000, 28300000],
   "likesPerDraw": 300,
   "rentalMinutes": 3,
   "rarityPoints": [1, 5, 15, 50]

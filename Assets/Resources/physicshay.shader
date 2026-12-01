@@ -35,7 +35,7 @@ SubShader {
    uint seed=HayHash(((cell.y*(uint)_PhysHayGrid.x+cell.x)*32+blade%slots)^(uint)_PhysHayStraw.w);
    float height=SampleCell(cell).x; float2 grid=cell+uv; float3 normal;
    #if defined(_PHYS_HAY_STRAWS)
-    float generation=height*16.666668+HayRandom(seed+11); seed=HayHash(seed+(uint)floor(generation)*2654435761u);
+    float generation=HayRandom(seed+11); seed=HayHash(seed+(uint)floor(generation)*2654435761u);
     grid=cell+float2(HayRandom(seed+1),HayRandom(seed+2));
    #endif
    float2 surface=Surface(grid,normal); float3 pos=_PhysHayOrigin.xyz+float3(grid.x*_PhysHayOrigin.w,surface.x+surface.y,grid.y*_PhysHayOrigin.w);

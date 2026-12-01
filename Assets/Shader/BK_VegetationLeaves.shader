@@ -38,45 +38,46 @@ Shader "BK/VegetationLeaves" {
 		[HideInInspector] [NoScaleOffset] unity_LightmapsInd ("unity_LightmapsInd", 2DArray) = "" {}
 		[HideInInspector] [NoScaleOffset] unity_ShadowMasks ("unity_ShadowMasks", 2DArray) = "" {}
 	}
-	//DummyShaderTextExporter
-	SubShader{
-		Tags { "RenderType" = "Opaque" }
-		LOD 200
+	SubShader {
+        Tags { "Queue"="AlphaTest" "RenderType"="TransparentCutout" }
+        Pass {
+            Name "FoliageCutout"
+            Cull Off
+            HLSLPROGRAM
+            #pragma vertex Vert
+            #pragma fragment Frag
+            #pragma multi_compile_instancing
+            #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
+            TEXTURE2D(_Diffuse);
+            SAMPLER(sampler_Diffuse);
+            CBUFFER_START(UnityPerMaterial)
+                float4 _Diffuse_ST;
+                half4 _MainColor;
+                half _AlphaCutoff;
+            CBUFFER_END
 
-		Pass
-		{
-			HLSLPROGRAM
-			#pragma vertex vert
-			#pragma fragment frag
-
-			float4x4 unity_ObjectToWorld;
-			float4x4 unity_MatrixVP;
-
-			struct Vertex_Stage_Input
-			{
-				float4 pos : POSITION;
-			};
-
-			struct Vertex_Stage_Output
-			{
-				float4 pos : SV_POSITION;
-			};
-
-			Vertex_Stage_Output vert(Vertex_Stage_Input input)
-			{
-				Vertex_Stage_Output output;
-				output.pos = mul(unity_MatrixVP, mul(unity_ObjectToWorld, input.pos));
-				return output;
-			}
-
-			float4 frag(Vertex_Stage_Output input) : SV_TARGET
-			{
-				return float4(1.0, 1.0, 1.0, 1.0); // RGBA
-			}
-
-			ENDHLSL
-		}
-	}
-	Fallback "Hidden/Shader Graph/FallbackError"
-	//CustomEditor "UnityEditor.ShaderGraphLitGUI"
+            struct Attributes {
+                float3 positionOS : POSITION;
+                float2 uv : TEXCOORD0;
+                UNITY_VERTEX_INPUT_INSTANCE_ID
+            };
+            struct Varyings {
+                float4 positionCS : SV_POSITION;
+                float2 uv : TEXCOORD0;
+            };
+            Varyings Vert(Attributes input) {
+                UNITY_SETUP_INSTANCE_ID(input);
+                Varyings output;
+                output.positionCS = TransformObjectToHClip(input.positionOS);
+                output.uv = TRANSFORM_TEX(input.uv, _Diffuse);
+                return output;
+            }
+            half4 Frag(Varyings input) : SV_Target {
+                half4 leaf = SAMPLE_TEXTURE2D(_Diffuse, sampler_Diffuse, input.uv);
+                clip(leaf.a - _AlphaCutoff);
+                return half4(leaf.rgb * _MainColor.rgb, 1);
+            }
+            ENDHLSL
+        }
+    }
 }

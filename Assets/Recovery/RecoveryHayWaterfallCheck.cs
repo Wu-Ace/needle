@@ -115,7 +115,7 @@ public sealed class RecoveryHayWaterfallCheck : MonoBehaviour
                 var trail=FindFirstObjectByType<RecoveryAirdropTrail>();
                 if(!trail && samples>0)break;
                 if(!trail || !trail.enabled)continue;
-                var system=trail.GetComponent<ParticleSystem>();
+                var system=trail.GetComponentInChildren<ParticleSystem>();
                 var plane = GameObject.Find("Airdrop aircraft");
                 sawApproach |= plane && system && system.particleCount == 0;
                 if (plane && Vector3.ProjectOnPlane(plane.transform.position - peak, Vector3.up).magnitude < 4f)

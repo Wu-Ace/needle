@@ -29,6 +29,7 @@ namespace NeedleInAHaystack.Gameplay
 			public int Spare;
 
 			public MeshCollider Collider;
+            public Mesh CutSurface;
 
 			public Mesh Building => Meshes[Spare];
 		}
@@ -361,6 +362,87 @@ namespace NeedleInAHaystack.Gameplay
             }
         }
 
+        private Material cutMaterial;
+        private readonly List<Vector3> cutVertices = new();
+        private readonly List<Vector2> cutHeights = new();
+        private readonly List<int> cutIndices = new();
+
+        private void AddOuterFace(int x, int z, Vector3 outward)
+        {
+            int cell = field.CellIndex(x, z);
+            float depth = field.FloorDepth(cell);
+            if (depth < .03f) return;
+            float half = HayHeightfield.CellSize * .5f;
+            Vector3 mid = field.CellCenter(x, z) + outward * half;
+            Vector3 along = Vector3.Cross(Vector3.up, outward) * half;
+            AddCollisionQuad(mid - along, mid + along, mid + along + Vector3.up * depth,
+                mid - along + Vector3.up * depth);
+        }
+
+        private void UpdateCutSurface(Chunk chunk, int firstVertex, int firstIndex)
+        {
+            if (firstIndex == triangles.Count)
+            {
+                if (chunk.CutSurface) chunk.CutSurface.Clear();
+                return;
+            }
+            if (!cutMaterial)
+            {
+                var shader = Resources.Load<Shader>("LayeredFarmPackedHay");
+                if (!shader || !shader.isSupported) return;
+                cutMaterial = new Material(shader) { hideFlags = HideFlags.HideAndDontSave };
+                var farm = HaystackDirector.ActiveLocalDirector;
+                if (farm)
+                {
+                    var look = farm.PhysicsStrawLook;
+                    cutMaterial.SetColor("_HayBaseColor", look.Base);
+                    cutMaterial.SetColor("_HayTipColor", look.Tip);
+                    cutMaterial.SetColor("_HayDarkColor", look.Dark);
+                    cutMaterial.SetVector("_PhysHayStraw", look.Parameters);
+                    cutMaterial.SetFloat("_HayPileHeight", look.PileHeight);
+                }
+            }
+            if (!chunk.CutSurface)
+            {
+                chunk.CutSurface = new Mesh { name = "Exposed packed hay", hideFlags = HideFlags.HideAndDontSave };
+                chunk.CutSurface.MarkDynamic();
+                chunk.GameObject.AddComponent<MeshFilter>().sharedMesh = chunk.CutSurface;
+                chunk.GameObject.AddComponent<MeshRenderer>().sharedMaterial = cutMaterial;
+            }
+            cutVertices.Clear();
+            cutIndices.Clear();
+            cutHeights.Clear();
+            // The straw shader scatters a bounded number of blades per triangle.
+            // Split tall faces for even coverage, keeping the collision mesh coarse.
+            for (int i = firstVertex; i < vertices.Count; i += 4)
+            {
+                Vector3 a = vertices[i], b = vertices[i+1], c = vertices[i+2], d = vertices[i+3];
+                Vector3 normal = Vector3.Cross(b-a, d-a).normalized;
+                Vector3 offset = normal * .012f;
+                // Split faces belong to a single field column.
+                float ground = field.GroundHeight((a+b+c+d)*.25f);
+                int strips = Mathf.Clamp(Mathf.CeilToInt(Mathf.Max((d-a).magnitude, (c-b).magnitude) / .2f), 1, 96);
+                for (int j = 0; j < strips; j++)
+                {
+                    float low = j / (float)strips, high = (j+1) / (float)strips;
+                    int v = cutVertices.Count;
+                    cutVertices.Add(Vector3.Lerp(a,d,low) + offset);
+                    cutVertices.Add(Vector3.Lerp(b,c,low) + offset);
+                    cutVertices.Add(Vector3.Lerp(b,c,high) + offset);
+                    cutVertices.Add(Vector3.Lerp(a,d,high) + offset);
+                    for (int corner = v; corner < v+4; corner++)
+                        cutHeights.Add(new Vector2(cutVertices[corner].y - ground, 0f));
+                    cutIndices.Add(v); cutIndices.Add(v+1); cutIndices.Add(v+2);
+                    cutIndices.Add(v); cutIndices.Add(v+2); cutIndices.Add(v+3);
+                }
+            }
+            chunk.CutSurface.indexFormat = cutVertices.Count > 65535
+                ? UnityEngine.Rendering.IndexFormat.UInt32 : UnityEngine.Rendering.IndexFormat.UInt16;
+            chunk.CutSurface.Clear();
+            chunk.CutSurface.SetVertices(cutVertices);
+            chunk.CutSurface.SetUVs(0, cutHeights);
+            chunk.CutSurface.SetTriangles(cutIndices, 0);
+        }
         private bool BuildChunk(int chunk)
 		{
 			int num = 32;
@@ -395,6 +477,15 @@ namespace NeedleInAHaystack.Gameplay
                 int d = c + 1;
                 triangles.Add(a); triangles.Add(d); triangles.Add(b);
                 triangles.Add(a); triangles.Add(c); triangles.Add(d);
+            }
+            int firstCutVertex = vertices.Count;
+            int firstCutIndex = triangles.Count;
+            for (int i = 0; i < num; i++)
+            {
+                if (num2 == 0) AddOuterFace(0, num3 + i, Vector3.left);
+                if (num2 + num == width) AddOuterFace(width - 1, num3 + i, Vector3.right);
+                if (num3 == 0) AddOuterFace(num2 + i, 0, Vector3.back);
+                if (num3 + num == width) AddOuterFace(num2 + i, width - 1, Vector3.forward);
             }
             AddRoofCollision(num2, num3);
             Chunk chunk2 = chunks[chunk];
@@ -439,6 +530,7 @@ namespace NeedleInAHaystack.Gameplay
 			chunk2.GameObject.transform.SetPositionAndRotation(Vector3.zero, Quaternion.identity);
 			chunk2.GameObject.transform.localScale = InverseScale(base.transform.lossyScale);
 			
+            UpdateCutSurface(chunk2, firstCutVertex, firstCutIndex);
             Mesh building = chunk2.Building;
 			building.Clear();
 			building.SetVertices(vertices);
@@ -501,7 +593,8 @@ namespace NeedleInAHaystack.Gameplay
 					{
 						continue;
 					}
-					Mesh[] meshes = chunk.Meshes;
+					if (chunk.CutSurface) Object.Destroy(chunk.CutSurface);
+                    Mesh[] meshes = chunk.Meshes;
 					foreach (Mesh mesh in meshes)
 					{
 						if (mesh != null)
@@ -527,7 +620,8 @@ namespace NeedleInAHaystack.Gameplay
 			Release();
 
 
-			if (material != null)
+			if (cutMaterial) Object.Destroy(cutMaterial);
+            if (material != null)
 			{
 				Object.Destroy(material);
 			}

@@ -1830,21 +1830,51 @@ namespace NeedleInAHaystack.Gameplay
 			}
 		}
 
-		internal void AddPackedRidge(IReadOnlyList<(int cell, int units)> columns, long requestedUnits, int pieces)
+		private int RoomForDeposit(int cell)
+        {
+            int gap = openings.TryGetValue(cell, out var opening) ? opening.gap : 0;
+            return int.MaxValue - units[cell] - gap;
+        }
+
+        // Keep the column format compatible with existing saves. Move excess volume
+        // into other writable columns before a local 32-bit column could overflow.
+        private long SpreadExcessUnits(long excess, int start, bool looseHay)
+        {
+            long left = excess;
+            int cell = start;
+            for (int i = 0; left > 0 && i < units.Length; i++)
+            {
+                if (!IsBlocked(cell))
+                {
+                    int accepted = (int)Math.Min(left, RoomForDeposit(cell));
+                    if (looseHay) AddLoose(cell, accepted);
+                    else ChangeUnits(cell, accepted);
+                    left -= accepted;
+                }
+                if (++cell == units.Length) cell = 0;
+            }
+            return excess - left;
+        }
+
+        internal void AddPackedRidge(IReadOnlyList<(int cell, int units)> columns, long requestedUnits, int pieces)
 		{
 			long available = (long)pieces * UnitsPerPiece;
 			long weight = 0;
 			long distributed = 0;
+            long excess = 0;
 			foreach (var column in columns)
 			{
 				weight += column.units;
 				long target = weight == requestedUnits ? available : (long)((double)weight * available / requestedUnits);
-				int added = (int)(target - distributed);
+				long share = target - distributed;
+                int added = (int)Math.Min(share, RoomForDeposit(column.cell));
+                excess += share - added;
 				// AirDrop deposits an already shaped, packed ridge.
 				ChangeUnits(column.cell, added);
 				distributed = target;
 			}
-			TotalUnits += distributed;
+			TotalUnits += distributed - excess;
+            if (excess > 0) TotalUnits += SpreadExcessUnits(excess, columns[0].cell, false);
 		}
 
 		public void AddPieces(Vector3 world, float radius, int pieces)
@@ -1878,11 +1908,16 @@ namespace NeedleInAHaystack.Gameplay
 			if (list.Count != 0)
 			{
 				long num4 = (long)pieces * 64L;
+                long excess = 0;
 				for (int k = 0; k < list.Count; k++)
 				{
-					AddLoose(list[k], (int)(num4 / list.Count + ((k < num4 % list.Count) ? 1 : 0)));
+					long share = num4 / list.Count + (k < num4 % list.Count ? 1 : 0);
+                    int accepted = (int)Math.Min(share, RoomForDeposit(list[k]));
+                    AddLoose(list[k], accepted);
+                    excess += share - accepted;
 				}
-				TotalUnits += num4;
+				TotalUnits += num4 - excess;
+                if (excess > 0) TotalUnits += SpreadExcessUnits(excess, list[0], true);
 			}
 		}
 
@@ -1912,7 +1947,7 @@ namespace NeedleInAHaystack.Gameplay
 			{
 				if (units[j] > 0 && !IsBlocked(j))
 				{
-					int num4 = (int)Math.Min(int.MaxValue - units[j], units[j] * num / num2);
+					int num4 = (int)Math.Min(RoomForDeposit(j), (double)units[j] * num / num2);
 					if (num4 > 0)
 					{
 						ChangeUnits(j, num4);
@@ -1922,17 +1957,17 @@ namespace NeedleInAHaystack.Gameplay
 				}
 			}
 			int num5 = 0;
-			while (num3 < num)
+			while (num3 < num && num5 < units.Length)
 			{
-				if (units[num5] > 0 && !IsBlocked(num5))
+				if (units[num5] > 0 && !IsBlocked(num5) && RoomForDeposit(num5) > 0)
 				{
 					ChangeUnits(num5, 1);
 					EnqueueWithNeighbors(num5);
 					num3++;
 				}
-				num5 = (num5 + 1) % units.Length;
+				num5++;
 			}
-			TotalUnits += num;
+			TotalUnits += num3 + SpreadExcessUnits(num - num3, 0, false);
 		}
 
 		private void AddLoose(int cell, int amount)
@@ -2473,11 +2508,20 @@ namespace NeedleInAHaystack.Gameplay
 			return 0;
 		}
 
-		private void ChangeUnits(int cell, int delta)
+		internal int GiftPeak;
+        internal string PeakHolder;
+        internal RecoveryViewerGifts.Sender Contributor;
+
+        private void ChangeUnits(int cell, int delta)
 		{
 			if (delta != 0)
 			{
 				units[cell] += delta;
+                if (delta > 0 && Contributor != null)
+                {
+                    int height = Mathf.RoundToInt(HeightAt(cell) * 10f);
+                    if (height > GiftPeak) { GiftPeak = height; PeakHolder = Contributor.Name; }
+                }
                 if(openings.TryGetValue(cell,out var cut) && units[cell]<=cut.floor) openings.Remove(cell);
 				MarkDirty(cell);
 				NoteReplicaChange(cell);

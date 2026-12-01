@@ -7,7 +7,7 @@ namespace NeedleInAHaystack
 {
 	public sealed class BuildVersionLabel : MonoBehaviour
 	{
-		public const string WindowsReleaseVersion = "1.1.3";
+		public const string WindowsReleaseVersion = "1.1.18";
 		public const string RootName = "Build Version Overlay";
 
 		public const string LabelName = "Build Version Label";

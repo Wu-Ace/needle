@@ -466,7 +466,8 @@ namespace NeedleInAHaystack.Gameplay
 			{
 				if (hotPotato)
 				{
-                    RecoveryGiftPanel.BindPotato(buriedFindItem.transform);
+                    var sender = RecoveryGiftPanel.BindPotato(buriedFindItem.transform);
+                    if (sender != null) sender.Model = buriedFindItem.transform;
                     if(buriedFindItem is ExplosiveFindItemBase hotBomb) hotBomb.hotPotatoAccent=true;
 					var visual = buriedFindItem.transform.Find("Visual");
 					if (visual != null)
@@ -496,8 +497,7 @@ namespace NeedleInAHaystack.Gameplay
                             foreach (var collider in visual.GetComponentsInChildren<Collider>(true))
                                 if (!collider.isTrigger) collider.enabled = false;
                         }
-                        if (global::RecoveryGiftPanel.OriginalGift == "HotPotato" &&
-                            global::RecoveryGiftPanel.OriginalSender is global::RecoveryViewerGifts.Sender sender)
+                        if (sender != null)
                         {
                             var badge = new GameObject("Hot Potato sender anchor").transform;
                             badge.SetParent(visual, false);

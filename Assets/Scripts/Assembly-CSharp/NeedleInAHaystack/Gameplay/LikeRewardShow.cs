@@ -146,7 +146,8 @@ namespace NeedleInAHaystack.Gameplay
                 GameplayVfxRouter.PlayScaled(GameplayVfxEvent.ExplosionDebris,at,Vector3.up,1,1);
                 const float blastRadius = 2.8f;
                 RemoveHayCapsuleServer(at-Vector3.up,at+Vector3.up,blastRadius,player.OwnerClientId);
-                PlayerVitals.ApplyChestBlastServer(gameObject.scene, at, blastRadius);
+                PlayerVitals.ApplyLethalBlastServer(gameObject.scene, at, blastRadius);
+                LivingExplosionDamage.ApplyFarmPrizeServer(gameObject.scene, at, blastRadius);
             }
             Destroy(visual.gameObject);
         }

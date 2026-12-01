@@ -316,12 +316,27 @@ namespace NeedleInAHaystack.Gameplay
 				Fail("Game scene loaded without its HaystackDirector.");
 				yield break;
 			}
+			yield return new WaitForEndOfFrame();
 			Material sky = RenderSettings.skybox;
-			if (sky == null || sky.shader == null || sky.shader.name != "Needle/Independent Farm Sky"
-				|| sky.GetTexture("_MainTex") == null)
+			var art = UnityEngine.Object.FindFirstObjectByType<RecoveryArt>();
+			bool winter = art != null && art.IsActiveWinterSky(sky);
+			bool supported = sky != null && sky.shader != null && sky.shader.isSupported;
+			bool valid = supported && (winter
+				? sky.HasProperty("_SkySaturation") && Mathf.Approximately(sky.GetFloat("_SkySaturation"), 1.38f)
+				: sky.shader.name == "Needle/Independent Farm Sky" && sky.HasProperty("_MainTex") && sky.GetTexture("_MainTex") != null);
+			if (!valid)
 			{
-				Fail("Game scene loaded without its independent sky and cloud texture.");
+				Fail($"Invalid active farm sky. Material={sky?.name}, shader={sky?.shader?.name}, winter={winter}.");
 				yield break;
+			}
+			Debug.Log($"[Farm sky] Material={sky.name}, shader={sky.shader.name}, winter={winter}");
+			string[] args = Environment.GetCommandLineArgs();
+			int capture = Array.IndexOf(args, "-needleFarmScreenshot");
+			if (capture >= 0 && capture + 1 < args.Length)
+			{
+				Texture2D frame = ScreenCapture.CaptureScreenshotAsTexture();
+				File.WriteAllBytes(args[capture + 1], frame.EncodeToPNG());
+				Destroy(frame);
 			}
 			if (!AuthoredMapBuildSnapshot.WriteWhenRequested(haystackDirector.gameObject.scene))
 			{

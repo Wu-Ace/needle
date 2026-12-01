@@ -21,7 +21,6 @@ public sealed class RecoveryWorldHayRain : MonoBehaviour
     Terrain[] terrains;
     Bounds[] terrainBounds;
     ParticleSystem system, farSystem;
-    Mesh cluster;
     float started,duration;
     float RainEnd => duration-1.55f;
     Vector3 fallback;
@@ -52,11 +51,14 @@ public sealed class RecoveryWorldHayRain : MonoBehaviour
         system = CreateParticles(gameObject, straw, material, NearVisuals);
         var distant = new GameObject("Distant straw clusters");
         distant.transform.SetParent(transform, false);
-        cluster = Instantiate(straw);
-        farSystem = CreateParticles(distant, cluster, material, FarVisuals);
+        farSystem = CreateParticles(distant, straw, material, FarVisuals);
         arrivals = new List<Landing>[Mathf.Max(1,Mathf.FloorToInt(RainEnd * 30f))];
+    }
+    internal void StartRain()
+    {
+        system.Play();system.Pause();
+        farSystem.Play();farSystem.Pause();
         started = Time.unscaledTime;
-        SeedBatch();
         Refresh();
     }
     static ParticleSystem CreateParticles(GameObject owner, Mesh mesh, Material material, int capacity)
@@ -77,7 +79,7 @@ public sealed class RecoveryWorldHayRain : MonoBehaviour
         renderer.shadowCastingMode = ShadowCastingMode.Off;
         renderer.receiveShadows = false;
         renderer.alignment = ParticleSystemRenderSpace.World;
-        ps.Play(); ps.Pause();
+        main.playOnAwake=false;
         return ps;
     }
     internal static Mesh MakeCluster()
@@ -99,9 +101,10 @@ public sealed class RecoveryWorldHayRain : MonoBehaviour
         mesh.RecalculateNormals();
         return mesh;
     }
-    void SeedBatch()
+    internal void PrepareDrops()
     {
         int end = Mathf.Min(seeded + 256, NearCapacity + FarCapacity);
+        double deadline=Time.realtimeSinceStartupAsDouble+.00065;
         for (; seeded < end; seeded++)
         {
             int i = seeded;
@@ -138,10 +141,10 @@ public sealed class RecoveryWorldHayRain : MonoBehaviour
                 }
             }
             if (draw) visible.Add(drop);
+            if((seeded & 7)==7 && Time.realtimeSinceStartupAsDouble>=deadline){seeded++;break;}
         }
     }
     internal bool FinishedLanding => nextBucket == arrivals.Length;
-    void OnDestroy() { if (cluster) Destroy(cluster); }
     static bool TrySampleTerrain(ref Vector3 point, Terrain[] terrains, Bounds[] bounds) => TrySampleTerrain(ref point,terrains,bounds,out _);
     static bool TrySampleTerrain(ref Vector3 point, Terrain[] terrains, Bounds[] bounds,out int tile)
     {
@@ -156,9 +159,10 @@ public sealed class RecoveryWorldHayRain : MonoBehaviour
         tile=-1;return false;
     }
 
+    readonly HayVisualBudget.Flights visualFlights = new();
     void LateUpdate()
     {
-        if (seeded < NearCapacity + FarCapacity && Time.unscaledTime-started<RainEnd) SeedBatch();
+        if (seeded < NearCapacity + FarCapacity && Time.unscaledTime-started<RainEnd) PrepareDrops();
         if (Time.unscaledTime >= nextRefresh) Refresh();
     }
     public void Refresh()
@@ -179,6 +183,7 @@ public sealed class RecoveryWorldHayRain : MonoBehaviour
                 foreach(var landing in entries) bed.Land(landing.Point,landing.Tilt,landing.Color,landing.Normal);
             arrivals[nextBucket++] = null;
         }
+        visualFlights.Begin(this);
         NearCount=FarCount=0;
         var mouth=portal+(RiftMouth.Current?RiftMouth.Current.Lift:Vector3.zero);
         float visibleFraction=Mathf.Lerp(2,100,Mathf.Pow(Mathf.Clamp01(elapsed/(duration*.78f)),1.65f));
@@ -188,6 +193,7 @@ public sealed class RecoveryWorldHayRain : MonoBehaviour
             if(i%100>visibleFraction)continue; var d=visible[i];float age=elapsed+d.Phase;if(age<0)continue;float cycle=Mathf.Floor(age/d.Life);
             int landingCycle = d.LandingCycle;
             if (cycle * d.Life - d.Phase >= duration) continue;
+            if (!visualFlights.Show(i, (int)cycle)) continue;
             float t=(age-cycle*d.Life)/d.Life;bool near=i<NearVisuals;
             var landing=d.HasLanding?d.Landing:d.Seed;
             var offset=Vector3.ProjectOnPlane(d.Seed-fallback,Vector3.up);
@@ -200,6 +206,7 @@ public sealed class RecoveryWorldHayRain : MonoBehaviour
             p.startSize=d.Size*.58f*Mathf.Min(1,(1-t)*12);p.rotation3D=new Vector3(d.Tilt+t*200,d.Tilt-t*180,t*240);
             p.startColor=d.Color;p.startLifetime=d.Life;p.remainingLifetime=d.Life*(1-t);
         }
+        visualFlights.End();
         system.SetParticles(nearParticles,NearCount);
         farSystem.SetParticles(farParticles,FarCount);
     }

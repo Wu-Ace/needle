@@ -48,7 +48,7 @@ public sealed class RecoveryArt:MonoBehaviour
  {
   string key=slot+"/"+tint.ToString();if(machineMaterials.TryGetValue(key,out var material))return material;
   Color color=slot=="Working"?new Color(.09f,.11f,.10f):slot=="Trim"?new Color(.84f,.76f,.54f):slot=="Accent"?new Color(.83f,.37f,.09f):new Color(.045f,.25f,.27f);
-  material=new Material(Shader.Find("Universal Render Pipeline/Lit"));material.name="Original factory "+slot;material.color=color*tint;material.SetFloat("_Smoothness",.32f);material.SetFloat("_Metallic",slot=="Working"?.25f:.08f);machineMaterials[key]=material;return material;
+  material=new Material(RecoveryShaderMigration.SurfaceShader);material.name="Original factory "+slot;material.color=color*tint;material.SetFloat("_Smoothness",.32f);material.SetFloat("_Metallic",slot=="Working"?.25f:.08f);machineMaterials[key]=material;return material;
  }
  public static string PayloadPath=>Path.Combine(RuntimeFolder,"ReplacementPayload");
  readonly HashSet<int> seen=new HashSet<int>();
@@ -56,6 +56,7 @@ public sealed class RecoveryArt:MonoBehaviour
  int savedRows;
  Material sky;
  Material previewSky;
+ internal bool IsActiveWinterSky(Material material) => previewSky && material == previewSky;
  readonly List<Renderer> retiredSky=new List<Renderer>();
  readonly HashSet<int> terrainSeen=new HashSet<int>();
  public static void Install(GameObject host)
@@ -178,7 +179,7 @@ public sealed class RecoveryArt:MonoBehaviour
 #if UNITY_EDITOR
     var source=UnityEditor.AssetDatabase.GetAssetPath(old.shader);
     if(!File.Exists(source)||!File.ReadAllText(source).Contains("DummyShaderTextExporter"))continue;
-    var shader=Shader.Find("Universal Render Pipeline/Lit");if(!shader)continue;
+    var shader=RecoveryShaderMigration.SurfaceShader;if(!shader)continue;
     var copy=new Material(old){shader=shader,name=old.name+" (editor surface)"};
     if(old.HasProperty("_Color"))copy.SetColor("_BaseColor",old.GetColor("_Color"));
     if(old.HasProperty("_MainTex"))copy.SetTexture("_BaseMap",old.GetTexture("_MainTex"));

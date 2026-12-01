@@ -11,7 +11,7 @@ namespace NeedleInAHaystack.Gameplay
     {
         [Serializable] internal sealed class ClearingSettings
         {
-            public int[] cumulativeThresholds = {840000, 3300000, 5000000, 15400000, 22300000, 36700000};
+            public int[] cumulativeThresholds = {650000, 2500000, 3900000, 11900000, 17200000, 28300000};
             public int likesPerDraw = 2000;
             public float rentalMinutes = 3;
             public int[] rarityPoints = {1, 5, 15, 50};
@@ -120,7 +120,7 @@ namespace NeedleInAHaystack.Gameplay
                 : RecoveryAudienceEvents.Local($"{goal} viewers sent gifts and unlocked your spin!", $"送礼人数满 {goal} 人，你获得了一次抽奖机会！", $"送禮人數滿 {goal} 人，你獲得了一次抽獎機會！", $"أرسل {goal} مشاهدًا هدايا فربحت دورة!", $"{goal} צופים שלחו מתנות וזיכו אותך בסיבוב!");
         }
         const float PlayerHarvestWidthScale = 3f;
-        internal const int ChestLikeGoal = 150;
+        internal const int ChestLikeGoal = 300;
         internal int ChestLikeProgress => eggChestLikes;
         internal int WheelProgress => likeRemainder;
         internal int WheelCooldown => (int)Math.Min(120,Math.Max(0,(wheelReadyUtcMs-DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()+999)/1000));
@@ -208,6 +208,8 @@ namespace NeedleInAHaystack.Gameplay
             clearingTier = Mathf.Clamp(save?.clearingUnlockedTier ?? 0,0,progressionTools.Length-1);
             ResetEggActivity();
             RestoreFarmNeedleChests(save);
+            initialOrdinaryChestsPlaced = Mathf.Clamp(save?.initialOrdinaryChestsPlaced ?? 0, 0, InitialOrdinaryChestCount);
+            nextInitialChestAttempt = 0f;
             bool timedLayout=save?.timedDigChests==true;
             naturalChests=timedLayout ? save.naturalChestCount : 0;
             waitingChests=timedLayout ? save.waitingLikeChests : Mathf.Clamp((int)Math.Min(36,save?.waitingLikeChests??0)-(save?.naturalChestCount??0),0,6);
@@ -338,7 +340,7 @@ namespace NeedleInAHaystack.Gameplay
             var caption=new GameObject("Likes").AddComponent<TextMesh>();
             caption.transform.SetParent(visual,false);
             caption.transform.localPosition=Vector3.up*4f;
-            caption.text="150 likes.";
+            caption.text="300 likes.";
             caption.anchor=TextAnchor.MiddleCenter;
             caption.fontSize=64;
             caption.characterSize=.09f;
@@ -419,6 +421,36 @@ namespace NeedleInAHaystack.Gameplay
                         hayChance=Mathf.Lerp(.85f,.25f,Mathf.Clamp01(Vector3.Distance(pos+Vector3.up*.43f,needle)/(2*DomeRadius)));
             return UnityEngine.Random.value<hayChance?2:UnityEngine.Random.Range(0,2);
         }
+        const int InitialOrdinaryChestCount = 20;
+        int initialOrdinaryChestsPlaced;
+        float nextInitialChestAttempt;
+
+        void PlaceInitialOrdinaryChests()
+        {
+            if (initialOrdinaryChestsPlaced >= InitialOrdinaryChestCount || waitingChests >= MaxVisibleChests ||
+                restoringRun || Phase != HayRunPhase.Searching || Time.time < nextInitialChestAttempt) return;
+
+            nextInitialChestAttempt = Time.time + 1f;
+            for (int attempt = 0; attempt < 80 && initialOrdinaryChestsPlaced < InitialOrdinaryChestCount &&
+                waitingChests < MaxVisibleChests; attempt++)
+            {
+                Vector2 offset = UnityEngine.Random.insideUnitCircle * DomeRadius;
+                Vector3 position = DomeCenterWorld + new Vector3(offset.x, 0f, offset.y);
+                if (!TryFarmChestColumn(position, out float floor, out _)) continue;
+                float highestBase = MinChestSurface(position) - 1.1f;
+                if (highestBase < floor) continue;
+                position.y = UnityEngine.Random.Range(Mathf.Max(floor, highestBase - 1.5f), highestBase);
+                if (buriedChests.Exists(c => (c.model.position - position).sqrMagnitude < 2.25f) ||
+                    farmNeedleChests.Exists(c => (c.model.position - position).sqrMagnitude < 2.25f)) continue;
+
+                PlaceBuriedChest(position, RollChest(position), false, timedDig: true);
+                initialOrdinaryChestsPlaced++;
+                naturalChests++;
+                waitingChests++;
+                MarkRunDirty();
+            }
+        }
+
         int visibleChestsToPlace;
         void PlaceVisibleChest(PhysicsPlayerController player){
             if(visibleChestsToPlace==0 || !player.AcceptGameplayInput || waitingChests>=MaxVisibleChests)return;
@@ -463,6 +495,7 @@ namespace NeedleInAHaystack.Gameplay
                 return;
             }
             PlaceVisibleChest(player);
+            PlaceInitialOrdinaryChests();
             if(Time.time>=nextChestScan && buriedChests.Count<Math.Min(MaxVisibleChests,waitingChests)){
                 nextChestScan=Time.time+.04f;
                 Vector2 offset = UnityEngine.Random.insideUnitCircle * 3f;
@@ -530,7 +563,7 @@ namespace NeedleInAHaystack.Gameplay
                 float angle=i*2.4f;
                 var velocity=new Vector3(Mathf.Cos(angle),0,Mathf.Sin(angle))*speed*(.35f+.65f*(i%9)/8f);
                 velocity.y=2f+(i%7)*.55f;
-                system.Emit(new ParticleSystem.EmitParams{velocity=velocity,startSize=.33f+(i%3)*.12f,rotation=i*37f},1);
+                HayVisualBudget.Emit(system, new ParticleSystem.EmitParams{velocity=velocity,startSize=.33f+(i%3)*.12f,rotation=i*37f},1);
             }
             Destroy(effect,1.3f);
         }
@@ -541,7 +574,8 @@ namespace NeedleInAHaystack.Gameplay
                 float angle=i*2.4f;
                 Vector3 spot=at+new Vector3(Mathf.Cos(angle),0,Mathf.Sin(angle))*Mathf.Sqrt(i)*.55f;
                 spot.y=ClearingSurface(spot);
-                int added=AddGiftGroundHayServer(spot,8000,8000,out _,bundleEdge:1.1f,heapSpread:.8f,looseAsPile:true);
+                const int hayPerBurst = 40000;
+                int added=AddGiftGroundHayServer(spot,hayPerBurst,hayPerBurst,out _,bundleEdge:1.1f,heapSpread:.8f,looseAsPile:true);
                 if(added>0) ChestStrawBurst(spot,24,1.6f);
                 Debug.Log("[LikeChest] growth="+added);
                 yield return new WaitForSeconds(.12f);
@@ -713,6 +747,7 @@ namespace NeedleInAHaystack.Gameplay
                 int blown=UsesPhysicsPile ? BlowSurfaceHayServer(start,ray.direction,client,power,radius,outward*10f+Vector3.up*5f)
                     : RemoveHayCapsuleServer(start,end,radius,client);
                 if(blown>0){
+                    if (!rapid) RecoveryHayCountHud.RecordPlayerRemoval(this, blown);
                     CreditPlayerClearing(blown);
                     TrackDigChest(client,start);
                     global::RecoveryFarmTools.Impact(start,outward,tool,blown);
@@ -729,6 +764,7 @@ namespace NeedleInAHaystack.Gameplay
                 Vector3 point=contact.Midpoint;
                 int removed=DigFarmCommonHay(ray,contact,tool,power);
                 if(removed>0){
+                    RecoveryHayCountHud.RecordPlayerRemoval(this, removed);
                     CreditPlayerClearing(removed);
                     TrackDigChest(client,point);
                     RecordFarmHandGrab(client);
@@ -752,6 +788,7 @@ namespace NeedleInAHaystack.Gameplay
                 } else CreditStrand(piece);
             }
             if (sweepPieces.Count > 0) {
+                if (!rapid) RecoveryHayCountHud.RecordPlayerRemoval(this, sweepPieces.Count);
                 TrackDigChest(client,contact.Midpoint);
                 if (rapid) RapidToolImpact(sweep,player,contact.Midpoint,sweepPieces.Count);
                 if (tool == HayTool.Shovel) {
@@ -782,7 +819,7 @@ namespace NeedleInAHaystack.Gameplay
         void RapidToolImpact(global::RecoveryRapidSweep sweep, PhysicsPlayerController player, Vector3 point,int removed)
         {
             if(sweep.GiftSender!=null) sweep.GiftSender.Removed+=removed;
-            HayPullFeel.RapidSpray(player,point,Time.frameCount%2==0?1:-1);
+            HayPullFeel.RapidSpray(player,point,Time.frameCount%2==0?1:-1,sweep.ComboTier);
         }
         internal bool UsesProgressionModel(PhysicsPlayerController player, HayTool tool)
         {
@@ -888,43 +925,43 @@ namespace NeedleInAHaystack.Gameplay
         bool leavingClearingResult;
         Button pressedResultChoice;
         string resultLanguage;
-        enum FarmMessage { Found, Next, Menu, Pickup, Unlocked }
+        enum FarmMessage { Found, Next, Menu, Pickup, Unlocked, NewNeedle, RepeatNeedle }
         static readonly Dictionary<string,string[]> FarmMessages=new Dictionary<string,string[]> {
-            {"en",new[]{"Needle found!","Find the next needle","Return to main menu","Pick up needle","Unlocked"}},
-            {"zh-Hans",new[]{"找到针了！","再找下一根针","回到主菜单","拾取针","已解锁"}},
-            {"zh-Hant",new[]{"找到針了！","再找下一根針","回到主選單","撿起針","已解鎖"}},
-            {"ru",new[]{"Игла найдена!","Найти следующую иглу","В главное меню","Поднять иглу","Разблокировано"}},
-            {"es",new[]{"¡Aguja encontrada!","Buscar la siguiente aguja","Volver al menú principal","Recoger la aguja","Desbloqueado"}},
-            {"es-419",new[]{"¡Encontraste la aguja!","Buscar la siguiente aguja","Volver al menú principal","Recoger la aguja","Desbloqueado"}},
-            {"pt-BR",new[]{"Você achou a agulha!","Procurar a próxima agulha","Voltar ao menu principal","Pegar a agulha","Desbloqueado"}},
-            {"pt-PT",new[]{"Encontraste a agulha!","Procurar a próxima agulha","Voltar ao menu principal","Apanhar a agulha","Desbloqueado"}},
-            {"de",new[]{"Nadel gefunden!","Nächste Nadel suchen","Zurück zum Hauptmenü","Nadel aufheben","Freigeschaltet"}},
-            {"ja",new[]{"針を発見！","次の針を探す","メインメニューに戻る","針を拾う","装備解放"}},
-            {"fr",new[]{"Aiguille trouvée !","Chercher la prochaine aiguille","Retour au menu principal","Ramasser l’aiguille","Débloqué"}},
-            {"pl",new[]{"Znaleziono igłę!","Szukaj następnej igły","Wróć do menu głównego","Podnieś igłę","Odblokowano"}},
-            {"ko",new[]{"바늘을 찾았어요!","다음 바늘 찾기","메인 메뉴로 돌아가기","바늘 줍기","장비 잠금 해제"}},
-            {"tr",new[]{"İğne bulundu!","Sıradaki iğneyi ara","Ana menüye dön","İğneyi al","Kilit açıldı"}},
-            {"uk",new[]{"Голку знайдено!","Шукати наступну голку","До головного меню","Підняти голку","Розблоковано"}},
-            {"it",new[]{"Ago trovato!","Cerca il prossimo ago","Torna al menu principale","Raccogli l’ago","Sbloccato"}},
-            {"th",new[]{"เจอเข็มแล้ว!","ค้นหาเข็มเล่มถัดไป","กลับไปเมนูหลัก","เก็บเข็ม","ปลดล็อกแล้ว"}},
-            {"cs",new[]{"Jehla nalezena!","Hledat další jehlu","Zpět do hlavní nabídky","Zvednout jehlu","Odemčeno"}},
-            {"hu",new[]{"Megvan a tű!","Következő tű keresése","Vissza a főmenübe","Tű felvétele","Feloldva"}},
-            {"nl",new[]{"Naald gevonden!","Zoek de volgende naald","Terug naar het hoofdmenu","Naald oppakken","Ontgrendeld"}},
-            {"vi",new[]{"Đã tìm thấy kim!","Tìm cây kim tiếp theo","Về menu chính","Nhặt kim","Đã mở khóa"}},
-            {"da",new[]{"Nålen er fundet!","Find den næste nål","Tilbage til hovedmenuen","Saml nålen op","Låst op"}},
-            {"no",new[]{"Nålen er funnet!","Finn neste nål","Tilbake til hovedmenyen","Plukk opp nålen","Låst opp"}},
-            {"sv",new[]{"Nålen är hittad!","Leta efter nästa nål","Till huvudmenyn","Plocka upp nålen","Upplåst"}},
-            {"fi",new[]{"Neula löytyi!","Etsi seuraava neula","Palaa päävalikkoon","Poimi neula","Avattu"}},
-            {"ro",new[]{"Ai găsit acul!","Caută următorul ac","Înapoi la meniul principal","Ridică acul","Deblocat"}},
-            {"bg",new[]{"Иглата е намерена!","Потърси следващата игла","Към главното меню","Вземи иглата","Отключено"}},
-            {"el",new[]{"Βρέθηκε η βελόνα!","Βρες την επόμενη βελόνα","Επιστροφή στο κύριο μενού","Σήκωσε τη βελόνα","Ξεκλειδώθηκε"}},
-            {"id",new[]{"Jarum ditemukan!","Cari jarum berikutnya","Kembali ke menu utama","Ambil jarum","Terbuka"}},
-            {"ms",new[]{"Jarum ditemui!","Cari jarum seterusnya","Kembali ke menu utama","Ambil jarum","Dibuka"}},
-            {"ar",new[]{"عُثر على الإبرة!","ابحث عن الإبرة التالية","العودة إلى القائمة الرئيسية","التقط الإبرة","تم فتح المعدّة"}},
-            {"az",new[]{"İynə tapıldı!","Növbəti iynəni axtar","Əsas menyuya qayıt","İynəni götür","Kilid açıldı"}},
-            {"my",new[]{"အပ်ကို တွေ့ပြီ။","နောက်ထပ်အပ်ကို ရှာမယ်","ပင်မမီနူးသို့ ပြန်သွားမယ်","အပ်ကို ကောက်ယူပါ","အသုံးပြုနိုင်ပါပြီ"}},
-            {"he",new[]{"המחט נמצאה!","חיפוש המחט הבאה","חזרה לתפריט הראשי","להרים את המחט","הציוד נפתח"}},
-            {"hr",new[]{"Igla je pronađena!","Potraži sljedeću iglu","Povratak na glavni izbornik","Podigni iglu","Otključano"}},
+            {"en",new[]{"Needle found!","Find the next needle","Return to main menu","Pick up needle","Unlocked","Newly unlocked","Already collected, quantity +1"}},
+            {"zh-Hans",new[]{"找到针了！","再找下一根针","回到主菜单","拾取针","已解锁","新解锁","已收集过，数量加1"}},
+            {"zh-Hant",new[]{"找到針了！","再找下一根針","回到主選單","撿起針","已解鎖","新解鎖","已收集過，數量加1"}},
+            {"ru",new[]{"Игла найдена!","Найти следующую иглу","В главное меню","Поднять иглу","Разблокировано","Новая игла","Уже в коллекции, количество +1"}},
+            {"es",new[]{"¡Aguja encontrada!","Buscar la siguiente aguja","Volver al menú principal","Recoger la aguja","Desbloqueado","Nueva aguja desbloqueada","Ya en la colección, cantidad +1"}},
+            {"es-419",new[]{"¡Encontraste la aguja!","Buscar la siguiente aguja","Volver al menú principal","Recoger la aguja","Desbloqueado","Nueva aguja desbloqueada","Ya en la colección, cantidad +1"}},
+            {"pt-BR",new[]{"Você achou a agulha!","Procurar a próxima agulha","Voltar ao menu principal","Pegar a agulha","Desbloqueado","Nova agulha desbloqueada","Já na coleção, quantidade +1"}},
+            {"pt-PT",new[]{"Encontraste a agulha!","Procurar a próxima agulha","Voltar ao menu principal","Apanhar a agulha","Desbloqueado","Nova agulha desbloqueada","Já na coleção, quantidade +1"}},
+            {"de",new[]{"Nadel gefunden!","Nächste Nadel suchen","Zurück zum Hauptmenü","Nadel aufheben","Freigeschaltet","Neu freigeschaltet","Bereits gesammelt, Anzahl +1"}},
+            {"ja",new[]{"針を発見！","次の針を探す","メインメニューに戻る","針を拾う","装備解放","新しく解放！","収集済み、所持数＋1"}},
+            {"fr",new[]{"Aiguille trouvée !","Chercher la prochaine aiguille","Retour au menu principal","Ramasser l’aiguille","Débloqué","Nouvelle aiguille débloquée","Déjà en collection, quantité +1"}},
+            {"pl",new[]{"Znaleziono igłę!","Szukaj następnej igły","Wróć do menu głównego","Podnieś igłę","Odblokowano","Odblokowano nową igłę","Już w kolekcji, liczba +1"}},
+            {"ko",new[]{"바늘을 찾았어요!","다음 바늘 찾기","메인 메뉴로 돌아가기","바늘 줍기","장비 잠금 해제","새로 잠금 해제","이미 수집한 바늘, 수량 +1"}},
+            {"tr",new[]{"İğne bulundu!","Sıradaki iğneyi ara","Ana menüye dön","İğneyi al","Kilit açıldı","Yeni iğne açıldı","Zaten koleksiyonda, adet +1"}},
+            {"uk",new[]{"Голку знайдено!","Шукати наступну голку","До головного меню","Підняти голку","Розблоковано","Нову голку відкрито","Уже в колекції, кількість +1"}},
+            {"it",new[]{"Ago trovato!","Cerca il prossimo ago","Torna al menu principale","Raccogli l’ago","Sbloccato","Nuovo ago sbloccato","Già in collezione, quantità +1"}},
+            {"th",new[]{"เจอเข็มแล้ว!","ค้นหาเข็มเล่มถัดไป","กลับไปเมนูหลัก","เก็บเข็ม","ปลดล็อกแล้ว","ปลดล็อกเข็มใหม่","เก็บแล้ว จำนวน +1"}},
+            {"cs",new[]{"Jehla nalezena!","Hledat další jehlu","Zpět do hlavní nabídky","Zvednout jehlu","Odemčeno","Nově odemčeno","Již ve sbírce, počet +1"}},
+            {"hu",new[]{"Megvan a tű!","Következő tű keresése","Vissza a főmenübe","Tű felvétele","Feloldva","Új tű feloldva","Már a gyűjteményben, mennyiség +1"}},
+            {"nl",new[]{"Naald gevonden!","Zoek de volgende naald","Terug naar het hoofdmenu","Naald oppakken","Ontgrendeld","Nieuwe naald ontgrendeld","Al verzameld, aantal +1"}},
+            {"vi",new[]{"Đã tìm thấy kim!","Tìm cây kim tiếp theo","Về menu chính","Nhặt kim","Đã mở khóa","Đã mở khóa kim mới","Đã sưu tầm, số lượng +1"}},
+            {"da",new[]{"Nålen er fundet!","Find den næste nål","Tilbage til hovedmenuen","Saml nålen op","Låst op","Ny nål låst op","Allerede samlet, antal +1"}},
+            {"no",new[]{"Nålen er funnet!","Finn neste nål","Tilbake til hovedmenyen","Plukk opp nålen","Låst opp","Ny nål låst opp","Allerede samlet, antall +1"}},
+            {"sv",new[]{"Nålen är hittad!","Leta efter nästa nål","Till huvudmenyn","Plocka upp nålen","Upplåst","Ny nål upplåst","Redan insamlad, antal +1"}},
+            {"fi",new[]{"Neula löytyi!","Etsi seuraava neula","Palaa päävalikkoon","Poimi neula","Avattu","Uusi neula avattu","Jo kokoelmassa, määrä +1"}},
+            {"ro",new[]{"Ai găsit acul!","Caută următorul ac","Înapoi la meniul principal","Ridică acul","Deblocat","Ac nou deblocat","Deja în colecție, cantitate +1"}},
+            {"bg",new[]{"Иглата е намерена!","Потърси следващата игла","Към главното меню","Вземи иглата","Отключено","Отключена е нова игла","Вече е в колекцията, брой +1"}},
+            {"el",new[]{"Βρέθηκε η βελόνα!","Βρες την επόμενη βελόνα","Επιστροφή στο κύριο μενού","Σήκωσε τη βελόνα","Ξεκλειδώθηκε","Ξεκλειδώθηκε νέα βελόνα","Ήδη στη συλλογή, ποσότητα +1"}},
+            {"id",new[]{"Jarum ditemukan!","Cari jarum berikutnya","Kembali ke menu utama","Ambil jarum","Terbuka","Jarum baru terbuka","Sudah dikoleksi, jumlah +1"}},
+            {"ms",new[]{"Jarum ditemui!","Cari jarum seterusnya","Kembali ke menu utama","Ambil jarum","Dibuka","Jarum baharu dibuka","Sudah dikumpul, jumlah +1"}},
+            {"ar",new[]{"عُثر على الإبرة!","ابحث عن الإبرة التالية","العودة إلى القائمة الرئيسية","التقط الإبرة","تم فتح المعدّة","فُتحت إبرة جديدة","موجودة في المجموعة، زادت الكمية بمقدار ١"}},
+            {"az",new[]{"İynə tapıldı!","Növbəti iynəni axtar","Əsas menyuya qayıt","İynəni götür","Kilid açıldı","Yeni iynə açıldı","Artıq kolleksiyadadır, say +1"}},
+            {"my",new[]{"အပ်ကို တွေ့ပြီ။","နောက်ထပ်အပ်ကို ရှာမယ်","ပင်မမီနူးသို့ ပြန်သွားမယ်","အပ်ကို ကောက်ယူပါ","အသုံးပြုနိုင်ပါပြီ","အပ်အသစ် ရရှိပြီ","စုဆောင်းပြီးသား၊ အရေအတွက် +1"}},
+            {"he",new[]{"המחט נמצאה!","חיפוש המחט הבאה","חזרה לתפריט הראשי","להרים את המחט","הציוד נפתח","נפתחה מחט חדשה","כבר באוסף, הכמות גדלה באחת"}},
+            {"hr",new[]{"Igla je pronađena!","Potraži sljedeću iglu","Povratak na glavni izbornik","Podigni iglu","Otključano","Otključana nova igla","Već u zbirci, količina +1"}},
         };
         static string FarmText(FarmMessage message){
             string code=GameLocalization.CurrentCode;
@@ -946,6 +983,7 @@ namespace NeedleInAHaystack.Gameplay
         internal bool ShowingFarmNeedleReveal => farmNeedleReveal && farmNeedleReveal.activeInHierarchy;
         private Button farmNeedleRevealContinue;
         private PhysicsPlayerController farmNeedleRevealPlayer;
+        private bool farmNeedleRevealIsNew;
         private int farmNeedleRevealType = -1;
         private bool farmNeedleRevealPressed;
 
@@ -1028,7 +1066,9 @@ namespace NeedleInAHaystack.Gameplay
             Region("Translucent farm backdrop", 0, 0, 1, 1).gameObject.AddComponent<Image>().color =
                 new Color(.04f, .11f, .1f, .66f);
             var paper = new Color(1, .94f, .76f);
-            Caption(Region("Found title", .2f, .79f, .8f, .91f), FarmText(FarmMessage.Found), 58, paper);
+            if (farmNeedleRevealIsNew)
+                Region("Unlock ribbon", .18f, .765f, .82f, .935f).gameObject.AddComponent<NeedleUnlockRibbon>().raycastTarget = false;
+            Caption(Region("Found title", .2f, .79f, .8f, .91f), FarmText(farmNeedleRevealIsNew ? FarmMessage.NewNeedle : FarmMessage.RepeatNeedle), 58, paper);
             var needle = Region("Rotating needle", .26f, .32f, .74f, .79f).gameObject.AddComponent<RawImage>();
             needle.raycastTarget = false;
             needle.gameObject.AddComponent<RotatingResultNeedle>().Show(needle, farmNeedleRevealType);
@@ -1462,6 +1502,62 @@ namespace NeedleInAHaystack.Gameplay
 }
 namespace NeedleInAHaystack.Gameplay
 {
+    internal sealed class NeedleUnlockRibbon : MaskableGraphic
+    {
+        private float phase;
+        private void Update()
+        {
+            phase = Time.unscaledTime * 2.4f;
+            SetVerticesDirty();
+        }
+
+        protected override void OnPopulateMesh(VertexHelper mesh)
+        {
+            mesh.Clear();
+            Rect r = rectTransform.rect;
+            Color gold = new Color32(255, 207, 104, 255);
+            Color wine = new Color32(108, 36, 59, 255);
+            Color berry = new Color32(152, 48, 68, 255);
+            int Point(float x, float y, Color shade)
+            {
+                int index = mesh.currentVertCount;
+                mesh.AddVert(new Vector3(r.xMin + x*r.width, r.yMin + y*r.height), shade, Vector2.zero);
+                return index;
+            }
+            void RibbonFace(float l, float b, float h, float right, Color lower, Color upper)
+            {
+                int i = Point(l,b,lower);
+                Point(l,h,upper); Point(right,h,upper); Point(right,b,lower);
+                mesh.AddTriangle(i,i+1,i+2); mesh.AddTriangle(i,i+2,i+3);
+            }
+            void Tail(bool mirror)
+            {
+                float X(float x) => mirror ? 1f-x : x;
+                int i = Point(X(.15f),.14f,wine);
+                Point(X(.032f),.10f,berry); Point(X(.068f),.36f,wine);
+                Point(X(.022f),.62f,berry); Point(X(.15f),.68f,wine);
+                mesh.AddTriangle(i,i+1,i+2); mesh.AddTriangle(i,i+2,i+4); mesh.AddTriangle(i+2,i+3,i+4);
+            }
+            Tail(false); Tail(true);
+            RibbonFace(.105f,.20f,.80f,.895f,gold,gold);
+            RibbonFace(.1065f,.225f,.775f,.8935f,wine,berry);
+            void Star(float x,float y,float size,float offset)
+            {
+                float radius = size * (.85f + .15f * Mathf.Sin(phase+offset));
+                int center = Point(x,y,Color.white);
+                for (int k=0;k<8;k++)
+                {
+                    float angle=k*Mathf.PI/4;
+                    float arm=(k%2==0 ? radius : radius*.27f);
+                    Point(x+Mathf.Cos(angle)*arm*r.height/r.width,y+Mathf.Sin(angle)*arm,gold);
+                }
+                for(int k=0;k<8;k++) mesh.AddTriangle(center,center+1+k,center+1+(k+1)%8);
+            }
+            Star(.132f,.5f,.105f,0); Star(.868f,.5f,.105f,2);
+            Star(.078f,.84f,.10f,1); Star(.922f,.84f,.10f,3);
+            Star(.048f,.74f,.05f,2); Star(.952f,.74f,.05f,0);
+        }
+    }
     internal sealed class RotatingResultNeedle : UnityEngine.MonoBehaviour
     {
         UnityEngine.GameObject stage;

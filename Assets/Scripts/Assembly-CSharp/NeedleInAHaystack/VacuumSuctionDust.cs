@@ -39,7 +39,8 @@ namespace NeedleInAHaystack
 					num2 = Mathf.Max(1, Mathf.CeilToInt((float)num2 * 0.45f));
 				}
 				float num3 = Mathf.Lerp(0.72f, 1.28f, num);
-				for (int i = 0; i < num2; i++)
+				num2 = HayVisualBudget.Reserve(particleSystem, num2, local: true);
+                for (int i = 0; i < num2; i++)
 				{
 					Vector3 vector2 = Random.insideUnitSphere * 0.14f;
 					vector2.y = Mathf.Abs(vector2.y) * 0.55f;

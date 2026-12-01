@@ -212,9 +212,8 @@ namespace NeedleInAHaystack.Gameplay
         {
             int findId = int.MaxValue - farmChestNeedlesFound;
             fieldGuide ??= new NeedleFieldGuide();
-            int preferred = CampaignNeedlePolicy.KindFor(LayoutSeed, findId);
-            int type = fieldGuide.SelectType(LayoutSeed, networkFreePlayResetCount.Value, false, findId, preferred);
-            if (type < 0) type = preferred;
+            int type = fieldGuide.ChooseFarmType(LayoutSeed, networkFreePlayResetCount.Value,
+                farmChestNeedlesFound, FarmNeedleChestCount, out farmNeedleRevealIsNew);
             fieldGuide.Record(LayoutSeed, networkFreePlayResetCount.Value, false, findId, type);
             leaderboardNeedlesFound.Add(findId);
             while (farmChestNeedleTypes.Count < farmChestNeedlesFound)

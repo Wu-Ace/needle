@@ -5,6 +5,7 @@ Shader "Needle/Layered Farm Packed Hay"
         _HayBaseColor ("Hay base", Color) = (.72,.43,.09,1)
         _HayTipColor ("Hay tips", Color) = (1,.76,.25,1)
         _HayDarkColor ("Hay shadow", Color) = (.25,.12,.025,1)
+        _HayPileHeight ("Pile height", Float) = 10
         _PhysHayStraw ("Straw dimensions", Vector) = (.16,.38,.046,0)
     }
     SubShader
@@ -25,20 +26,23 @@ Shader "Needle/Layered Farm Packed Hay"
             CBUFFER_START(UnityPerMaterial)
                 half4 _HayBaseColor, _HayTipColor, _HayDarkColor;
                 float4 _PhysHayStraw;
+                float _HayPileHeight;
             CBUFFER_END
 
-            struct Attributes { float3 positionOS : POSITION; };
-            struct SurfaceVertex { float4 positionCS : SV_POSITION; float3 positionWS : TEXCOORD0; };
+            struct Attributes { float3 positionOS : POSITION; float depth : TEXCOORD0; };
+            struct SurfaceVertex { float4 positionCS : SV_POSITION; float3 positionWS : TEXCOORD0; float depth : TEXCOORD1; };
             struct Varyings
             {
                 float4 positionCS : SV_POSITION;
                 float3 positionWS : TEXCOORD0;
+                float depth : TEXCOORD2;
                 nointerpolation float shade : TEXCOORD1;
             };
 
             SurfaceVertex Vert(Attributes input)
             {
                 SurfaceVertex output;
+                output.depth = input.depth;
                 output.positionWS = TransformObjectToWorld(input.positionOS);
                 output.positionCS = TransformWorldToHClip(output.positionWS);
                 return output;
@@ -55,12 +59,13 @@ Shader "Needle/Layered Farm Packed Hay"
 
             float StrawRandom(uint value) { return StrawHash(value) / 4294967296.0; }
 
-            Varyings HayVertex(float3 worldPosition, float shade)
+            Varyings HayVertex(float3 worldPosition, float shade, float depth)
             {
                 Varyings output;
                 output.positionCS = TransformWorldToHClip(worldPosition);
                 output.positionWS = worldPosition;
                 output.shade = shade;
+                output.depth = depth;
                 return output;
             }
 
@@ -70,9 +75,9 @@ Shader "Needle/Layered Farm Packed Hay"
                 float3 a = input[0].positionWS;
                 float3 b = input[1].positionWS;
                 float3 c = input[2].positionWS;
-                stream.Append(HayVertex(a, -1));
-                stream.Append(HayVertex(b, -1));
-                stream.Append(HayVertex(c, -1));
+                stream.Append(HayVertex(a, -1, input[0].depth));
+                stream.Append(HayVertex(b, -1, input[1].depth));
+                stream.Append(HayVertex(c, -1, input[2].depth));
                 stream.RestartStrip();
 
                 float3 crossEdges = cross(b-a, c-a);
@@ -100,43 +105,21 @@ Shader "Needle/Layered Farm Packed Hay"
                     float3 direction = normalize(axis + normal*lerp(.13,.61,StrawRandom(blade+4)));
                     float3 offset = cross(axis,normal) * (_PhysHayStraw.z * lerp(.32,.65,StrawRandom(blade+6)));
                     float3 end = root + direction * lerp(_PhysHayStraw.x,_PhysHayStraw.y,StrawRandom(blade+5));
-                    float shade = StrawRandom(blade+7);
-                    stream.Append(HayVertex(root-offset, shade));
-                    stream.Append(HayVertex(root+offset, shade));
-                    stream.Append(HayVertex(end-offset*.38, shade));
-                    stream.Append(HayVertex(end+offset*.38, shade));
+                    float shade = StrawRandom(blade+8);
+                    float depth = input[0].depth + uv.x*(input[1].depth-input[0].depth) + uv.y*(input[2].depth-input[0].depth);
+                    stream.Append(HayVertex(root-offset, shade, depth));
+                    stream.Append(HayVertex(root+offset, shade, depth));
+                    stream.Append(HayVertex(end-offset*.38, shade, depth));
+                    stream.Append(HayVertex(end+offset*.38, shade, depth));
                     stream.RestartStrip();
                 }
             }
 
-            float Grain(float2 p)
-            {
-                float2 lattice = floor(p);
-                float seed = frac(sin(dot(lattice, float2(127.1, 311.7))) * 43758.5453);
-                float2 offset = frac(p) - float2(.5, .24 + .52 * seed);
-                float slope = seed * .6 - .3;
-                float band = 1.0 - smoothstep(.06, .16, abs(offset.y + offset.x * slope));
-                return band * (1.0 - smoothstep(.37, .51, abs(offset.x))) * (.4 + .6 * seed);
-            }
-
             half4 Frag(Varyings input) : SV_Target
             {
-                if (input.shade >= 0)
-                    return half4(lerp(_HayBaseColor.rgb * (0.83 + input.shade * .22), _HayTipColor.rgb, input.shade * input.shade), 1);
-                float3 p = input.positionWS;
-                float3 dx = ddx(p);
-                float3 dy = ddy(p);
-                float3 normal = normalize(cross(dx, dy) + float3(0, 1e-6, 0));
-                float3 weights = abs(normal);
-                weights *= weights;
-                weights /= max(dot(weights, float3(1,1,1)), .001);
-                float grain = dot(weights, float3(Grain((p.zy+p.yz*.37) * float2(11,41)),
-                    Grain((p.xz+p.zx*.43) * float2(12,42)), Grain((p.xy+p.yx*.51) * float2(13,43))));
-                float footprint = max(length(dx), length(dy));
-                grain = lerp(grain, .22, smoothstep(.012,.045,footprint));
-                float light = .45 + .55 * saturate(dot(normal, normalize(float3(.3,.9,.45))));
-                half3 body = lerp(_HayDarkColor.rgb, _HayBaseColor.rgb, .60 + .28 * light);
-                return half4(lerp(body, _HayTipColor.rgb, grain * (.32 + .23 * light)), 1);
+                half3 colour = lerp(_HayBaseColor.rgb, _HayTipColor.rgb, saturate(input.shade));
+                float heightBlend = saturate(.34 + input.depth / max(1, _HayPileHeight));
+                return half4(lerp(_HayDarkColor.rgb, colour, heightBlend), 1);
             }
             ENDHLSL
         }

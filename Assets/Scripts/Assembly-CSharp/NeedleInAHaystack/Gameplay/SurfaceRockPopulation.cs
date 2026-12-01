@@ -1,4 +1,5 @@
 using System;
+using System.Collections;
 using System.Collections.Generic;
 using Unity.Netcode;
 using UnityEngine;
@@ -17,32 +18,46 @@ namespace NeedleInAHaystack.Gameplay
 
 		private const float GrassClearance = 0.65f;
 
-		public static int EnsureForRunServer(HaystackDirector director)
+		public static void EnsureForRunServer(HaystackDirector director)
 		{
 			if (!CanSpawn(director))
 			{
-				return 0;
+				return;
 			}
 			int num = CountLiveRocks(director);
-			if (num >= 15)
+			if (num >= RockCount || director.SurfaceRockPlacement != null)
 			{
-				return num;
+				return;
 			}
 			BuriedFindRuntimeCoordinator.RequestReconciliationServer(director);
-			return SpawnMissingServer(director);
+			Schedule(director);
 		}
 
-		public static int ResetForRunServer(HaystackDirector director)
+		public static void ResetForRunServer(HaystackDirector director)
 		{
 			if (!CanSpawn(director))
 			{
-				return 0;
+				return;
 			}
-			return SpawnMissingServer(director);
+			Schedule(director);
 		}
 
-		private static int SpawnMissingServer(HaystackDirector director)
+		private static void Schedule(HaystackDirector director)
 		{
+			Cancel(director);
+			director.SurfaceRockPlacement = director.StartCoroutine(SpawnMissingServer(director));
+		}
+
+		internal static void Cancel(HaystackDirector director)
+		{
+			if (director.SurfaceRockPlacement != null)
+				director.StopCoroutine(director.SurfaceRockPlacement);
+			director.SurfaceRockPlacement = null;
+		}
+
+		private static IEnumerator SpawnMissingServer(HaystackDirector director)
+		{
+			yield return null;
 			ResolveFence(director, out var center, out var radius);
 			Vector3 domeCenterWorld = director.DomeCenterWorld;
 			float num = Mathf.Max(director.DomeRadius + 3f, 5.5f);
@@ -50,7 +65,7 @@ namespace NeedleInAHaystack.Gameplay
 			Terrain[] activeTerrains = Terrain.activeTerrains;
 			List<Vector3> list = new List<Vector3>(15);
 			HashSet<uint> hashSet = new HashSet<uint>();
-			int num3 = 0;
+			double sliceStart = Time.realtimeSinceStartupAsDouble;
 			for (int i = 0; i < director.BuriedFindCount; i++)
 			{
 				if (director.TryGetBuriedFindSnapshot(i, out var snapshot) && snapshot != null && snapshot.type == 8)
@@ -60,13 +75,14 @@ namespace NeedleInAHaystack.Gameplay
 					if (!(buriedFindItem == null) && buriedFindItem.IsSpawned && buriedFindItem.gameObject.activeInHierarchy)
 					{
 						list.Add(buriedFindItem.transform.position);
-						num3++;
+
 					}
 				}
 			}
 			if (activeTerrains.Length == 0 || num2 <= num)
 			{
-				return num3;
+				director.SurfaceRockPlacement = null;
+			yield break;
 			}
 			for (int j = 0; j < RockCount; j++)
 			{
@@ -76,8 +92,13 @@ namespace NeedleInAHaystack.Gameplay
 					continue;
 				}
 				bool flag = false;
-				for (int k = 0; k < 96; k++)
+				for (int k = 0; k < CandidateAttemptsPerRock; k++)
 				{
+					if (Time.realtimeSinceStartupAsDouble - sliceStart >= 0.003)
+					{
+						yield return null;
+						sliceStart = Time.realtimeSinceStartupAsDouble;
+					}
 					uint num5 = Mix((uint)(director.LayoutSeed ^ ((j + 1) * -1640531527) ^ ((k + 1) * -2048144789)));
 					float f = (float)(num5 & 0xFFFF) / 65535f * MathF.PI * 2f;
 					float t = (float)((num5 >> 16) & 0xFFFF) / 65535f;
@@ -101,7 +122,7 @@ namespace NeedleInAHaystack.Gameplay
 						{
 							list.Add(vector);
 							hashSet.Add(num4);
-							num3++;
+
 							flag = true;
 							break;
 						}
@@ -112,7 +133,8 @@ namespace NeedleInAHaystack.Gameplay
 					Debug.LogWarning($"Surface rock {j + 1}/{15} had no safe placement.");
 				}
 			}
-			return num3;
+			director.SurfaceRockPlacement = null;
+			yield break;
 		}
 
 		private static int CountLiveRocks(HaystackDirector director)

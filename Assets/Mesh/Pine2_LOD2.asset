@@ -185,8 +185,8 @@ Mesh:
     - serializedVersion: 2
       m_Levels:
       - m_IndexStart: 0
-        m_IndexCount: 0
+        m_IndexCount: 63
     - serializedVersion: 2
       m_Levels:
       - m_IndexStart: 0
-        m_IndexCount: 0
+        m_IndexCount: 978

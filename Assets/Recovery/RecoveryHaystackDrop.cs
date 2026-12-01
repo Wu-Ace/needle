@@ -127,7 +127,7 @@ public sealed class RecoveryHaystackDrop : MonoBehaviour
                 !hit.collider.transform.IsChildOf(player.transform))
                 ground = hit.point;
             RecoveryHarvestGift.SpawnEffect("Shockwave", ground + Vector3.up * .06f, Quaternion.identity, .8f, 1.6f);
-            DepositedHay = director.AddHaystackImpactHayServer(ground);
+            DepositedHay = RecoveryYeetCannon.Deposit(director, GiftSender, () => director.AddHaystackImpactHayServer(ground));
             if (GiftSender != null) GiftSender.Added += DepositedHay;
             Debug.Log($"[HaystackDrop] Impact hay={DepositedHay}");
             Applied?.Invoke();

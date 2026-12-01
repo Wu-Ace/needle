@@ -78,6 +78,7 @@ public sealed class RecoveryCageVisual:MonoBehaviour
     UnityEngine.Video.VideoPlayer ad;
     CageAdDisplay display;
     readonly System.Collections.Generic.List<Transform> visibleParts=new();
+    internal CageAdDisplay AdDisplay => display;
     internal Bounds ShotBounds {
         get {var b=FrameBounds;if(display)b.Encapsulate(display.FramingPoint);return b;}
     }
@@ -186,6 +187,7 @@ public sealed class CageAdDisplay : MonoBehaviour
     bool leaving;
     Vector3 initial;
     // Frame around the enlarged screen center to preserve the cage shot distance.
+    internal Vector2 ScreenSize => screen.lossyScale;
     internal Vector3 FramingPoint=>screen.position;
     internal static CageAdDisplay Departing {get;private set;}
     internal float ReturnToPlayer => Mathf.SmoothStep(0,1,Mathf.InverseLerp(.24f,1.34f,Time.unscaledTime-departure));

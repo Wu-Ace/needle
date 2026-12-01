@@ -56,6 +56,16 @@ public sealed class RecoveryYeetCannon : MonoBehaviour
             throw new InvalidOperationException("YEET requires an active local host player.");
 
         LoadModel();
+        var flight = Tracker(controller, health);
+        for (int i = 0; i < count; i++)
+            flight.senders.Enqueue(sender);
+        if (sender != null) sender.Waiting = true;
+        return "YEET queued";
+    }
+
+    internal static RecoveryYeetCannon Tracker(PhysicsPlayerController controller, PlayerVitals health)
+    {
+        var target = controller.gameObject;
         var flight = target.GetComponent<RecoveryYeetCannon>();
         if (!flight)
         {
@@ -64,10 +74,39 @@ public sealed class RecoveryYeetCannon : MonoBehaviour
             flight.vitals = health;
             flight.ragdoll = target.GetComponent<CrewRagdoll>();
         }
-        for (int i = 0; i < count; i++)
-            flight.senders.Enqueue(sender);
-        if (sender != null) sender.Waiting = true;
-        return "YEET queued";
+        return flight;
+    }
+
+    internal static int Deposit(HaystackDirector pile, RecoveryViewerGifts.Sender sender, Func<int> apply)
+    {
+        var heap = pile.PhysicsHay;
+        if (heap == null) return apply();
+        var previous = heap.Contributor;
+        heap.Contributor = sender;
+        try { return apply(); }
+        finally
+        {
+            heap.Contributor = previous;
+            var target = NetworkManager.Singleton?.LocalClient?.PlayerObject;
+            if (heap.GiftPeak > 0 && target && !target.GetComponent<RecoveryYeetCannon>() &&
+                target.TryGetComponent(out PhysicsPlayerController controller) && target.TryGetComponent(out PlayerVitals health))
+                Tracker(controller, health);
+        }
+    }
+    string blowerName, peakName, recordName;
+    bool blowerFlight;
+    float blowerStart, blowerOrigin, blowerPeak;
+
+    internal static void TrackBlower(PhysicsPlayerController controller, RecoveryViewerGifts.Sender sender)
+    {
+        if (!controller.IsOwner || !controller.Body || controller.Body.isKinematic || !controller.TryGetComponent(out PlayerVitals health)) return;
+        var tracker = Tracker(controller, health);
+        if (tracker.flying || tracker.loading || tracker.blowerFlight) return;
+        tracker.blowerFlight = true;
+        tracker.blowerName = sender?.Name;
+        tracker.blowerStart = Time.time;
+        tracker.blowerOrigin = controller.Body.position.y;
+        tracker.blowerPeak = 0f;
     }
 
     NativeMolePlayer flightMole;
@@ -115,8 +154,19 @@ public sealed class RecoveryYeetCannon : MonoBehaviour
         if (HaystackDirector.ActiveLocalDirector.IsPileResetting)
         {
             hasResult = false;
+            blowerFlight = false;
             recordTenths = 0;
             recordAt = -100f;
+        }
+        if (blowerFlight)
+        {
+            var body = player.Body;
+            if (body && !body.isKinematic) blowerPeak = Mathf.Max(blowerPeak, body.position.y - blowerOrigin);
+            if (!body || body.isKinematic || vitals.IsDowned || (Time.time - blowerStart > Time.fixedDeltaTime && body.linearVelocity.y <= 0f))
+            {
+                blowerFlight = false;
+                UpdateRecord(blowerPeak, blowerName);
+            }
         }
         if (cannon && Time.time >= hideAt && !loading) Destroy(cannon);
         if (vitals.IsDowned)
@@ -146,7 +196,7 @@ public sealed class RecoveryYeetCannon : MonoBehaviour
                     body.AddForce(-body.linearVelocity * .85f, ForceMode.Acceleration);
                 FlailAfterShot(age);
             }
-            peak = Mathf.Max(peak, body.position.y - baseHeight);
+            if (body.position.y - baseHeight > peak) { peak = body.position.y - baseHeight; peakName = flightSender?.Name; }
             if (Time.time - launchAt < .18f) return;
             if (!player.IsCollapsed) { Finish(); return; }
             float speed = body.linearVelocity.y;
@@ -187,6 +237,11 @@ public sealed class RecoveryYeetCannon : MonoBehaviour
         }
         if (!loading)
         {
+            if (blowerFlight)
+            {
+                UpdateRecord(blowerPeak, blowerName);
+                blowerFlight = false;
+            }
             BeginLoading();
             return;
         }
@@ -587,35 +642,41 @@ public sealed class RecoveryYeetCannon : MonoBehaviour
         RestoreMole();
         if(cannon) Destroy(cannon);
         flying = false;
-        int tenths = Mathf.RoundToInt(peak * 10f);
+        UpdateRecord(peak, peakName);
+        Debug.Log($"[YEET] Round peak {peak:F1} m");
+    }
+
+    void UpdateRecord(float height, string name)
+    {
+        int tenths = Mathf.RoundToInt(height * 10f);
         if (tenths > recordTenths && !HaystackDirector.ActiveLocalDirector.IsPileResetting)
         {
+            recordName = name;
             recordTenths = tenths;
             recordAt = Time.time;
         }
         hasResult = recordTenths > 0;
-        Debug.Log($"[YEET] Round peak {peak:F1} m");
     }
 
     static readonly Dictionary<string,string> flightLabels = new Dictionary<string,string> {
-        {"en","Loading|Peak|Waiting for clear space|Round peak"},
-        {"zh-Hans","装填中|最高高度|等待发射区清空|本轮最高高度"},{"zh-Hant","裝填中|最高高度|等候發射區淨空|本輪最高高度"},
-        {"ja","装填中|最高点|発射待機中|ラウンド最高高度"},{"ko","장전 중|최고점|발사 대기 중|이번 최고점"},
-        {"de","Kanone lädt|Maximale Höhe|Warten auf freie Bahn|Rundenrekord"},{"fr","Chargement du canon|Hauteur maximale|Zone de tir occupée|Record de la manche"},
-        {"es","Cargando|Altura máxima|Esperando espacio|Máxima de la ronda"},
-        {"pt-BR","Carregando|Altura máxima|Aguardando espaço|Máxima da rodada"},{"pt-PT","A carregar|Altura máxima|À espera de espaço|Máxima da ronda"},
-        {"ru","Заряжание|Макс. высота|Ожидание места|Рекорд раунда"},{"pl","Ładowanie działa|Maks. wysokość|Czekanie na miejsce|Rekord rundy"},
-        {"tr","Yükleniyor|Zirve|Boş alan bekleniyor|Tur zirvesi"},{"uk","Заряджання|Макс. висота|Очікування місця|Рекорд раунду"},
-        {"it","Caricamento cannone|Altezza massima|In attesa di spazio libero|Record del turno"},{"th","กำลังบรรจุ|จุดสูงสุด|รอพื้นที่ว่าง|จุดสูงสุดรอบนี้"},
-        {"cs","Nabíjení|Vrchol|Čekání na prostor|Maximum kola"},{"hu","Töltés|Csúcs|Várakozás szabad helyre|A kör csúcsa"},
-        {"nl","Kanon laden|Maximale hoogte|Wachten op vrije ruimte|Ronderecord"},{"vi","Đang nạp pháo|Độ cao tối đa|Chờ chỗ trống|Kỷ lục của vòng"},
-        {"da","Lader|Tophøjde|Venter på plads|Rundens top"},{"no","Lader|Topphøyde|Venter på plass|Rundens topp"},
-        {"sv","Laddar|Topphöjd|Väntar på plats|Rundans topp"},{"fi","Ladataan|Huippu|Odotetaan tilaa|Kierroksen huippu"},
-        {"ro","Încărcare|Vârf|Se așteaptă spațiu|Maximul rundei"},{"bg","Зареждане|Връх|Изчакване за място|Връх за рунда"},
-        {"el","Γέμιση κανονιού|Μέγιστο ύψος|Αναμονή για χώρο|Ρεκόρ γύρου"},{"id","Mengisi meriam|Tinggi maksimum|Menunggu area kosong|Rekor ronde"},
-        {"ms","Memuatkan|Puncak|Menunggu ruang|Puncak pusingan"},{"ar","جارٍ تلقيم المدفع|أقصى ارتفاع|بانتظار مساحة خالية|أعلى نقطة في الجولة"},
-        {"az","Yüklənir|Zirvə|Boş yer gözlənilir|Raundun zirvəsi"},{"my","ဖြည့်နေသည်|အမြင့်ဆုံး|နေရာလွတ် စောင့်နေသည်|ယခုအကြိမ် အမြင့်ဆုံး"},
-        {"he","בטעינה|שיא הגובה|ממתינים לשטח פנוי|שיא הסיבוב"},{"hr","Punjenje|Vrh|Čekanje slobodnog prostora|Vrh runde"}
+        {"en","Loading|Peak|Waiting for clear space|Peak flight height|Hay peak|Record holder"},
+        {"zh-Hans","装填中|最高高度|等待发射区清空|飞行最高高度|草堆最高高度|纪录创造者"},{"zh-Hant","裝填中|最高高度|等候發射區淨空|飛行最高高度|草堆最高高度|紀錄創造者"},
+        {"ja","装填中|最高点|発射待機中|飛行最高高度|干し草の最高高度|記録保持者"},{"ko","장전 중|최고점|발사 대기 중|최고 비행 높이|건초 더미 최고 높이|기록 보유자"},
+        {"de","Kanone lädt|Maximale Höhe|Warten auf freie Bahn|Höchste Flughöhe|Maximale Heuhöhe|Rekordhalter"},{"fr","Chargement du canon|Hauteur maximale|Zone de tir occupée|Hauteur de vol maximale|Hauteur max. du foin|Record détenu par"},
+        {"es","Cargando|Altura máxima|Esperando espacio|Altura máxima de vuelo|Altura máxima del heno|Récord de"},
+        {"pt-BR","Carregando|Altura máxima|Aguardando espaço|Altura máxima de voo|Altura máxima do feno|Recorde de"},{"pt-PT","A carregar|Altura máxima|À espera de espaço|Altura máxima de voo|Altura máxima do feno|Recorde de"},
+        {"ru","Заряжание|Макс. высота|Ожидание места|Макс. высота полёта|Макс. высота сена|Рекордсмен"},{"pl","Ładowanie działa|Maks. wysokość|Czekanie na miejsce|Maks. wysokość lotu|Maks. wysokość siana|Rekord należy do"},
+        {"tr","Yükleniyor|Zirve|Boş alan bekleniyor|En yüksek uçuş irtifası|En yüksek saman yığını|Rekor sahibi"},{"uk","Заряджання|Макс. висота|Очікування місця|Макс. висота польоту|Макс. висота сіна|Рекордсмен"},
+        {"it","Caricamento cannone|Altezza massima|In attesa di spazio libero|Altezza massima di volo|Altezza massima del fieno|Record di"},{"th","กำลังบรรจุ|จุดสูงสุด|รอพื้นที่ว่าง|ความสูงสูงสุดในการบิน|ความสูงสูงสุดของกองฟาง|เจ้าของสถิติ"},
+        {"cs","Nabíjení|Vrchol|Čekání na prostor|Nejvyšší výška letu|Nejvyšší stoh sena|Držitel rekordu"},{"hu","Töltés|Csúcs|Várakozás szabad helyre|Legnagyobb repülési magasság|A szénakazal csúcsa|Rekordtartó"},
+        {"nl","Kanon laden|Maximale hoogte|Wachten op vrije ruimte|Hoogste vlieghoogte|Hoogste hooiberg|Recordhouder"},{"vi","Đang nạp pháo|Độ cao tối đa|Chờ chỗ trống|Độ cao bay tối đa|Chiều cao đống cỏ kỷ lục|Người giữ kỷ lục"},
+        {"da","Lader|Tophøjde|Venter på plads|Højeste flyvehøjde|Højeste høstak|Rekordholder"},{"no","Lader|Topphøyde|Venter på plass|Høyeste flyhøyde|Høyeste høystakk|Rekordholder"},
+        {"sv","Laddar|Topphöjd|Väntar på plats|Högsta flyghöjd|Högsta höstack|Rekordhållare"},{"fi","Ladataan|Huippu|Odotetaan tilaa|Suurin lentokorkeus|Heinäkasan huippu|Ennätyksen haltija"},
+        {"ro","Încărcare|Vârf|Se așteaptă spațiu|Înălțime maximă de zbor|Înălțime maximă a fânului|Deținătorul recordului"},{"bg","Зареждане|Връх|Изчакване за място|Макс. височина на полета|Макс. височина на сеното|Рекордьор"},
+        {"el","Γέμιση κανονιού|Μέγιστο ύψος|Αναμονή για χώρο|Μέγιστο ύψος πτήσης|Μέγιστο ύψος σανού|Κάτοχος ρεκόρ"},{"id","Mengisi meriam|Tinggi maksimum|Menunggu area kosong|Ketinggian terbang maksimum|Tumpukan jerami tertinggi|Pemegang rekor"},
+        {"ms","Memuatkan|Puncak|Menunggu ruang|Ketinggian penerbangan maksimum|Timbunan jerami tertinggi|Pemegang rekod"},{"ar","جارٍ تلقيم المدفع|أقصى ارتفاع|بانتظار مساحة خالية|أقصى ارتفاع للطيران|أعلى كومة قش|صاحب الرقم القياسي"},
+        {"az","Yüklənir|Zirvə|Boş yer gözlənilir|Maksimum uçuş hündürlüyü|Ən hündür ot tayası|Rekord sahibi"},{"my","ဖြည့်နေသည်|အမြင့်ဆုံး|နေရာလွတ် စောင့်နေသည်|အမြင့်ဆုံး ပျံသန်းမှုအမြင့်|အမြင့်ဆုံး မြက်ခြောက်ပုံ|စံချိန်ရှင်"},
+        {"he","בטעינה|שיא הגובה|ממתינים לשטח פנוי|גובה טיסה מרבי|גובה ערמת השחת|מחזיק השיא"},{"hr","Punjenje|Vrh|Čekanje slobodnog prostora|Najveća visina leta|Najviši stog sijena|Nositelj rekorda"}
     };
     string flightLocale;
     string[] flightStates;
@@ -642,8 +703,7 @@ public sealed class RecoveryYeetCannon : MonoBehaviour
     void OnGUI()
     {
         using var sahurUi = SahurImpactFeedback.OffsetGui();
-        if (!player || !player.IsOwner || !HaystackDirector.ActiveLocalDirector ||
-            (!loading && !flying && !hasResult && senders.Count == 0)) return;
+        if (!player || !player.IsOwner || !HaystackDirector.ActiveLocalDirector) return;
         if (HayRainIntro.CoversHud || RecoveryStrawAscension.CoversHud || RecoveryHayEngraving.CoversHud ||
             AirstrikeIntro.CoversHud || (TornadoGiftFilm.CoversHud || SharkPaperRelay.CoversHud) || RecoveryMeteorLasso.Active) return;
         if (flying && Event.current.type == EventType.Repaint) DrawSpeedLines();
@@ -655,14 +715,31 @@ public sealed class RecoveryYeetCannon : MonoBehaviour
             flightStates = (flightLabels.TryGetValue(locale == "es-419" ? "es" : locale, out string copy)
                 ? copy : flightLabels["en"]).Split('|');
         }
-        if (ProductionCanvasHud.CoveringFarm) return;
-        int state = loading ? 0 : flying ? 1 : senders.Count > 0 ? 2 : 3;
+        if (ProductionCanvasHud.CoveringFarm || RecoveryGiftPanel.GridOpen) return;
+        int state = loading ? 0 : (flying || blowerFlight) ? 1 : senders.Count > 0 ? 2 : 3;
         string value = state == 3 ? $"{recordTenths / 10f:F1} m" :
-            state == 1 ? $"{peak:F1} m" + (senders.Count > 0 ? $"  +{senders.Count}" : "") : $"×{senders.Count}";
-        DrawRecord(GameLocalizationSupplement.ForDisplay(flightStates[state], locale), value, state == 3);
+            state == 1 ? $"{(blowerFlight ? blowerPeak : peak):F1} m" + (senders.Count > 0 ? $"  +{senders.Count}" : "") : $"×{senders.Count}";
+        DrawRecord(GameLocalizationSupplement.ForDisplay(flightStates[state], locale), value, state == 3,
+            state == 3 ? HolderLabel(hasResult ? recordName : null) : blowerFlight ? blowerName : flightSender?.Name, 0);
+        var heap = HaystackDirector.ActiveLocalDirector.PhysicsHay;
+        DrawRecord(GameLocalizationSupplement.ForDisplay(flightStates[4], locale), $"{(heap?.GiftPeak ?? 0) / 10f:F1} m", false, HolderLabel(heap?.PeakHolder), 36);
     }
 
-    void DrawRecord(string title, string value, bool showRecord)
+    string HolderLabel(string name) =>
+        GameLocalizationSupplement.ForDisplay(flightStates[5] + " · " + (name ?? "—"), flightLocale);
+
+    static float RecordTop(Rect area, float scale) =>
+        Mathf.Max(Screen.height - area.yMax + area.height * .153f, RecoveryHayCountHud.NeedleRowBottom + 6f * scale);
+
+    internal static float RecordRowsBottom(Rect area)
+    {
+        float scale = Mathf.Min(area.width / 1280f, area.height / 720f);
+        return RecordTop(area, scale) + (36f + 33f) * scale;
+    }
+
+    internal static Rect FirstRecordBounds, SecondRecordBounds;
+
+    void DrawRecord(string title, string value, bool showRecord, string holder, float offset)
     {
         if (Event.current.type != EventType.Repaint) return;
         float age = Time.time - recordAt;
@@ -671,7 +748,7 @@ public sealed class RecoveryYeetCannon : MonoBehaviour
         float pulse = !highlight || (settings != null && settings.reducedMotion) ? 0f :
             Mathf.Sin(Mathf.PI * Mathf.Clamp01(age / .5f)) * .08f;
         var area = Screen.safeArea;
-        float scale = Mathf.Min(area.width / 1280f, area.height / 720f) * (1f + pulse);
+        float scale = Mathf.Min(area.width / 1280f, area.height / 720f);
         var matrix = GUI.matrix;
         var color = GUI.color;
         GUI.color = Color.white;
@@ -684,9 +761,14 @@ public sealed class RecoveryYeetCannon : MonoBehaviour
 
         recordType.fontSize = 22;
         float valueWidth = recordType.CalcSize(new GUIContent(value)).x;
-        float width = 52 + titleWidth + valueWidth;
+        recordType.fontSize = 15;
+        float holderWidth = recordType.CalcSize(new GUIContent(holder ?? "—")).x;
+        float width = Mathf.Clamp(68f + titleWidth + valueWidth + holderWidth, 320f, area.width / scale - 20f);
+        var bounds = new Rect(area.center.x - width * scale / 2, RecordTop(area, scale) + offset * scale, width * scale, 33f * scale);
+        if (offset == 0) FirstRecordBounds = bounds;
+        else SecondRecordBounds = bounds;
         GUI.matrix = Matrix4x4.TRS(new Vector3(area.center.x - width * scale / 2,
-            Screen.height - area.yMax + area.height * .153f, 0), Quaternion.identity, Vector3.one * scale);
+            RecordTop(area, scale) + offset * scale, 0), Quaternion.identity, Vector3.one * scale);
         var gold = new Color(1f,.76f,.32f);
         var cream = new Color(1f,.94f,.78f);
         GUI.DrawTexture(new Rect(0,0,width,33), Texture2D.whiteTexture, ScaleMode.StretchToFill,true,0,gold,0,9);
@@ -705,6 +787,10 @@ public sealed class RecoveryYeetCannon : MonoBehaviour
         recordType.fontSize=22;
         recordType.normal.textColor=highlight ? Color.white : gold;
         GUI.Label(new Rect(42+titleWidth,0,valueWidth+2,33),value,recordType);
+        recordType.fontSize = 15;
+        recordType.alignment = TextAnchor.MiddleRight;
+        recordType.normal.textColor = cream;
+        GUI.Label(new Rect(52+titleWidth+valueWidth,0,width-64-titleWidth-valueWidth,33),holder ?? "—",recordType);
         GUI.matrix=matrix;
         GUI.color=color;
     }

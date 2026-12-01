@@ -47,7 +47,12 @@ namespace NeedleInAHaystack.Gameplay
 
 		public static int ApplyServer(Scene scene, Vector3 origin, float radius) => ApplyServer(scene, origin, radius, null);
 
-		internal static int ApplyServer(Scene scene, Vector3 origin, float radius, Vector3? groundOrigin)
+		internal static int ApplyFarmPrizeServer(Scene scene, Vector3 origin, float radius)
+		{
+			return ApplyServer(scene, origin, radius, null, farmPrize: true);
+		}
+
+		internal static int ApplyServer(Scene scene, Vector3 origin, float radius, Vector3? groundOrigin, bool farmPrize = false)
 		{
 			if (!float.IsFinite(radius) || radius <= 0f)
 			{
@@ -61,14 +66,14 @@ namespace NeedleInAHaystack.Gameplay
 				foreach (Target item in value)
 				{
 					NetworkBehaviour actor = item.Actor;
-					if (!(actor == null) && actor.IsSpawned && actor.IsServer && !(actor.gameObject.scene != scene) && item.Receiver.IsAliveForExplosion && (Intersects(origin, radius, actor.transform.position, item.Shapes)
+					if (!(actor == null) && actor.IsSpawned && actor.IsServer && !(actor.gameObject.scene != scene) && (!farmPrize || actor is PigNpcItem) && item.Receiver.IsAliveForExplosion && (Intersects(origin, radius, actor.transform.position, item.Shapes)
 						|| (groundOrigin.HasValue && Intersects(groundOrigin.Value, radius, actor.transform.position, item.Shapes))))
 					{
 						item.Receiver.ReceiveExplosionServer(origin);
 						num++;
 					}
 				}
-				return num;
+				return num + RecoveryHayCourier.ApplyExplosionServer(scene, origin, radius, groundOrigin);
 			}
 		}
 

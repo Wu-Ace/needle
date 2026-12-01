@@ -69,7 +69,7 @@ namespace NeedleInAHaystack
 					startColor = chaff.main.startColor.Evaluate(Hash01(num)),
 					rotation3D = new Vector3(Hash01(num * 1291169091) * MathF.PI, Hash01(num * 1821285621) * MathF.PI, Hash01(num * 3039394381u) * MathF.PI)
 				};
-				chaff.Emit(emitParams, 1);
+				HayVisualBudget.Emit(chaff, emitParams, 1);
 				nextEmitAt = Time.unscaledTime + Mathf.Lerp(0.34f, 0.78f, Hash01(num * 1759714724));
 			}
 		}

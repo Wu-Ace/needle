@@ -74,7 +74,16 @@ namespace NeedleInAHaystack
 			RefreshTargets();
 		}
 
-		public void PlayRecovery()
+		internal void PlayBeeSting()
+        {
+            activeDuration = .11f;
+            activePeakStrength = peakStrength;
+            activeFlashColor = flashColor;
+            remaining = activeDuration;
+            RefreshTargets();
+        }
+
+        public void PlayRecovery()
 		{
 			activeDuration = 0.55f;
 			activePeakStrength = 0.34f;

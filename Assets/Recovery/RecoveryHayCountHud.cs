@@ -13,18 +13,31 @@ internal sealed class RecoveryHayCountHud : MonoBehaviour
         public int Side;
         public Vector2 Position;
         public bool Increase;
-        public string Text;
+        public readonly GUIContent Content = new GUIContent();
+        public int MeasuredSize;
+        public float MeasuredWidth;
         public float Time;
     }
 
     readonly Change[] changes = new Change[8];
-    readonly System.Random scatter = new System.Random();
+    // Visit opposite sides in turn and reuse each slot only after eight emissions.
+    static readonly Vector2[] positions = {
+        new Vector2(-260, 0), new Vector2(260, 88), new Vector2(0, 176), new Vector2(260, 0),
+        new Vector2(-260, 176), new Vector2(0, 88), new Vector2(-260, 88), new Vector2(260, 176)
+    };
+    readonly GUIContent number = new GUIContent();
+    readonly GUIContent title = new GUIContent();
+    string titleLocale;
+    float lastFloatExpiry;
     RecoveryViewerGifts gifts;
     int nextChange;
     Change latest;
     HaystackDirector director;
     long count;
     long pendingCourierHay;
+    long pendingPlayerRemoval;
+    long pendingPassiveRemoval;
+    readonly Change passivePulse = new Change();
     float nextSample;
     string countText;
     GUIStyle label;
@@ -32,6 +45,18 @@ internal sealed class RecoveryHayCountHud : MonoBehaviour
 
     static RecoveryHayCountHud visible;
     void OnDisable() { if (visible == this) visible = null; director = null; pendingCourierHay = 0; }
+
+    internal static void RecordPlayerRemoval(HaystackDirector pile, long removed)
+    {
+        if (visible && visible.director == pile && removed > 0)
+            visible.pendingPlayerRemoval += removed;
+    }
+
+    internal static void RecordPassiveRemoval(HaystackDirector pile, long removed)
+    {
+        if (visible && visible.director == pile && removed > 0)
+            visible.pendingPassiveRemoval += removed;
+    }
 
     internal static void RecordCourierDelivery(HaystackDirector pile, int added)
     {
@@ -52,6 +77,8 @@ internal sealed class RecoveryHayCountHud : MonoBehaviour
                 * (Screen.height * .009f * pulse);
             return pulse;
         }
+    internal static float NeedleRowBottom => visible && visible.director ? visible.needleRowBottom : 0f;
+    float needleRowBottom;
     internal long DisplayedCount => count;
     internal string DisplayedText => countText;
     internal Rect PanelRect { get; private set; }
@@ -74,24 +101,43 @@ internal sealed class RecoveryHayCountHud : MonoBehaviour
         long current = pile.PhysicsHay?.TotalPieces ?? pile.RemainingPileHay;
         if (director != pile)
         {
+            var localPlayer = Unity.Netcode.NetworkManager.Singleton?.LocalClient?.PlayerObject;
+            if (localPlayer && localPlayer.TryGetComponent(out PhysicsPlayerController controller) &&
+                localPlayer.TryGetComponent(out PlayerVitals health))
+                RecoveryYeetCannon.Tracker(controller, health);
             visible = this;
             director = pile;
             System.Array.Clear(changes, 0, changes.Length);
             nextChange = 0;
             latest = null;
+            pendingPlayerRemoval = 0;
+            pendingPassiveRemoval = 0;
             pendingCourierHay = 0;
         }
         else
         {
             long courierHay = pendingCourierHay;
             pendingCourierHay = 0;
-            QueueChange(current - count - courierHay, now);
+            long passive = pendingPassiveRemoval;
+            pendingPassiveRemoval = 0;
+            if (passive > 0)
+            {
+                passivePulse.Increase = false;
+                passivePulse.Side = 1;
+                passivePulse.Time = now;
+                latest = passivePulse;
+            }
+            long otherGain = current - count - courierHay + passive;
+            if (otherGain > 0) QueueChange(otherGain, now);
+            QueueChange(-pendingPlayerRemoval, now);
+            pendingPlayerRemoval = 0;
             QueueChange(courierHay, now);
             if (current == count) return;
         }
 
         count = current;
-        countText = "Hay  " + count.ToString("N0", CultureInfo.InvariantCulture);
+        number.text = count.ToString("N0", CultureInfo.InvariantCulture);
+        countText = "Hay  " + number.text;
     }
 
     void QueueChange(long delta, float now)
@@ -99,37 +145,16 @@ internal sealed class RecoveryHayCountHud : MonoBehaviour
         if (delta == 0) return;
         var change = changes[nextChange] ??= new Change();
         change.Side = nextChange % 2 == 0 ? -1 : 1;
-        change.Position = PickPosition(change, now);
+        change.Position = positions[nextChange];
         nextChange = (nextChange + 1) % changes.Length;
         change.Increase = delta > 0;
         latest = change;
-        change.Text = delta.ToString("+#,0;-#,0", CultureInfo.InvariantCulture);
+        lastFloatExpiry = now + AnimationDuration;
+        change.MeasuredSize = 0;
+        change.Content.text = delta.ToString("+#,0;-#,0", CultureInfo.InvariantCulture);
         change.Time = now;
     }
 
-    Vector2 PickPosition(Change incoming, float now)
-    {
-        Vector2 best = Vector2.zero;
-        float bestClearance = -1f;
-        for (int i = 0; i < 96; i++) {
-            var point = new Vector2((float)scatter.NextDouble()*640f-320f, (float)scatter.NextDouble()*220f);
-            float clearance = float.PositiveInfinity;
-            foreach (var other in changes) {
-                if (other == null || other == incoming || now - other.Time >= AnimationDuration) continue;
-                var gap = point - other.Position;
-                clearance = Mathf.Min(clearance, Mathf.Max(Mathf.Abs(gap.x)/242f, Mathf.Abs(gap.y)/84f));
-            }
-            if (clearance >= 1f) return point;
-            if (clearance > bestClearance) { bestClearance = clearance; best = point; }
-        }
-        // Retire fading text if the remaining space cannot fit another full-size number.
-        foreach (var other in changes) {
-            if (other == null || other == incoming) continue;
-            var gap = best - other.Position;
-            if (Mathf.Abs(gap.x)<242f && Mathf.Abs(gap.y)<84f) other.Time = now - AnimationDuration;
-        }
-        return best;
-    }
     void OnGUI()
     {
         using var sahurUi = SahurImpactFeedback.OffsetGui();
@@ -148,9 +173,8 @@ internal sealed class RecoveryHayCountHud : MonoBehaviour
         float scale = Mathf.Min(safe.height / 900f, safe.width / 1280f);
         float center = safe.center.x;
         float top = Screen.height - safe.yMax + 12 * scale;
-        string number = countText.Substring(5);
         label.fontSize = Mathf.Max(1, Mathf.RoundToInt(58 * scale));
-        float width = Mathf.Max(270 * scale, label.CalcSize(new GUIContent(number)).x + 32 * scale);
+        float width = Mathf.Max(270 * scale, label.CalcSize(number).x + 32 * scale);
         var panel = new Rect(center - width / 2, top, width, 108 * scale);
         PanelRect = panel;
         Color previous = GUI.color;
@@ -175,15 +199,25 @@ internal sealed class RecoveryHayCountHud : MonoBehaviour
         GUI.matrix = matrix;
         label.fontSize = Mathf.Max(1, Mathf.RoundToInt(24 * scale));
         label.normal.textColor = new Color32(255,244,216,255);
-        string title = FarmHudCopy.Label(FarmHudCopy.Field.HayLeft).ToUpper(GameLocalization.Culture);
+        if (titleLocale != GameLocalization.CurrentCode)
+        {
+            titleLocale = GameLocalization.CurrentCode;
+            string localized = FarmHudCopy.Label(FarmHudCopy.Field.HayLeft).ToUpper(GameLocalization.Culture);
+            title.text = GameLocalizationSupplement.ForDisplay(localized, titleLocale);
+        }
         label.font = FarmHudCopy.FontForLocale(GUI.skin.label.font);
-        while (label.fontSize > 12 && label.CalcSize(new GUIContent(title)).x > width - 12 * scale) label.fontSize--;
-        GUI.Label(new Rect(panel.x, top + 4 * scale, width, 34 * scale), GameLocalizationSupplement.ForDisplay(title, GameLocalization.CurrentCode), label);
+        while (label.fontSize > 12 && label.CalcSize(title).x > width - 12 * scale) label.fontSize--;
+        GUI.Label(new Rect(panel.x, top + 4 * scale, width, 34 * scale), title, label);
         label.font = GUI.skin.label.font;
         label.fontSize = Mathf.Max(1, Mathf.RoundToInt(33 * scale));
+        needleRowBottom = director.DrawFarmNeedleProgress(panel, safe);
+        if (Time.unscaledTime >= lastFloatExpiry)
+        {
+            GUI.color = previous;
+            return;
+        }
         if (!gifts) gifts = GetComponent<RecoveryViewerGifts>();
-        float needleBottom = director.DrawFarmNeedleProgress(panel, safe);
-        float floatTop = needleBottom + (10f + (gifts ? gifts.GrassSenderHeight(safe.width / scale) : 0f)) * scale;
+        float floatTop = needleRowBottom + (10f + (gifts ? gifts.GrassSenderHeight(safe.width / scale) : 0f)) * scale;
         foreach (var change in changes)
             if (change != null && (!reduced || change == latest))
                 DrawChange(change, center, floatTop, scale, reduced);
@@ -202,8 +236,12 @@ internal sealed class RecoveryHayCountHud : MonoBehaviour
         label.fontSize = Mathf.Max(1, Mathf.RoundToInt(41f * scale * pop));
         const float columnWidth = 220f;
         float available = columnWidth * scale;
-        var content = new GUIContent(change.Text);
-        float measured = label.CalcSize(content).x;
+        if (change.MeasuredSize != label.fontSize)
+        {
+            change.MeasuredSize = label.fontSize;
+            change.MeasuredWidth = label.CalcSize(change.Content).x;
+        }
+        float measured = change.MeasuredWidth;
         if (measured > available)
             label.fontSize = Mathf.Max(1, Mathf.FloorToInt(label.fontSize * available / measured));
         float x = center + (change.Position.x + change.Side * 6f * travel) * scale;
@@ -213,7 +251,7 @@ internal sealed class RecoveryHayCountHud : MonoBehaviour
         var color = Color.Lerp(Color.white, change.Increase ? Gain : Loss, Mathf.Clamp01(t / .13f));
         color.a = alpha;
         label.normal.textColor = color;
-        GUI.Label(rect, change.Text, label);
+        GUI.Label(rect, change.Content, label);
     }
 }
 internal static class FarmHudCopy

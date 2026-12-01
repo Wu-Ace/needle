@@ -148,7 +148,8 @@ namespace NeedleInAHaystack.Gameplay
 
 		private float[] chunkTop;
 
-		private readonly List<int> movingChunks = new List<int>();
+		private readonly HayVisualBudget.Flights visualMotion = new();
+        private readonly List<int> movingChunks = new List<int>();
 
 		private readonly List<uint> surfaceList = new List<uint>();
 
@@ -373,7 +374,8 @@ namespace NeedleInAHaystack.Gameplay
 
 		private void OnDisable()
 		{
-			RenderPipelineManager.beginCameraRendering -= DrawForCamera;
+			visualMotion.Clear();
+            RenderPipelineManager.beginCameraRendering -= DrawForCamera;
 		}
 
 		private float ChunkDistanceSqr(int chunk, Vector3 eye)
@@ -407,7 +409,8 @@ namespace NeedleInAHaystack.Gameplay
 
 		private void Animate(float deltaTime)
 		{
-			if (movingChunks.Count == 0 || deltaTime <= 0f)
+			if (movingChunks.Count == 0) visualMotion.Clear();
+            if (movingChunks.Count == 0 || deltaTime <= 0f)
 			{
 				return;
 			}
@@ -417,7 +420,8 @@ namespace NeedleInAHaystack.Gameplay
 			float num2 = 1f - Mathf.Exp((0f - deltaTime) / 0.22f);
 			float b = 0.25f * deltaTime;
 			float num3 = Mathf.Exp((0f - deltaTime) / 0.4f);
-			for (int num4 = movingChunks.Count - 1; num4 >= 0; num4--)
+			visualMotion.Begin(this);
+            for (int num4 = movingChunks.Count - 1; num4 >= 0; num4--)
 			{
 				int num5 = movingChunks[num4];
 				int num6 = num5 * 1024;
@@ -436,11 +440,19 @@ namespace NeedleInAHaystack.Gameplay
 				{
 					int survivors = 0;
                     float num7 = settledCellTop[num5];
+                    bool nearPlayer = animationEyeKnown && ChunkDistanceSqr(num5, animationEye) < 16f;
                     int movingCount = movingCellCounts[num5];
                     for (int n = 0; n < movingCount; n++)
                     {
                         ushort offset = movingCellOffsets[num6 + n];
                         int j = num6 + offset;
+                        if (!visualMotion.Show(j, local: nearPlayer))
+                        {
+                            shown[j] = new Vector2(target[j], 0f);
+                            settledCellTop[num5] = Mathf.Max(settledCellTop[num5], target[j]);
+                            num7 = Mathf.Max(num7, target[j]);
+                            continue;
+                        }
 						Vector2 vector = shown[j];
 						float num8 = target[j] - vector.x;
 						if (num8 != 0f)
@@ -479,6 +491,7 @@ namespace NeedleInAHaystack.Gameplay
 					}
 				}
 			}
+            visualMotion.End();
 		}
 
         private void PrepareAnimationViews()
@@ -613,7 +626,8 @@ namespace NeedleInAHaystack.Gameplay
 			properties.Clear();
 			// The player shader reads these URP globals from its per-draw buffer.
             var sun = RenderSettings.sun;
-            if (sun && gameObject.scene.name == "NeedleInAHaystack")
+            bool menuHay = gameObject.scene.name == MenuPhysicsHeap.MenuSceneName;
+            if (sun && (menuHay || gameObject.scene.name == "NeedleInAHaystack"))
             {
                 Vector3 direction = -sun.transform.forward;
                 properties.SetVector("_MainLightPosition", new Vector4(direction.x, direction.y, direction.z, 0f));
@@ -639,7 +653,7 @@ namespace NeedleInAHaystack.Gameplay
 			renderParams.worldBounds = bounds;
 			renderParams.camera = camera;
 			renderParams.matProps = properties;
-            if (gameObject.scene.name == "NeedleInAHaystack" && !(CampaignProgressService.Instance?.ActiveDayNightCycle ?? true))
+            if (menuHay || (gameObject.scene.name == "NeedleInAHaystack" && !(CampaignProgressService.Instance?.ActiveDayNightCycle ?? true)))
             {
                 renderParams.lightProbeUsage = LightProbeUsage.CustomProvided;
                 properties.CopySHCoefficientArraysFrom(farmDaylightProbe);
@@ -734,6 +748,7 @@ namespace NeedleInAHaystack.Gameplay
 
 		private void Release()
 		{
+            visualMotion.Clear();
             windowCached = false; cachedRevision = -1;
 			broadcastHeights?.Dispose(); broadcastHeights=null; clippedChunks.Clear();
             heights?.Dispose();

@@ -78,7 +78,7 @@ internal sealed class LayeredFarmHaySurface : MonoBehaviour
             receiveShadows = false,
             lightProbeUsage = LightProbeUsage.Off
         };
-        var transform = Matrix4x4.TRS(layout.center, Quaternion.identity, new Vector3(.84f, .82f, .84f));
+        var transform = Matrix4x4.TRS(layout.center, Quaternion.identity, Vector3.one);
         for (int sector = 0; sector < surfaces.Length; sector++)
         {
             if (dirty[sector]) Rebuild(sector);

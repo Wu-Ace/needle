@@ -55,13 +55,68 @@ public sealed class RecoveryFarmReview : MonoBehaviour
         }
         float until = Time.realtimeSinceStartup + 7f;
         while (!RecoveryRapidSweep.Powered && Time.realtimeSinceStartup < until) yield return null;
-        bool activated = RecoveryRapidSweep.Powered && grid && !grid.activeInHierarchy && host.AcceptGameplayInput;
+        bool activated = RecoveryRapidSweep.Powered && grid && grid.activeInHierarchy && !host.AcceptGameplayInput;
         yield return new WaitForSecondsRealtime(.35f);
         ScreenCapture.CaptureScreenshot(Path.Combine(output, "clicked-rapid-sweep.png"));
         yield return new WaitForEndOfFrame();
-        File.AppendAllText(Path.Combine(output, "run.txt"), $"F8 opened={opened} closed={closed} reopened={reopened}; buttons={count} mouse hit={hit}; RapidSweep={activated}\n");
+        File.AppendAllText(Path.Combine(output, "run.txt"), $"F8 opened={opened} closed={closed} reopened={reopened}; buttons={count} mouse hit={hit}; RapidSweep={activated}\r\n");
         Application.Quit(opened && closed && reopened && hit == "GiftButton_RapidSweep" && activated ? 0 : 4);
     }
+    IEnumerator CheckSahurComboPanel(Keyboard keyboard, Mouse mouse)
+    {
+        InputSystem.QueueStateEvent(keyboard,new KeyboardState(Key.F8));
+        yield return new WaitForSecondsRealtime(.20f);
+        InputSystem.QueueStateEvent(keyboard,new KeyboardState());
+        yield return new WaitForSecondsRealtime(.20f);
+        var grid = GameObject.Find("Gift selection");
+        bool pass = grid && grid.activeInHierarchy && !host.AcceptGameplayInput;
+        ScreenCapture.CaptureScreenshot(Path.Combine(output,"sahur-combo-panel.png"));
+        yield return new WaitForEndOfFrame();
+        var applied = new System.Collections.Generic.HashSet<int>();
+        void ObserveGift(string line,string trace,LogType type)
+        {
+            const string prefix = "[GiftApplied] Sahur x";
+            if (!line.StartsWith(prefix,StringComparison.Ordinal)) return;
+            int separator = line.IndexOf(' ',prefix.Length);
+            if (separator > prefix.Length && int.TryParse(line.Substring(prefix.Length,separator-prefix.Length),out int copies))
+                applied.Add(copies);
+        }
+        Application.logMessageReceived += ObserveGift;
+        try
+        {
+            foreach (int copies in new[] {1,10,50,100})
+            {
+                string name = copies == 1 ? "GiftButton_StrawSahur" : $"SahurComboButton_{copies}";
+                var target = GameObject.Find(name);
+                string hit = "";
+                var events = UnityEngine.EventSystems.EventSystem.current;
+                if (target && events)
+                {
+                    var rect = target.GetComponent<RectTransform>();
+                    Vector2 point = RectTransformUtility.WorldToScreenPoint(null,rect.TransformPoint(rect.rect.center));
+                    var pointer = new UnityEngine.EventSystems.PointerEventData(events) {position=point};
+                    var results = new System.Collections.Generic.List<UnityEngine.EventSystems.RaycastResult>();
+                    events.RaycastAll(pointer,results);
+                    if (results.Count > 0) hit = results[0].gameObject.name;
+                    var state = new MouseState {position=point};
+                    InputSystem.QueueStateEvent(mouse,state);
+                    yield return new WaitForSecondsRealtime(.18f);
+                    InputSystem.QueueStateEvent(mouse,state.WithButton(MouseButton.Left));
+                    yield return new WaitForSecondsRealtime(.16f);
+                    InputSystem.QueueStateEvent(mouse,state.WithButton(MouseButton.Left,false));
+                }
+                float deadline = Time.realtimeSinceStartup + 12f;
+                while (!applied.Contains(copies) && Time.realtimeSinceStartup < deadline) yield return null;
+                bool stayedOpen = grid && grid.activeInHierarchy && !host.AcceptGameplayInput;
+                pass &= hit == name && applied.Contains(copies) && stayedOpen;
+                File.AppendAllText(Path.Combine(output,"run.txt"),
+                    $"x{copies} pointer={hit} applied={applied.Contains(copies)} panelOpen={stayedOpen}\n");
+            }
+        }
+        finally { Application.logMessageReceived -= ObserveGift; }
+        Application.Quit(pass ? 0 : 4);
+    }
+
     PhysicsPlayerController host;
     Vector3 eye, forward;
     int rendered;
@@ -174,7 +229,7 @@ public sealed class RecoveryFarmReview : MonoBehaviour
         if (RecoveryIsolation.PersistentDataPath != Path.Combine(root,"Save")) { Application.Quit(2); yield break; }
         output = Path.Combine(root,gift + "-" + DateTime.UtcNow.ToString("yyyyMMdd-HHmmss"));
         Directory.CreateDirectory(output);
-        File.WriteAllText(Path.Combine(output,"run.txt"),"MVID=" + GetType().Assembly.ManifestModule.ModuleVersionId + "\n");
+        File.WriteAllText(Path.Combine(output,"run.txt"),"MVID=" + GetType().Assembly.ManifestModule.ModuleVersionId + "\r\n");
         float deadline = Time.realtimeSinceStartup + 100f;
         while ((SceneManager.GetActiveScene().name != "Lobby" || !ShaderWarmupGate.IsReady) && Time.realtimeSinceStartup < deadline) yield return null;
         var hud = FindFirstObjectByType<ProductionCanvasHud>();
@@ -237,7 +292,7 @@ public sealed class RecoveryFarmReview : MonoBehaviour
                 yield return CheckFarmTransitions(director);
                 yield break;
             }
-            File.AppendAllText(Path.Combine(output,"run.txt"), $"restoreRejected={rejected} remaining={pieces} pass={ok}\n");
+            File.AppendAllText(Path.Combine(output,"run.txt"), $"restoreRejected={rejected} remaining={pieces} pass={ok}\r\n");
             Application.Quit(ok ? 0 : 4);
             yield break;
         }
@@ -290,7 +345,7 @@ public sealed class RecoveryFarmReview : MonoBehaviour
         }
         Vector3 point = pile.DomeCenterWorld + Vector3.back * (pile.DomeRadius + (gift == "HayCourierFar" ? 23.5f : 3.5f));
         if (TerrainSandService.TryGetTerrainHeight(point,out float ground)) point.y = ground + .4f;
-        host.ServerCommandTeleport(point,0);
+        host.ServerCommandTeleport(point, gift == "ForestView" ? 180f : 0f);
         var keyboard = InputSystem.AddDevice<Keyboard>();
         var mouse = InputSystem.AddDevice<Mouse>();
         mouse.MakeCurrent();
@@ -312,6 +367,14 @@ public sealed class RecoveryFarmReview : MonoBehaviour
         yield return new WaitForSecondsRealtime(1);
         yield return new WaitForEndOfFrame();
         ScreenCapture.CaptureScreenshot(Path.Combine(output,"baseline.png"));
+        if (gift == "ForestView")
+        {
+            yield return new WaitForSecondsRealtime(5);
+            ScreenCapture.CaptureScreenshot(Path.Combine(output, "forest.png"));
+            yield return new WaitForSecondsRealtime(1);
+            Application.Quit();
+            yield break;
+        }
         if (gift == "ChestOpeningLayout")
         {
             const BindingFlags access = BindingFlags.Instance | BindingFlags.NonPublic;
@@ -328,7 +391,7 @@ public sealed class RecoveryFarmReview : MonoBehaviour
                 return visible;
             }
             int exposedNeedles = Visible(needles), exposedOrdinary = Visible(ordinary);
-            File.AppendAllText(Path.Combine(output,"run.txt"), $"needleChests={needles.Count} exposedNeedles={exposedNeedles} exposedOrdinary={exposedOrdinary}\n");
+            File.AppendAllText(Path.Combine(output,"run.txt"), $"needleChests={needles.Count} exposedNeedles={exposedNeedles} exposedOrdinary={exposedOrdinary}\r\n");
             Application.Quit(needles.Count == 15 && exposedNeedles == 0 && exposedOrdinary == 1 ? 0 : 4);
             yield break;
         }
@@ -385,7 +448,7 @@ public sealed class RecoveryFarmReview : MonoBehaviour
             float travel = Vector3.Distance(throwOrigin, pig.transform.position);
             bool thrown = !pig.IsHeld && pig.LastThrowerClientIdServer == host.OwnerClientId && travel > 1f;
             string report = $"[PigCarryThrow] chestOpened=true pickedUp={held} modelInView={inView} thrown={thrown} travel={travel:F2} input={host.AcceptGameplayInput}";
-            File.AppendAllText(Path.Combine(output, "run.txt"), report + "\n");
+            File.AppendAllText(Path.Combine(output, "run.txt"), report + "\r\n");
             Debug.Log(report);
             Application.Quit(held && inView && thrown ? 0 : 4);
             yield break;
@@ -422,7 +485,7 @@ public sealed class RecoveryFarmReview : MonoBehaviour
             if (model) directorType.GetMethod("SettleChest", access).Invoke(pile, new object[] { chest });
             bool revealed = !heap.InHay(lid) && (!model || model.gameObject.activeSelf);
             File.AppendAllText(Path.Combine(output, "run.txt"),
-                $"livePile={livePile} hiddenBefore={hidden} removed={removed} cavity={opening} roofStillSolid={roof} exposedAfter={revealed}\n");
+                $"livePile={livePile} hiddenBefore={hidden} removed={removed} cavity={opening} roofStillSolid={roof} exposedAfter={revealed}\r\n");
             Application.Quit(hidden && removed > 0 && roof && revealed ? 0 : 4);
             yield break;
         }
@@ -452,7 +515,7 @@ public sealed class RecoveryFarmReview : MonoBehaviour
             Vector3 close = host.transform.position;
             yield return (IEnumerator)explode.Invoke(pile, new object[] { host, close, 1 });
             bool killed = vitals.IsDead;
-            File.AppendAllText(Path.Combine(output, "run.txt"), $"initiallyHidden={initiallyHidden} uncovered={uncovered} redAlbedo={textured} escaped={escaped} killed={killed}\n");
+            File.AppendAllText(Path.Combine(output, "run.txt"), $"initiallyHidden={initiallyHidden} uncovered={uncovered} redAlbedo={textured} escaped={escaped} killed={killed}\r\n");
             Application.Quit(initiallyHidden && uncovered && textured && escaped && killed ? 0 : 4);
             yield break;
         }
@@ -513,7 +576,7 @@ public sealed class RecoveryFarmReview : MonoBehaviour
                 growth = pile.GetComponent<RecoveryCollectibleHayRain>();
             } while ((!growth || growth.SummitPieces == 0) && Time.realtimeSinceStartup < end);
             if (!growth || growth.SummitPieces == 0) { Application.Quit(5); yield break; }
-            File.AppendAllText(Path.Combine(output,"run.txt"), $"rainGrowth={growth.SummitPieces} quittingAfterFourGifts remaining={pile.RemainingPileHay}\n");
+            File.AppendAllText(Path.Combine(output,"run.txt"), $"rainGrowth={growth.SummitPieces} quittingAfterFourGifts remaining={pile.RemainingPileHay}\r\n");
             Application.Quit();
             yield break;
         }
@@ -578,7 +641,7 @@ public sealed class RecoveryFarmReview : MonoBehaviour
             ok &= samples >= 4 && farmFrames > 0 && originalFrames == 0;
             ScreenCapture.CaptureScreenshot(Path.Combine(output,"restored.png"));
             yield return new WaitForSecondsRealtime(.3f);
-            File.AppendAllText(Path.Combine(output,"run.txt"), $"farmFrames={farmFrames} originalFrames={originalFrames} sweepSamples={samples} sameMoleAndFourArms={ok}\n");
+            File.AppendAllText(Path.Combine(output,"run.txt"), $"farmFrames={farmFrames} originalFrames={originalFrames} sweepSamples={samples} sameMoleAndFourArms={ok}\r\n");
             Application.Quit(ok ? 0 : 4);
             yield break;
         }
@@ -610,7 +673,7 @@ public sealed class RecoveryFarmReview : MonoBehaviour
             int layer = art.layer;
             float depth = pile.GiftHaySurfaceY(host.transform.position) - host.transform.position.y;
             bool passed = inHay ? depth > 1f && layer == LayerMask.NameToLayer("OwnerFirstPerson") : layer == 0;
-            File.AppendAllText(Path.Combine(output, "run.txt"), $"buried={inHay} playerDepth={depth:F2} modelDepth={pile.GiftHaySurfaceY(art.transform.position)-art.transform.position.y:F2} layer={layer} mask={host.ViewCamera.cullingMask:X8}\n");
+            File.AppendAllText(Path.Combine(output, "run.txt"), $"buried={inHay} playerDepth={depth:F2} modelDepth={pile.GiftHaySurfaceY(art.transform.position)-art.transform.position.y:F2} layer={layer} mask={host.ViewCamera.cullingMask:X8}\r\n");
             void Capture(string label)
             {
                 var frame = ScreenCapture.CaptureScreenshotAsTexture();
@@ -635,7 +698,7 @@ public sealed class RecoveryFarmReview : MonoBehaviour
                 if (i == 3 || i == 12) Capture("motion-" + i);
             }
             passed &= !strike;
-            File.AppendAllText(Path.Combine(output, "run.txt"), "finished=" + passed + "\n");
+            File.AppendAllText(Path.Combine(output, "run.txt"), "finished=" + passed + "\r\n");
             Application.Quit(passed ? 0 : 4);
             yield break;
         }
@@ -661,7 +724,7 @@ public sealed class RecoveryFarmReview : MonoBehaviour
             long removed=before-pile.RemainingPileHay;
             float scale=held?held.transform.localScale.x:0;
             bool pass=visible && Mathf.Approximately(scale,3.15f) && removed>0;
-            File.AppendAllText(Path.Combine(output,"run.txt"),$"visible={visible} scale={scale} original=1.05 removed={removed} pass={pass}\n");
+            File.AppendAllText(Path.Combine(output,"run.txt"),$"visible={visible} scale={scale} original=1.05 removed={removed} pass={pass}\r\n");
             yield return new WaitForSecondsRealtime(.5f);
             var flat=pile.DomeCenterWorld+Vector3.back*(pile.DomeRadius+8f);
             if(TerrainSandService.TryGetTerrainHeight(flat,out float floorY))flat.y=floorY+.15f;
@@ -691,7 +754,7 @@ public sealed class RecoveryFarmReview : MonoBehaviour
                 var m=System.Text.RegularExpressions.Regex.Match(line,@"^\[GiftBombHay\] base=(\d+) extra=(\d+)");
                 if(!m.Success)return;
                 doubled=m.Groups[1].Value==m.Groups[2].Value;
-                File.AppendAllText(Path.Combine(output,"run.txt"),line+"\n");
+                File.AppendAllText(Path.Combine(output,"run.txt"),line+"\r\n");
             };
             Application.logMessageReceived+=record;
             bool bombAccepted=panel.Trigger("HotPotato","{\"viewer_name\":\"Test viewer\"}");
@@ -710,12 +773,12 @@ public sealed class RecoveryFarmReview : MonoBehaviour
                 var rigid=sample.GetComponent<Rigidbody>();
                 if(rigid){rigid.isKinematic=true;rigid.position=center;}
                 sample.transform.position=center;
-                File.AppendAllText(Path.Combine(output,"run.txt"),$"fixed blast position={center}, sender={sample.GiftSender.Name}, radius={sample.EffectiveHayRemovalRadius}\n");
+                File.AppendAllText(Path.Combine(output,"run.txt"),$"fixed blast position={center}, sender={sample.GiftSender.Name}, radius={sample.EffectiveHayRemovalRadius}\r\n");
                 typeof(ExplosiveFindItemBase).GetMethod("DetonateServer",BindingFlags.NonPublic|BindingFlags.Instance).Invoke(sample,null);
             }
             while(!doubled && Time.realtimeSinceStartup<until)yield return null;
             Application.logMessageReceived-=record;
-            File.AppendAllText(Path.Combine(output,"run.txt"),$"accepted={bombAccepted} doubled={doubled}\n");
+            File.AppendAllText(Path.Combine(output,"run.txt"),$"accepted={bombAccepted} doubled={doubled}\r\n");
             Application.Quit(bombAccepted&&doubled?0:4);yield break;
         }
         if (gift == "GiftArt")
@@ -730,7 +793,7 @@ public sealed class RecoveryFarmReview : MonoBehaviour
             }
             void Note(string key,bool ok,string detail) {
                 pass &= ok;
-                File.AppendAllText(Path.Combine(output,"run.txt"),$"{key}={ok} {detail}\n");
+                File.AppendAllText(Path.Combine(output,"run.txt"),$"{key}={ok} {detail}\r\n");
             }
             void Fire(string key) {panel.Trigger(key,"{\"viewer_name\":\"Winter visitor\",\"event_id\":\"art-"+DateTime.UtcNow.Ticks+"\"}");}
             var weather=FindFirstObjectByType<WeatherPresentation>();
@@ -845,7 +908,7 @@ public sealed class RecoveryFarmReview : MonoBehaviour
             Application.logMessageReceived -= observe;
             bool passed = sent && (storm ? bombCount == AirstrikePolicy.BombCount && ids.Count == bombCount &&
                 snapped && matched && killed > 1 && killed == restored && hayRemoved > 0 && hayRemoved <= 96L*bombCount : boosts == 2);
-            File.AppendAllText(Path.Combine(output,"run.txt"),$"sent={sent} bombCount={bombCount} tagged={ids.Count} namesMatched={matched} killed={killed} restored={restored} hayRemoved={hayRemoved} airborneBoosts={boosts} pass={passed}\n");
+            File.AppendAllText(Path.Combine(output,"run.txt"),$"sent={sent} bombCount={bombCount} tagged={ids.Count} namesMatched={matched} killed={killed} restored={restored} hayRemoved={hayRemoved} airborneBoosts={boosts} pass={passed}\r\n");
             yield return new WaitForSecondsRealtime(.5f);
             Application.Quit(passed ? 0 : 4); yield break;
         }
@@ -878,14 +941,14 @@ public sealed class RecoveryFarmReview : MonoBehaviour
                 while (pile.DrawCredits == initial && Time.realtimeSinceStartup < awardDeadline) yield return null;
                 pass &= pile.DrawCredits == initial+1 && pile.RunningToWheel && Time.unscaledTime < pile.LikeToastUntil && pile.LikeRemainder == 0;
             }
-            File.AppendAllText(Path.Combine(output,"run.txt"),$"threshold={pass} initialDistance={distance:F2} stand={stand}\n");
+            File.AppendAllText(Path.Combine(output,"run.txt"),$"threshold={pass} initialDistance={distance:F2} stand={stand}\r\n");
             yield return new WaitForSecondsRealtime(.25f);
             ScreenCapture.CaptureScreenshot(Path.Combine(output,"like-toast.png"));
             var cutoff = Time.realtimeSinceStartup + 35f;
             float nextSample = 0;
             while(pile.LatestDraw == 0 && Time.realtimeSinceStartup < cutoff) {
                 if(Time.realtimeSinceStartup >= nextSample) {
-                    File.AppendAllText(Path.Combine(output,"run.txt"),$"distance={Vector3.Distance(host.transform.position,stand):F2} position={host.transform.position} running={pile.RunningToWheel} local={RecoveryMarketFixtures.Lever.parent.InverseTransformPoint(host.transform.position)}\n");
+                    File.AppendAllText(Path.Combine(output,"run.txt"),$"distance={Vector3.Distance(host.transform.position,stand):F2} position={host.transform.position} running={pile.RunningToWheel} local={RecoveryMarketFixtures.Lever.parent.InverseTransformPoint(host.transform.position)}\r\n");
                     nextSample=Time.realtimeSinceStartup+1;
                 }
                 yield return null;
@@ -901,11 +964,11 @@ public sealed class RecoveryFarmReview : MonoBehaviour
                 previous=current;
             }
             pass &= travel >= 710f;
-            File.AppendAllText(Path.Combine(output,"run.txt"),$"wheel travel={travel:F1} degrees\n");
+            File.AppendAllText(Path.Combine(output,"run.txt"),$"wheel travel={travel:F1} degrees\r\n");
             pass &= RecoveryMarketFixtures.PointedPrize == pile.LatestDraw;
             yield return new WaitForEndOfFrame();
             ScreenCapture.CaptureScreenshot(Path.Combine(output,"wheel-result.png"));
-            File.AppendAllText(Path.Combine(output,"run.txt"),$"prize={pile.LatestDraw} credits={pile.DrawCredits} pass={pass}\n");
+            File.AppendAllText(Path.Combine(output,"run.txt"),$"prize={pile.LatestDraw} credits={pile.DrawCredits} pass={pass}\r\n");
             yield return new WaitForSecondsRealtime(.5f);
             Application.Quit(pass?0:4);yield break;
         }
@@ -988,7 +1051,7 @@ public sealed class RecoveryFarmReview : MonoBehaviour
                 yield return new WaitForEndOfFrame();
                 float cutoff=Time.realtimeSinceStartup+60;
                 while(actor && Time.realtimeSinceStartup<cutoff)yield return null;
-                File.AppendAllText(Path.Combine(output,"run.txt"),"prize "+id+" finished="+(!actor)+"\n");
+                File.AppendAllText(Path.Combine(output,"run.txt"),"prize "+id+" finished="+(!actor)+"\r\n");
                 if(actor){Application.Quit(4);yield break;}
                 InputSystem.QueueStateEvent(mouse,new MouseState());
                 yield return null;
@@ -1014,8 +1077,8 @@ public sealed class RecoveryFarmReview : MonoBehaviour
             yield return new WaitForSecondsRealtime(.4f);
             InputSystem.QueueStateEvent(keyboard,new KeyboardState());
             bool drew=grantOnly && pile.ActiveRental!=0 && granted-pile.DrawCredits==1;
-            File.AppendAllText(Path.Combine(output,"run.txt"),"Y grant only="+grantOnly+" granted="+granted+"\n");
-            File.AppendAllText(Path.Combine(output,"run.txt"),"lever draw="+drew+" distance="+Vector3.Distance(host.transform.position,lever)+" host="+host.transform.position+" lever="+lever+" cursor="+Cursor.lockState+" collapsed="+host.IsCollapsed+" creditsBefore="+before+" creditsAfter="+pile.DrawCredits+" prize="+pile.ActiveRental+"\n");
+            File.AppendAllText(Path.Combine(output,"run.txt"),"Y grant only="+grantOnly+" granted="+granted+"\r\n");
+            File.AppendAllText(Path.Combine(output,"run.txt"),"lever draw="+drew+" distance="+Vector3.Distance(host.transform.position,lever)+" host="+host.transform.position+" lever="+lever+" cursor="+Cursor.lockState+" collapsed="+host.IsCollapsed+" creditsBefore="+before+" creditsAfter="+pile.DrawCredits+" prize="+pile.ActiveRental+"\r\n");
             yield return null;
             int first=pile.ActiveRental;
             int[] waiting=new int[2];
@@ -1026,7 +1089,7 @@ public sealed class RecoveryFarmReview : MonoBehaviour
                 waiting[n]=pile.LatestDraw;
                 drew &= pile.ActiveRental==first && pile.WaitingPrizes==n+1 && pile.DrawCredits==initial;
             }
-            File.AppendAllText(Path.Combine(output,"run.txt"),"three draws="+drew+" queued="+string.Join(",",waiting)+"\n");
+            File.AppendAllText(Path.Combine(output,"run.txt"),"three draws="+drew+" queued="+string.Join(",",waiting)+"\r\n");
             yield return new WaitForSeconds(2);
             ScreenCapture.CaptureScreenshot(Path.Combine(output,"winner.png"));
             for(int n=0;n<2;n++){
@@ -1034,9 +1097,14 @@ public sealed class RecoveryFarmReview : MonoBehaviour
                 while(pile.WaitingPrizes==2-n && Time.realtimeSinceStartup<queueDeadline)yield return null;
                 drew &= pile.ActiveRental==waiting[n] && pile.WaitingPrizes==1-n;
             }
-            File.AppendAllText(Path.Combine(output,"run.txt"),"FIFO="+drew+"\n");
+            File.AppendAllText(Path.Combine(output,"run.txt"),"FIFO="+drew+"\r\n");
             yield return new WaitForSecondsRealtime(.7f);
             Application.Quit(drew?0:4);yield break;
+        }
+        if (gift == "SahurComboPanel")
+        {
+            yield return CheckSahurComboPanel(keyboard, mouse);
+            yield break;
         }
         if (gift == "GiftPanel")
         {
@@ -1070,8 +1138,8 @@ public sealed class RecoveryFarmReview : MonoBehaviour
                     wheelText &= glyph != '\u25a1' && glyph != '\ufffd';
                 }
                 ScreenCapture.CaptureScreenshot(Path.Combine(output, code + ".png"));
-                File.AppendAllText(Path.Combine(output, "run.txt"), code + " threshold-toast=" + visible + "\n");
-                File.AppendAllText(Path.Combine(output, "run.txt"), code + " wheel-prompt=" + wheelText + "\n");
+                File.AppendAllText(Path.Combine(output, "run.txt"), code + " threshold-toast=" + visible + "\r\n");
+                File.AppendAllText(Path.Combine(output, "run.txt"), code + " wheel-prompt=" + wheelText + "\r\n");
                 pass &= visible && wheelText;
                 yield return new WaitForSecondsRealtime(.15f);
             }
@@ -1111,7 +1179,7 @@ public sealed class RecoveryFarmReview : MonoBehaviour
                     renderer.TryGetComponent<MeshFilter>(out var filter) && filter.sharedMesh);
                 bool ok=tool==expected && (timedTool || gift=="BucketBalance" || tier==0 || visible);
                 passed &= ok;
-                File.AppendAllText(Path.Combine(output,"run.txt"),tier+" "+tool+" score="+pile.ClearingScore+" model="+(bool)model+" pass="+ok+"\n");
+                File.AppendAllText(Path.Combine(output,"run.txt"),tier+" "+tool+" score="+pile.ClearingScore+" model="+(bool)model+" pass="+ok+"\r\n");
                 var edge=pile.DomeCenterWorld+Vector3.back*(pile.DomeRadius*.75f);
                 edge.y=pile.ClearingSurface(edge)+.15f;
                 host.ServerCommandTeleport(edge,0);
@@ -1125,11 +1193,11 @@ public sealed class RecoveryFarmReview : MonoBehaviour
                     yield return null;
                 }
                 InputSystem.QueueStateEvent(mouse,new MouseState());
-                File.AppendAllText(Path.Combine(output,"run.txt"),"click gain="+(pile.ClearingScore-before)+"\n");
+                File.AppendAllText(Path.Combine(output,"run.txt"),"click gain="+(pile.ClearingScore-before)+"\r\n");
                 long cleared = pileBefore - pile.RemainingPileHay;
                 if (tier == 0) handClear = cleared;
                 if (gift == "BucketBalance" && tier == 1) passed &= handClear > 0 && cleared > handClear;
-                File.AppendAllText(Path.Combine(output,"run.txt"),$"tool={tool} actualRemoved={cleared} pass={passed}\n");
+                File.AppendAllText(Path.Combine(output,"run.txt"),$"tool={tool} actualRemoved={cleared} pass={passed}\r\n");
                 passed &= pile.ClearingScore>before;
                 ScreenCapture.CaptureScreenshot(Path.Combine(output,"tier-"+tier+".png"));
                 yield return new WaitForEndOfFrame();
@@ -1183,17 +1251,24 @@ public sealed class RecoveryFarmReview : MonoBehaviour
                 var capture = ScreenCapture.CaptureScreenshotAsTexture();
                 File.WriteAllBytes(Path.Combine(output,"fire-"+frameNumber.ToString("D4")+".jpg"),capture.EncodeToJPG(88));
                 Destroy(capture);
-                File.AppendAllText(Path.Combine(output,"times.txt"),(Time.unscaledTime-zero).ToString("F4")+"\n");
+                File.AppendAllText(Path.Combine(output,"times.txt"),(Time.unscaledTime-zero).ToString("F4")+"\r\n");
                 frameNumber++;
             }
             Application.Quit(0); yield break;
         }
-        if (gift == "YeetRecord")
+        if (gift == "HeightRecords" || gift == "YeetRecord" || gift == "YeetAutomationHud")
         {
+            if (gift == "YeetAutomationHud") pile.TryUnlockNextFixedFarmPreview();
             bool landed = false;
             Application.LogCallback capture = (msg, stack, type) => { if(msg.StartsWith("[YEET] Round peak")) landed=true; };
             Application.logMessageReceived += capture;
-            panel.Trigger("Yeet");
+            if (gift == "HeightRecords")
+            {
+                panel.Trigger("HayCourier", "{\"viewer_name\":\"Clover\"}");
+                yield return new WaitForSeconds(12);
+                panel.Trigger("Yeet", "{\"viewer_name\":\"Chestnut\"}");
+            }
+            else panel.Trigger("Yeet");
             float recordDeadline = Time.realtimeSinceStartup + 55;
             while(!landed && Time.realtimeSinceStartup < recordDeadline) yield return null;
             Application.logMessageReceived -= capture;
@@ -1216,8 +1291,50 @@ public sealed class RecoveryFarmReview : MonoBehaviour
             var summit = pile.DomeCenterWorld;
             float beforeHeight = pile.PhysicsHay.SurfaceHeight(summit);
             pile.PhysicsHay.AddPieces(summit, 7f, 3000000);
-            File.AppendAllText(Path.Combine(output,"run.txt"), $"summit before={beforeHeight:F2} after={pile.PhysicsHay.SurfaceHeight(summit):F2}\n");
+            File.AppendAllText(Path.Combine(output,"run.txt"), $"summit before={beforeHeight:F2} after={pile.PhysicsHay.SurfaceHeight(summit):F2}\r\n");
             gift = "StrawAscension";
+        }
+        if (gift is "SahurCombo" or "SahurVfx" or "SahurFour")
+        {
+            Time.captureDeltaTime = 1f/30f;
+            int frameIndex = 0;
+            var cues = new System.Collections.Generic.List<string> { "sahur-knocks", "courier-impact", "bomb-impact", "sahur-charge" };
+            cues.AddRange(RecoveryGiftSound.SahurMelodyCues);
+            foreach (string cue in cues)
+            {
+                var clip = RecoveryGiftSound.Clip(cue);
+                var samples = new float[clip.samples * clip.channels];
+                clip.GetData(samples,0);
+                using var sound = new BinaryWriter(File.Create(Path.Combine(output,cue+".pcm")));
+                foreach (var sample in samples)
+                    sound.Write((short)Mathf.RoundToInt(Mathf.Clamp(sample,-1,1) * 32767));
+            }
+            var counts = gift == "SahurFour" ? new[] {1,10,50,100} :
+                gift == "SahurVfx" ? new[] {50,100} : new[] {10,50,100,40};
+            foreach (int count in counts)
+            {
+                int frames = count == 40 ? 290 : count == 100 ? 282 : count == 50 ? 105 : count == 1 ? 69 : 86;
+                for (int i = 0; i < frames; i++)
+                {
+                    int delta = i == 12 ? count == 100 ? 10 : count :
+                        count == 100 && i == 20 ? 40 : count == 100 && i == 28 ? 50 : 0;
+                    if (delta > 0)
+                    {
+                        bool queued = panel.QueueCopies("StrawSahur",
+                            $"{{\"sender\":{{\"id\":\"demo-{count}\",\"name\":\"Sahur x{count}\"}},\"event_id\":\"review-sahur-{count}-{i}\"}}",
+                            delta, liveGift: count == 100);
+                        File.AppendAllText(Path.Combine(output,"run.txt"),$"x{count} delta={delta} queued={queued} frame={frameIndex}\r\n");
+                    }
+                    yield return new WaitForEndOfFrame();
+                    if (frameIndex == 0)
+                        File.AppendAllText(Path.Combine(output,"run.txt"),$"frameZero={Time.frameCount}\r\n");
+                    var image = ScreenCapture.CaptureScreenshotAsTexture();
+                    File.WriteAllBytes(Path.Combine(output,$"strike-{frameIndex++:D4}.jpg"),image.EncodeToJPG(88));
+                    Destroy(image);
+                }
+            }
+            Application.Quit();
+            yield break;
         }
         bool meteorPause = gift == "MeteorPause";
         if (meteorPause) gift = "MeteorLasso";
@@ -1242,7 +1359,7 @@ public sealed class RecoveryFarmReview : MonoBehaviour
         }
         if(gift=="StrawSahur") Time.captureDeltaTime=1f/30f;
         bool accepted = gift == "Walking" || gift == "Tutorial" || panel.Trigger(command,payload.ToString());
-        File.AppendAllText(Path.Combine(output,"run.txt"),"accepted="+accepted+"\n");
+        File.AppendAllText(Path.Combine(output,"run.txt"),"accepted="+accepted+"\r\n");
         if (!accepted) { Application.Quit(3); yield break; }
         float start = Time.unscaledTime;
         int shot = 0;
@@ -1334,7 +1451,7 @@ public sealed class RecoveryFarmReview : MonoBehaviour
             }
             if (elapsed < times[shot]) continue;
             ScreenCapture.CaptureScreenshot(Path.Combine(output,"frame-"+shot.ToString("D2")+".png"));
-            File.AppendAllText(Path.Combine(output,"run.txt"),$"{elapsed:F3}s frames={rendered} host={host.transform.position:F3} eye={eye:F3} forward={forward:F3} input={host.AcceptGameplayInput} hay={pile.RemainingPileHay}\n");
+            File.AppendAllText(Path.Combine(output,"run.txt"),$"{elapsed:F3}s frames={rendered} host={host.transform.position:F3} eye={eye:F3} forward={forward:F3} input={host.AcceptGameplayInput} hay={pile.RemainingPileHay}\r\n");
             shot++;
         }
         yield return new WaitForSecondsRealtime(.5f);
@@ -1404,7 +1521,7 @@ public sealed class RecoveryFarmReview : MonoBehaviour
             }
             yield return null;
         }
-        File.AppendAllText(Path.Combine(output, "run.txt"), $"resizeRefused={refused} resizeRolledBack={resizeOK} refillInterrupted={interrupted} playableCheckpoint={live} refillRetry={retry} resizeRetry={resizeRetry}\n");
+        File.AppendAllText(Path.Combine(output, "run.txt"), $"resizeRefused={refused} resizeRolledBack={resizeOK} refillInterrupted={interrupted} playableCheckpoint={live} refillRetry={retry} resizeRetry={resizeRetry}\r\n");
         Application.Quit(resizeOK && live && retry && resizeRetry ? 0 : 4);
     }
 }

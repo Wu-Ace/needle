@@ -28,7 +28,6 @@ namespace NeedleInAHaystack.Gameplay
         private bool fixedFarmInstallNear;
         private GUIStyle fixedFarmTitleStyle;
         private GUIStyle fixedFarmBodyStyle;
-        private GUIStyle fixedFarmArrowStyle;
 
         private readonly struct FixedFarmPart
         {
@@ -181,6 +180,7 @@ namespace NeedleInAHaystack.Gameplay
 
             if (fixedFarmUnlockNotice)
             {
+                if (GiftCoversAutomationGuide || RecoveryYeetCannon.IsFlying(player)) return false;
                 if (interact || (player.AcceptGameplayInput && keyboard?.enterKey.wasPressedThisFrame == true))
                 {
                     fixedFarmUnlockNotice = false;
@@ -247,24 +247,18 @@ namespace NeedleInAHaystack.Gameplay
                 if (item.DropId == fixedFarmMachineIds[0]) first = item;
                 if (item.Tool == HayTool.ConveyorTJunction) junction = item;
             }
-            if (first && expansionCount > 0)
-            {
-                return FindPerimeterBranch(player);
-            }
-            if (!first || !junction || !ConveyorSocket(junction, 2, out var inlet, out var outward) ||
-                ConveyorSocketOccupied(junction, 2)) return null;
-
             FixedFarmPart[] best = null;
             int bestScore = int.MinValue;
-            ScoreFixedFarmBranch(player, first, inlet, outward, ref best, ref bestScore);
-            return best;
+            if (expansionCount == 0 && first && junction &&
+                ConveyorSocket(junction, 2, out var inlet, out var outward) && !ConveyorSocketOccupied(junction, 2))
+                ScoreFixedFarmBranch(player, first, junction, inlet, outward, ref best, ref bestScore);
+            return best ?? FindPerimeterBranch(player);
         }
 
         private FixedFarmPart[] FindPerimeterBranch(PhysicsPlayerController player)
         {
-            if (PhysicsHay == null) return null;
             const int sectors = 32;
-            var plans = new List<(int score, FixedFarmPart[] parts)>();
+            var plans = new List<(int score, FixedFarmPart[] parts, HayInventoryWorldItem receiver)>();
             var center = DomeCenterWorld;
             for (int sector = 0; sector < sectors; sector++)
             {
@@ -274,7 +268,7 @@ namespace NeedleInAHaystack.Gameplay
                 for (float distance = DomeRadius + 12f; distance >= 2f; distance -= .75f)
                 {
                     var sample = center + radial * distance;
-                    if (!TryFarmChestGround(sample, out float floor) || PhysicsHay.SurfaceHeight(sample) < floor + .6f) continue;
+                    if (!TryFarmChestColumn(sample, out float floor, out float top) || top <= floor + .05f) continue;
                     claw = sample + radial * 2.3f;
                     found = TryFarmChestGround(claw, out claw.y);
                     break;
@@ -317,7 +311,7 @@ namespace NeedleInAHaystack.Gameplay
                             }
                             if (!valid || !AppendFarmBelts(route, ref last, approach) ||
                                 !AppendFarmBelts(route, ref last, entry)) continue;
-                            plans.Add((yieldScore - route.Count, route.ToArray()));
+                            plans.Add((yieldScore - route.Count, route.ToArray(), receiver));
                         }
                     }
                 }
@@ -326,8 +320,8 @@ namespace NeedleInAHaystack.Gameplay
             FixedFarmPart[] clearable = null;
             foreach (var candidate in plans)
             {
-                if (FixedFarmPlanBlock(candidate.parts, player) < 0) return candidate.parts;
-                if (clearable == null && FixedFarmPlanBlock(candidate.parts, player, checkHay: false) < 0)
+                if (FixedFarmPlanBlock(candidate.parts, player, receiver: candidate.receiver) < 0) return candidate.parts;
+                if (clearable == null && FixedFarmPlanBlock(candidate.parts, player, false, candidate.receiver) < 0)
                     clearable = candidate.parts;
             }
             return clearable;
@@ -349,7 +343,7 @@ namespace NeedleInAHaystack.Gameplay
             return true;
         }
         private void ScoreFixedFarmBranch(PhysicsPlayerController player, HayInventoryWorldItem first,
-            Vector3 inlet, Vector3 outward, ref FixedFarmPart[] best, ref int bestScore)
+            HayInventoryWorldItem junction, Vector3 inlet, Vector3 outward, ref FixedFarmPart[] best, ref int bestScore)
         {
             for (float length = 3f; length <= ConveyorLengthPolicy.Maximum; length += .5f)
             {
@@ -369,9 +363,9 @@ namespace NeedleInAHaystack.Gameplay
                         new FixedFarmPart(HayTool.Clutcher, claw, rotation),
                         new FixedFarmPart(HayTool.Conveyor, belt.position, belt.rotation, beltLength)
                     };
-                    if (FixedFarmPlanBlock(candidate, player, checkHay: false) >= 0) continue;
+                    if (FixedFarmPlanBlock(candidate, player, false, junction) >= 0) continue;
                     // Prefer open belt paths, while allowing installation through hay.
-                    if (FixedFarmPlanBlock(candidate, player) >= 0) score -= 10000;
+                    if (FixedFarmPlanBlock(candidate, player, receiver: junction) >= 0) score -= 10000;
                     if (score <= bestScore) continue;
                     best = candidate;
                     bestScore = score;
@@ -410,7 +404,8 @@ namespace NeedleInAHaystack.Gameplay
         private static float HorizontalDistance(Vector3 a, Vector3 b) =>
             Vector3.ProjectOnPlane(a - b, Vector3.up).magnitude;
 
-        private int FixedFarmPlanBlock(FixedFarmPart[] plan, PhysicsPlayerController player, bool checkHay = true)
+        private int FixedFarmPlanBlock(FixedFarmPart[] plan, PhysicsPlayerController player, bool checkHay = true,
+            HayInventoryWorldItem receiver = null)
         {
             for (int i = 0; i < plan.Length; i++)
             {
@@ -430,6 +425,8 @@ namespace NeedleInAHaystack.Gameplay
                 for (int hit = 0; hit < count; hit++)
                 {
                     var collider = factoryIntakeHits[hit];
+                    if (receiver && i == plan.Length - 1 && collider && collider.transform.IsChildOf(receiver.transform))
+                        continue;
                     if (!collider || collider is TerrainCollider || collider.transform.IsChildOf(player.transform) ||
                         collider.bounds.max.y <= pose.position.y + .25f || IsInsignificantPlacementHay(collider))
                         continue;
@@ -613,9 +610,14 @@ namespace NeedleInAHaystack.Gameplay
             fixedFarmInstallNear = false;
         }
 
+        private static bool GiftCoversAutomationGuide =>
+            RecoveryYeetCannon.NatureVisibilityCamera || HayRainIntro.CoversHud ||
+            AirstrikeIntro.CoversHud || TornadoGiftFilm.CoversHud || SharkPaperRelay.CoversHud ||
+            RecoveryMeteorLasso.Active || RecoveryHayEngraving.CoversHud || RecoveryStrawAscension.CoversHud;
+
         private void DrawFixedFarmAutomation(float scale)
         {
-            if (!FarmNeedleChestMode || Cursor.lockState != CursorLockMode.Locked) return;
+            if (!FarmNeedleChestMode || Cursor.lockState != CursorLockMode.Locked || GiftCoversAutomationGuide) return;
             bool pending = fixedFarmMachineIds.Count == 0
                 ? farmChestNeedlesFound >= 1 || fixedFarmPreviewUnlocked
                 : ExpansionAvailable;
@@ -627,14 +629,16 @@ namespace NeedleInAHaystack.Gameplay
             var paper = new Color32(255, 244, 205, 255);
             fixedFarmTitleStyle ??= FixedFarmStyle(21, FontStyle.Bold, ink);
             fixedFarmBodyStyle ??= FixedFarmStyle(16, FontStyle.Normal, ink);
-            fixedFarmArrowStyle ??= FixedFarmStyle(32, FontStyle.Bold, Color.white);
 
             if (fixedFarmUnlockNotice)
             {
-                var rect = new Rect(width * .5f - 220f, height * .35f, 440f, 132f);
+                var safe = Screen.safeArea;
+                float panelWidth = Mathf.Min(440f, safe.width / scale - 24f);
+                var rect = new Rect(safe.xMin / scale + 12f,
+                    (Screen.height - safe.yMin) / scale - 148f, panelWidth, 132f);
                 if (fixedFarmPlan != null)
                     DrawFixedFarmMarker(fixedFarmPlan[0].Pose.position + Vector3.up * 2.4f, width, height,
-                        fixedFarmInstallNear, new Vector2(width * .5f, rect.y - 34f));
+                        fixedFarmInstallNear, new Vector2(rect.center.x, rect.y - 34f));
                 FixedFarmPanel(rect, ink, paper);
                 GUI.Label(new Rect(rect.x + 12, rect.y + 10, rect.width - 24, 32), fixedFarmNoticeExpansion
                     ? (zh ? "清草支线已解锁" : "Automation branch unlocked")
@@ -720,17 +724,28 @@ namespace NeedleInAHaystack.Gameplay
                 ? new Vector2(screen.x * width, (1f - screen.y) * height)
                 : new Vector2(width * (.5f + Mathf.Clamp(offset.normalized.x * .43f, -.43f, .43f)),
                     height * (.45f + Mathf.Clamp(offset.normalized.y * .28f, -.28f, .28f))));
-            string arrow = !popupAnchor.HasValue && (onScreen || near) ? "▼" : Mathf.Abs(offset.x) >= Mathf.Abs(offset.y)
-                ? (offset.x < 0 ? "◀" : "▶") : (offset.y < 0 ? "▲" : "▼");
-            var rect = new Rect(anchor.x - 24f, anchor.y - 24f, 48f, 48f);
+            
+            // GUI coordinates grow downwards.
+            float angle = !popupAnchor.HasValue && (onScreen || near) ? 90f :
+                Mathf.Atan2(offset.y, offset.x) * Mathf.Rad2Deg;
             int previousDepth = GUI.depth;
             GUI.depth = -120; // Above the live gift HUD.
             float pulse = .5f - .5f * Mathf.Cos(Time.unscaledTime * Mathf.PI * 2f);
             Matrix4x4 previousMatrix = GUI.matrix;
-            GUIUtility.ScaleAroundPivot(Vector2.one * (1f + .35f * pulse), anchor);
+            GUI.matrix = previousMatrix * Matrix4x4.TRS(anchor, Quaternion.identity, Vector3.one * (1f + .35f * pulse));
             Color flash = Color.Lerp(Color.white, new Color32(255, 209, 70, 255), pulse);
-            FixedFarmPanel(rect, flash, new Color32(31, 63, 45, 240));
-            GUI.Label(rect, arrow, fixedFarmArrowStyle);
+            FixedFarmPanel(new Rect(-24f, -24f, 48f, 48f), flash, new Color32(31, 63, 45, 240));
+            var arrowMatrix = GUI.matrix * Matrix4x4.Rotate(Quaternion.Euler(0, 0, angle));
+            GUI.matrix = arrowMatrix;
+            var arrowColor = GUI.color;
+            GUI.color = Color.white;
+            GUI.DrawTexture(new Rect(-15f, -2.5f, 28f, 5f), Texture2D.whiteTexture);
+            for (int side = -1; side <= 1; side += 2)
+            {
+                GUI.matrix = arrowMatrix * Matrix4x4.TRS(Vector3.right * 13f, Quaternion.Euler(0, 0, side * 45f), Vector3.one);
+                GUI.DrawTexture(new Rect(-15f, -2.5f, 16f, 5f), Texture2D.whiteTexture);
+            }
+            GUI.color = arrowColor;
             GUI.matrix = previousMatrix;
             GUI.depth = previousDepth;
         }

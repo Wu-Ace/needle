@@ -201,7 +201,7 @@ internal static class RecoveryFarmTools
                 particle.startSize=UnityEngine.Random.Range(.07f,.14f);
                 particle.startLifetime=.68f;
             }
-            chaff.Emit(particle,1);
+            HayVisualBudget.Emit(chaff, particle, 1, true);
         }
     }
     // Clip the visible paper wrap at its two bands so even long side faces have crisp edges.

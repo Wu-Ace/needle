@@ -597,6 +597,7 @@ namespace NeedleInAHaystack.Gameplay
 			PrimeNearbyExplosivesServer(vector, num);
 			using (RoyaleHarm.By(competitiveIgniter))
 			{
+				if (hotPotatoAccent) PlayerVitals.ApplyLethalBlastServer(base.gameObject.scene, vector, effectiveLethalRadius, giftBlast: true);
 				LivingExplosionDamage.ApplyServer(base.gameObject.scene, vector, effectiveLethalRadius, groundOrigin);
 			}
 			pushedBodies.Clear();
@@ -733,11 +734,7 @@ namespace NeedleInAHaystack.Gameplay
 					return;
 				}
 				if(potatoWave) {
-                    center = PotatoWarning.Ground(center);
-                    HotPotatoShockwave.Play(center, radius);
-                    PotatoCloud.ThrowDebris(center,visualSizeMultiplier);
-                    PotatoCloud.Play(center,radius);
-                    GameplayVfxRouter.Play(GameplayVfxEvent.ShovelHarvestChaff,center+Vector3.up*.45f,Vector3.up,2.4f);
+                    PotatoWarning.PlayDetonation(center, radius, visualSizeMultiplier, onGround: true);
                     return;
                 }
                 GameplayVfxRouter.PlayScaled(GameplayVfxEvent.ExplosionSmoke, center, Vector3.up, 1f, visualSizeMultiplier);

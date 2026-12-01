@@ -71,6 +71,7 @@ internal sealed class RecoveryHayBlower : MonoBehaviour
         machine.launchedHost = active.Exists(other => other && other.IsRunning && other.host == player);
         machine.Build();
         machine.PlaceHovering(player.transform.position, forward);
+        machine.nextClearanceCheck = Time.time + .25f;
         machine.landing = center + Vector3.ClampMagnitude(player.transform.position + machine.transform.forward * 5f - center, director.DomeRadius * .90f);
         TryGround(ref machine.landing);
         machine.host = player;
@@ -217,11 +218,12 @@ internal sealed class RecoveryHayBlower : MonoBehaviour
         return center.y + pile.DomeHeight * Mathf.Sqrt(Mathf.Clamp01(1f - relativeRadius * relativeRadius));
     }
 
-    const int FeedStrands = 156;
+    const int FeedStrands = 78;
     readonly Vector3[] feedVertices = new Vector3[FeedStrands * 4];
     readonly Vector3[] feedSeeds = new Vector3[FeedStrands];
     readonly Vector2[] feedAngles = new Vector2[FeedStrands];
     Mesh feedMesh;
+    float nextFeedFrame;
 
     void BuildFeedingStraw()
     {
@@ -280,7 +282,11 @@ internal sealed class RecoveryHayBlower : MonoBehaviour
 
     void AnimateWind(float age)
     {
-        AnimateFeedingStraw(age);
+        if (Time.time >= nextFeedFrame)
+        {
+            AnimateFeedingStraw(age);
+            nextFeedFrame = Time.time + 1f / 24f;
+        }
         housing.localPosition = new Vector3(.037f * Mathf.Sin(age * 86f), .025f * Mathf.Sin(age * 109f), 0);
         housing.localRotation = Quaternion.Euler(1.3f * Mathf.Sin(age * 73f), 0, 1.8f * Mathf.Sin(age * 91f));
         var origin = spray.transform.position;
@@ -440,7 +446,7 @@ internal sealed class RecoveryHayBlower : MonoBehaviour
             return;
         }
         if(Time.time>=nextClearanceCheck){
-            nextClearanceCheck=Time.time+.1f;
+            nextClearanceCheck=Time.time+.25f;
             Vector3 spot=transform.position;
             float safe=HoverHeight(spot,transform.rotation);
             if(safe>spot.y){spot.y=safe;transform.position=spot;}
@@ -461,6 +467,7 @@ internal sealed class RecoveryHayBlower : MonoBehaviour
             {
                 launchedHost = true;
                 pushUntil = Time.time + .85f;
+                RecoveryYeetCannon.TrackBlower(host, GiftSender);
                 host.ServerCommandImpulse(transform.forward * 3f + Vector3.up * 12f);
                 Debug.Log("[GiftApplied] Blower "+GiftSender?.Event);
                 var mole = host.GetComponentInChildren<NativeMolePlayer>(true);
@@ -479,7 +486,8 @@ internal sealed class RecoveryHayBlower : MonoBehaviour
         target.y = ImpactHeight(target);
         const float flight = 1.15f;
         var origin = spray.transform.position;
-        for (int i = 0; i < 18; i++)
+        int bundles = HayVisualBudget.Reserve(spray, 9);
+        for (int i = 0; i < bundles; i++)
         {
             var endpoint = target + Vector3.up * .18f + Random.insideUnitSphere * .70f;
             var velocity = (endpoint - origin) / flight - Physics.gravity * (1.2f * flight);
@@ -496,7 +504,7 @@ internal sealed class RecoveryHayBlower : MonoBehaviour
         yield return new WaitForSeconds(flight);
         if (hitsRemaining > 0 && Time.time < expiresAt && pile && !pile.IsPileResetting && !pile.IsVictory)
         {
-            int added = pile.AddBlowerHayServer(target, 1400);
+            int added = RecoveryYeetCannon.Deposit(pile, sender, () => pile.AddBlowerHayServer(target, 1400));
             if (!impactWave.enabled)
             {
                 impactStarted = Time.time;

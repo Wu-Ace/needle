@@ -31,12 +31,27 @@ public static class RecoverySuppliers
  {
   if(!(renderer is MeshRenderer))return;var filter=renderer.GetComponent<MeshFilter>();if(!filter||!filter.sharedMesh)return;
   string name=filter.sharedMesh.name;if(name.StartsWith("Supplier "))return;
-  var match=Regex.Match(name,@"^(Stone|Bush|Pine|Fir)(\d+)_LOD\d+$");if(!match.Success)return;
+  if (Regex.IsMatch(name, @"^(Pine|Fir)\d+_LOD\d+$"))
+  {
+   if (RecoveryChristmas.Applies(renderer.gameObject))
+    RecoveryChristmas.DressPlacedTree(filter.sharedMesh, renderer);
+   if (RecoveryWinter.Applies(renderer.gameObject.scene))
+   {
+    var root = renderer.GetComponentInParent<LODGroup>();
+    var position = root ? root.transform.position : renderer.transform.position;
+    var treeMaterials = renderer.sharedMaterials;
+    if (RecoveryWinterTrees.TryCover(filter.sharedMesh, RecoveryWinterTrees.VariantAt(position), ref treeMaterials, out var covered))
+    {
+     filter.sharedMesh = covered;
+     renderer.sharedMaterials = treeMaterials;
+    }
+   }
+   return;
+  }
+  var match=Regex.Match(name,@"^(Stone|Bush)(\d+)_LOD\d+$");if(!match.Success)return;
   string category=match.Groups[1].Value;
-  if((category=="Pine"||category=="Fir") && RecoveryChristmas.Applies(renderer.gameObject))
-   RecoveryChristmas.DressPlacedTree(filter.sharedMesh,renderer);
   if(!Ready)return;
-  int variant=int.Parse(match.Groups[2].Value);string source=category=="Stone"?"Rock_"+((variant-1)%5+1).ToString("00"):category=="Bush"?"Bush_"+((variant-1)%3+1).ToString("00"):"Tree_"+(category=="Pine"?"04":"05");
+  int variant=int.Parse(match.Groups[2].Value);string source=category=="Stone"?"Rock_"+((variant-1)%5+1).ToString("00"):"Bush_"+((variant-1)%3+1).ToString("00");
   var prefab=Bundle.LoadAsset<GameObject>("assets/supplierbuilt/nature_"+source.ToLowerInvariant()+".prefab");if(!prefab)return;
   var sourceMesh=prefab.GetComponent<MeshFilter>().sharedMesh;var original=filter.sharedMesh;string key=original.GetInstanceID()+"/"+source;
   if(!fitted.TryGetValue(key,out var replacement))
@@ -46,10 +61,6 @@ public static class RecoverySuppliers
    for(int i=0;i<vertices.Length;i++)vertices[i]=(vertices[i]-b.center)*scale+a.center;replacement.vertices=vertices;replacement.RecalculateBounds();fitted[key]=replacement;
   }
   var materials=prefab.GetComponent<Renderer>().sharedMaterials;
-  var lod=renderer.GetComponentInParent<LODGroup>();
-  var treePosition=lod ? lod.transform.position : renderer.transform.position;
-  if(RecoveryWinter.Applies(renderer.gameObject.scene) && RecoveryWinterTrees.TryCover(replacement,RecoveryWinterTrees.VariantAt(treePosition),ref materials,out var winterMesh))
-   replacement=winterMesh;
   filter.sharedMesh=replacement;renderer.sharedMaterials=materials;natureCount++;
   Directory.CreateDirectory(RecoveryArt.EvidencePath);File.AppendAllText(Path.Combine(RecoveryArt.EvidencePath,"supplier-replacements.tsv"),SceneManager.GetActiveScene().name+"\t"+name+"\t"+source+"\tOFFICIAL_SUPPLIER_REPLACEMENT; collider/LOD unchanged; uniform scale\n");
  }

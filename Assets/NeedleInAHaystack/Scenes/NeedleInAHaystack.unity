@@ -3969,24 +3969,6 @@ GameObject:
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
   m_IsActive: 0
---- !u!1 &630
-GameObject:
-  serializedVersion: 6
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_Component:
-  - component: {fileID: 5041}
-  - component: {fileID: 12882}
-  - component: {fileID: 13553}
-  m_Layer: 0
-  m_Name: Play Area Ceiling
-  m_TagString: Untagged
-  m_Icon: {fileID: 0}
-  m_NavMeshLayer: 0
-  m_StaticEditorFlags: 0
-  m_IsActive: 1
 --- !u!1 &631
 GameObject:
   serializedVersion: 6
@@ -56307,21 +56289,6 @@ Transform:
   - {fileID: 7712}
   - {fileID: 7527}
   m_Father: {fileID: 5283}
-  m_LocalEulerAnglesHint: {x: 0, y: -0, z: -0}
---- !u!4 &5041
-Transform:
-  serializedVersion: 2
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 630}
-  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0, y: 0, z: 0}
-  m_LocalScale: {x: 1, y: 1, z: 1}
-  m_ConstrainProportionsScale: 0
-  m_Children: []
-  m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: -0, z: -0}
 --- !u!4 &5042
 Transform:
@@ -170269,27 +170236,6 @@ BoxCollider:
   m_Enabled: 1
   m_Size: {x: 1.2600003, y: 1.2599999, z: 0.69397455}
   m_Center: {x: 0, y: 0.5899999, z: 0}
---- !u!65 &12882
-BoxCollider:
-  serializedVersion: 3
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 630}
-  m_Material: {fileID: 0}
-  m_IncludeLayers:
-    serializedVersion: 2
-    m_Bits: 0
-  m_ExcludeLayers:
-    serializedVersion: 2
-    m_Bits: 0
-  m_LayerOverridePriority: 0
-  m_IsTrigger: 0
-  m_ProvidesContacts: 0
-  m_Enabled: 1
-  m_Size: {x: 230.45538, y: 4, z: 230.47125}
-  m_Center: {x: 25.009766, y: 111.85768, z: -10.000015}
 --- !u!65 &12883
 BoxCollider:
   serializedVersion: 3
@@ -218431,8 +218377,8 @@ LODGroup:
     fadeTransitionWidth: 0.5
     renderers:
     - renderer: {fileID: 9652}
-  - screenRelativeHeight: 0.01
-    fadeTransitionWidth: 0.5
+  - screenRelativeHeight: 0
+    fadeTransitionWidth: 0
     renderers:
     - renderer: {fileID: 9634}
   m_Enabled: 1
@@ -218458,8 +218404,8 @@ LODGroup:
     fadeTransitionWidth: 0.5
     renderers:
     - renderer: {fileID: 9654}
-  - screenRelativeHeight: 0.01
-    fadeTransitionWidth: 0.5
+  - screenRelativeHeight: 0
+    fadeTransitionWidth: 0
     renderers:
     - renderer: {fileID: 9638}
   m_Enabled: 1
@@ -218485,8 +218431,8 @@ LODGroup:
     fadeTransitionWidth: 0.5
     renderers:
     - renderer: {fileID: 9653}
-  - screenRelativeHeight: 0.01
-    fadeTransitionWidth: 0.5
+  - screenRelativeHeight: 0
+    fadeTransitionWidth: 0
     renderers:
     - renderer: {fileID: 9639}
   m_Enabled: 1
@@ -218512,8 +218458,8 @@ LODGroup:
     fadeTransitionWidth: 0.5
     renderers:
     - renderer: {fileID: 9657}
-  - screenRelativeHeight: 0.01
-    fadeTransitionWidth: 0.5
+  - screenRelativeHeight: 0
+    fadeTransitionWidth: 0
     renderers:
     - renderer: {fileID: 9635}
   m_Enabled: 1
@@ -218539,8 +218485,8 @@ LODGroup:
     fadeTransitionWidth: 0.5
     renderers:
     - renderer: {fileID: 9655}
-  - screenRelativeHeight: 0.01
-    fadeTransitionWidth: 0.5
+  - screenRelativeHeight: 0
+    fadeTransitionWidth: 0
     renderers:
     - renderer: {fileID: 9636}
   m_Enabled: 1
@@ -218566,8 +218512,8 @@ LODGroup:
     fadeTransitionWidth: 0.5
     renderers:
     - renderer: {fileID: 9656}
-  - screenRelativeHeight: 0.01
-    fadeTransitionWidth: 0.5
+  - screenRelativeHeight: 0
+    fadeTransitionWidth: 0
     renderers:
     - renderer: {fileID: 9637}
   m_Enabled: 1
@@ -218593,8 +218539,8 @@ LODGroup:
     fadeTransitionWidth: 0.5
     renderers:
     - renderer: {fileID: 9658}
-  - screenRelativeHeight: 0.01
-    fadeTransitionWidth: 0.5
+  - screenRelativeHeight: 0
+    fadeTransitionWidth: 0
     renderers:
     - renderer: {fileID: 9629}
   m_Enabled: 1
@@ -218620,8 +218566,8 @@ LODGroup:
     fadeTransitionWidth: 0.5
     renderers:
     - renderer: {fileID: 9659}
-  - screenRelativeHeight: 0.01
-    fadeTransitionWidth: 0.5
+  - screenRelativeHeight: 0
+    fadeTransitionWidth: 0
     renderers:
     - renderer: {fileID: 9628}
   m_Enabled: 1
@@ -218647,8 +218593,8 @@ LODGroup:
     fadeTransitionWidth: 0.5
     renderers:
     - renderer: {fileID: 9660}
-  - screenRelativeHeight: 0.01
-    fadeTransitionWidth: 0.5
+  - screenRelativeHeight: 0
+    fadeTransitionWidth: 0
     renderers:
     - renderer: {fileID: 9632}
   m_Enabled: 1
@@ -218674,8 +218620,8 @@ LODGroup:
     fadeTransitionWidth: 0.5
     renderers:
     - renderer: {fileID: 9661}
-  - screenRelativeHeight: 0.01
-    fadeTransitionWidth: 0.5
+  - screenRelativeHeight: 0
+    fadeTransitionWidth: 0
     renderers:
     - renderer: {fileID: 9633}
   m_Enabled: 1
@@ -218701,8 +218647,8 @@ LODGroup:
     fadeTransitionWidth: 0.5
     renderers:
     - renderer: {fileID: 9662}
-  - screenRelativeHeight: 0.01
-    fadeTransitionWidth: 0.5
+  - screenRelativeHeight: 0
+    fadeTransitionWidth: 0
     renderers:
     - renderer: {fileID: 9630}
   m_Enabled: 1
@@ -218728,8 +218674,8 @@ LODGroup:
     fadeTransitionWidth: 0.5
     renderers:
     - renderer: {fileID: 9663}
-  - screenRelativeHeight: 0.01
-    fadeTransitionWidth: 0.5
+  - screenRelativeHeight: 0
+    fadeTransitionWidth: 0
     renderers:
     - renderer: {fileID: 9631}
   m_Enabled: 1
@@ -218755,8 +218701,8 @@ LODGroup:
     fadeTransitionWidth: 0.5
     renderers:
     - renderer: {fileID: 9664}
-  - screenRelativeHeight: 0.01
-    fadeTransitionWidth: 0.5
+  - screenRelativeHeight: 0
+    fadeTransitionWidth: 0
     renderers:
     - renderer: {fileID: 9625}
   m_Enabled: 1
@@ -218782,8 +218728,8 @@ LODGroup:
     fadeTransitionWidth: 0.5
     renderers:
     - renderer: {fileID: 9665}
-  - screenRelativeHeight: 0.01
-    fadeTransitionWidth: 0.5
+  - screenRelativeHeight: 0
+    fadeTransitionWidth: 0
     renderers:
     - renderer: {fileID: 9622}
   m_Enabled: 1
@@ -218809,8 +218755,8 @@ LODGroup:
     fadeTransitionWidth: 0.5
     renderers:
     - renderer: {fileID: 9667}
-  - screenRelativeHeight: 0.01
-    fadeTransitionWidth: 0.5
+  - screenRelativeHeight: 0
+    fadeTransitionWidth: 0
     renderers:
     - renderer: {fileID: 9623}
   m_Enabled: 1
@@ -218836,8 +218782,8 @@ LODGroup:
     fadeTransitionWidth: 0.5
     renderers:
     - renderer: {fileID: 9666}
-  - screenRelativeHeight: 0.01
-    fadeTransitionWidth: 0.5
+  - screenRelativeHeight: 0
+    fadeTransitionWidth: 0
     renderers:
     - renderer: {fileID: 9624}
   m_Enabled: 1
@@ -218863,8 +218809,8 @@ LODGroup:
     fadeTransitionWidth: 0.5
     renderers:
     - renderer: {fileID: 9668}
-  - screenRelativeHeight: 0.01
-    fadeTransitionWidth: 0.5
+  - screenRelativeHeight: 0
+    fadeTransitionWidth: 0
     renderers:
     - renderer: {fileID: 9627}
   m_Enabled: 1
@@ -218890,8 +218836,8 @@ LODGroup:
     fadeTransitionWidth: 0.5
     renderers:
     - renderer: {fileID: 9669}
-  - screenRelativeHeight: 0.01
-    fadeTransitionWidth: 0.5
+  - screenRelativeHeight: 0
+    fadeTransitionWidth: 0
     renderers:
     - renderer: {fileID: 9626}
   m_Enabled: 1
@@ -219079,7 +219025,7 @@ LODGroup:
     fadeTransitionWidth: 0.2
     renderers:
     - renderer: {fileID: 10439}
-  - screenRelativeHeight: 0.01
+  - screenRelativeHeight: 0
     fadeTransitionWidth: 0.2
     renderers:
     - renderer: {fileID: 9718}
@@ -219106,7 +219052,7 @@ LODGroup:
     fadeTransitionWidth: 0.2
     renderers:
     - renderer: {fileID: 10438}
-  - screenRelativeHeight: 0.01
+  - screenRelativeHeight: 0
     fadeTransitionWidth: 0.2
     renderers:
     - renderer: {fileID: 9719}
@@ -219133,7 +219079,7 @@ LODGroup:
     fadeTransitionWidth: 0.2
     renderers:
     - renderer: {fileID: 10442}
-  - screenRelativeHeight: 0.01
+  - screenRelativeHeight: 0
     fadeTransitionWidth: 0.2
     renderers:
     - renderer: {fileID: 9720}
@@ -219160,7 +219106,7 @@ LODGroup:
     fadeTransitionWidth: 0.2
     renderers:
     - renderer: {fileID: 10441}
-  - screenRelativeHeight: 0.01
+  - screenRelativeHeight: 0
     fadeTransitionWidth: 0.2
     renderers:
     - renderer: {fileID: 9721}
@@ -219187,7 +219133,7 @@ LODGroup:
     fadeTransitionWidth: 0.2
     renderers:
     - renderer: {fileID: 10440}
-  - screenRelativeHeight: 0.01
+  - screenRelativeHeight: 0
     fadeTransitionWidth: 0.2
     renderers:
     - renderer: {fileID: 9722}
@@ -219214,7 +219160,7 @@ LODGroup:
     fadeTransitionWidth: 0.2
     renderers:
     - renderer: {fileID: 10448}
-  - screenRelativeHeight: 0.01
+  - screenRelativeHeight: 0
     fadeTransitionWidth: 0.2
     renderers:
     - renderer: {fileID: 9706}
@@ -219241,7 +219187,7 @@ LODGroup:
     fadeTransitionWidth: 0.2
     renderers:
     - renderer: {fileID: 10449}
-  - screenRelativeHeight: 0.01
+  - screenRelativeHeight: 0
     fadeTransitionWidth: 0.2
     renderers:
     - renderer: {fileID: 9705}
@@ -219268,7 +219214,7 @@ LODGroup:
     fadeTransitionWidth: 0.2
     renderers:
     - renderer: {fileID: 10447}
-  - screenRelativeHeight: 0.01
+  - screenRelativeHeight: 0
     fadeTransitionWidth: 0.2
     renderers:
     - renderer: {fileID: 9707}
@@ -219295,7 +219241,7 @@ LODGroup:
     fadeTransitionWidth: 0.2
     renderers:
     - renderer: {fileID: 10446}
-  - screenRelativeHeight: 0.01
+  - screenRelativeHeight: 0
     fadeTransitionWidth: 0.2
     renderers:
     - renderer: {fileID: 9708}
@@ -219322,7 +219268,7 @@ LODGroup:
     fadeTransitionWidth: 0.2
     renderers:
     - renderer: {fileID: 10444}
-  - screenRelativeHeight: 0.01
+  - screenRelativeHeight: 0
     fadeTransitionWidth: 0.2
     renderers:
     - renderer: {fileID: 9710}
@@ -219349,7 +219295,7 @@ LODGroup:
     fadeTransitionWidth: 0.2
     renderers:
     - renderer: {fileID: 10445}
-  - screenRelativeHeight: 0.01
+  - screenRelativeHeight: 0
     fadeTransitionWidth: 0.2
     renderers:
     - renderer: {fileID: 9709}
@@ -219376,7 +219322,7 @@ LODGroup:
     fadeTransitionWidth: 0.2
     renderers:
     - renderer: {fileID: 10443}
-  - screenRelativeHeight: 0.01
+  - screenRelativeHeight: 0
     fadeTransitionWidth: 0.2
     renderers:
     - renderer: {fileID: 9711}
@@ -219403,7 +219349,7 @@ LODGroup:
     fadeTransitionWidth: 0.2
     renderers:
     - renderer: {fileID: 10455}
-  - screenRelativeHeight: 0.01
+  - screenRelativeHeight: 0
     fadeTransitionWidth: 0.2
     renderers:
     - renderer: {fileID: 9712}
@@ -219430,7 +219376,7 @@ LODGroup:
     fadeTransitionWidth: 0.2
     renderers:
     - renderer: {fileID: 10453}
-  - screenRelativeHeight: 0.01
+  - screenRelativeHeight: 0
     fadeTransitionWidth: 0.2
     renderers:
     - renderer: {fileID: 9714}
@@ -219457,7 +219403,7 @@ LODGroup:
     fadeTransitionWidth: 0.2
     renderers:
     - renderer: {fileID: 10454}
-  - screenRelativeHeight: 0.01
+  - screenRelativeHeight: 0
     fadeTransitionWidth: 0.2
     renderers:
     - renderer: {fileID: 9713}
@@ -219484,7 +219430,7 @@ LODGroup:
     fadeTransitionWidth: 0.2
     renderers:
     - renderer: {fileID: 10450}
-  - screenRelativeHeight: 0.01
+  - screenRelativeHeight: 0
     fadeTransitionWidth: 0.2
     renderers:
     - renderer: {fileID: 9717}
@@ -219511,7 +219457,7 @@ LODGroup:
     fadeTransitionWidth: 0.2
     renderers:
     - renderer: {fileID: 10452}
-  - screenRelativeHeight: 0.01
+  - screenRelativeHeight: 0
     fadeTransitionWidth: 0.2
     renderers:
     - renderer: {fileID: 9715}
@@ -219538,7 +219484,7 @@ LODGroup:
     fadeTransitionWidth: 0.2
     renderers:
     - renderer: {fileID: 10451}
-  - screenRelativeHeight: 0.01
+  - screenRelativeHeight: 0
     fadeTransitionWidth: 0.2
     renderers:
     - renderer: {fileID: 9716}
@@ -230187,18 +230133,6 @@ MonoBehaviour:
   purchaseDisplay: 1
   displayVisual: {fileID: 5407}
   hoverLabel: {fileID: 0}
---- !u!114 &13553
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 630}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: aa55bded1edf0eafa301fb9b3bd63cce, type: 3}
-  m_Name:
-  m_EditorClassIdentifier:
 --- !u!114 &13555
 MonoBehaviour:
   m_ObjectHideFlags: 0

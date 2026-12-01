@@ -640,7 +640,7 @@ namespace NeedleInAHaystack
 						rotation3D = UnityEngine.Random.insideUnitSphere * 180f,
 						startColor = Color.white
 					};
-					strippedPieces.Emit(emitParams, 1);
+					HayVisualBudget.Emit(strippedPieces, emitParams, 1);
 				}
 				if (!strippedPieces.isPlaying)
 				{

@@ -53,7 +53,7 @@ public sealed class RecoveryCollectibleHayRain : MonoBehaviour
             {
                 float fraction=dueWave/(float)waves;
                 int increment=(dueWave==waves?SummitTarget:Mathf.RoundToInt(SummitTarget*fraction*(.20f+.80f*fraction)))-SummitPieces;
-                SummitPieces += pile.GrowHayRainPileServer(increment, random);
+                SummitPieces += RecoveryYeetCannon.Deposit(pile, sender, () => pile.GrowHayRainPileServer(increment, random));
                 if(sender != null) sender.Added = SummitPieces;
                 completedWave = dueWave;
             }

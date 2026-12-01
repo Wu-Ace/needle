@@ -267,7 +267,7 @@ internal sealed class RecoveryAudienceEvents
     private GUIStyle wheelHeadingStyle;
     private GUIStyle wheelMessageStyle;
 
-    internal void DrawHud()
+    internal void DrawHud(RecoveryViewerGifts viewers)
     {
         if (NeedleInAHaystack.ProductionCanvasHud.CoveringFarm || HaystackDirector.ActiveLocalDirector?.IsFarmOpeningPlaying == true) return;
         if (Event.current.type != EventType.Repaint) return;
@@ -301,7 +301,7 @@ internal sealed class RecoveryAudienceEvents
         TextAt(15,-37,190,28,titleText,Ink,23,true);
         TextAt(194,-37,116,28,$"{earned} / {target}",Ink,23,true,true);
         Progress(15,-5,295,(float)earned/target,Pink);
-        TextAt(15,5,295,24,Local("A chest drops every 150 likes", "每满150赞空降一个宝箱", "每滿150讚空降一個寶箱", "يسقط صندوق كل 150 إعجابًا", "תיבה נוחתת בכל 150 לייקים"),Muted,17);
+        TextAt(15,5,295,24,Local("A chest drops every 300 likes", "每满300赞空降一个宝箱", "每滿300讚空降一個寶箱", "يسقط صندوق كل 300 إعجابًا", "תיבה נוחתת בכל 300 לייקים"),Muted,17);
         GUI.matrix *= Matrix4x4.Translate(new Vector3(0, -34, 0));
         Panel(78, 0, 78, Mint);
         TextAt(15, 85, 204, 29, FarmHudCopy.Label(FarmHudCopy.Field.Comments), Ink, 23, true);
@@ -320,6 +320,11 @@ internal sealed class RecoveryAudienceEvents
         }
 
 
+        if (viewers)
+        {
+            float senderY = revealing ? 280 : Time.unscaledTime < resultUntil && lastResult != null ? 258 : next != null ? 211 : 164;
+            viewers.DrawCommentSenders(senderY);
+        }
         DrawRewardNotices(director);
         bool zh=GameLocalization.CurrentCode.StartsWith("zh");
         float resultY = Screen.height * .17f;

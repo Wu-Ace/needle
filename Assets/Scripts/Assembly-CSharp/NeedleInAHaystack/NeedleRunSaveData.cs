@@ -116,6 +116,8 @@ namespace NeedleInAHaystack
 
 		public string physicsPile;
 
+        public long bulkGiftHay;
+
 		public int[] physicsIdCursor;
 
 		public int farmTaskStage;
@@ -130,6 +132,7 @@ namespace NeedleInAHaystack
         public int naturalChestCount;
         public bool visibleChestsInitialized;
         public int visibleChestsPending;
+        public int initialOrdinaryChestsPlaced;
         public bool thirtyChestLayout,cornerChestPending,timedDigChests;
         public int buriedChestLikeProgress;
         [System.Serializable] public struct ChestSpot { public bool fromLikes,tiltedCorner,uncovered,timedDig; public UnityEngine.Vector3 position; public int result; }

@@ -215,6 +215,7 @@ namespace NeedleInAHaystack.Gameplay
             cyclonePreviousPosition = playerPosition;
             cyclonePreviousContact = contact;
             if (removed <= 0) return;
+            RecoveryHayCountHud.RecordPlayerRemoval(this, removed);
             CreditPlayerClearing(removed);
             TrackDigChest(player.OwnerClientId, contact);
             ChestStrawBurst(contact, 8, 1.2f);
@@ -342,6 +343,7 @@ namespace NeedleInAHaystack.Gameplay
                     }
                     if (removed > 0)
                     {
+                        RecoveryHayCountHud.RecordPlayerRemoval(this, removed);
                         CreditPlayerClearing(removed);
                         TrackDigChest(player.OwnerClientId, center);
                     }
