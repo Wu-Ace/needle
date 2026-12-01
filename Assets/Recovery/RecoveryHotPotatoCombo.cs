@@ -7,10 +7,10 @@ internal sealed class RecoveryHotPotatoCombo : MonoBehaviour
 {
     internal static int Tier(int count) => count >= 100 ? 100 : count >= 50 ? 50 : count >= 10 ? 10 : 1;
     internal static bool Flying { get; private set; }
-    const int PursuitBombCount = 50;
+    const int PursuitBombCount = 12;
     const float PursuitWarningSeconds = .8f;
     internal const float PursuitDuration = 10f;
-    const float PursuitDropInterval = (PursuitDuration - PursuitWarningSeconds) / (PursuitBombCount - 1);
+    const float PursuitDropInterval = .8f;
 
     HaystackDirector pile;
     PhysicsPlayerController player;
@@ -52,7 +52,8 @@ internal sealed class RecoveryHotPotatoCombo : MonoBehaviour
                 Vector3 spot = Ring(player.transform.position, i % 5 == 0 ? 0f : 2.5f + i % 4, i * 137.5f);
                 StartCoroutine(Drop(spot, warningAt + PursuitWarningSeconds, PursuitWarningSeconds, 2.8f, false));
             }
-            while (Valid && blasts < PursuitBombCount) yield return null;
+            while (Valid && (blasts < PursuitBombCount || Time.timeAsDouble < started + PursuitDuration))
+                yield return null;
             Debug.Log($"[HotPotatoPursuit] blasts={blasts} seconds={Time.timeAsDouble - started:F3}");
         }
         else
@@ -66,6 +67,8 @@ internal sealed class RecoveryHotPotatoCombo : MonoBehaviour
             yield return new WaitForSeconds(4.2f);
         }
         Debug.Log($"[HotPotatoCombo] x{tier} blasts={blasts} cleared={sender.Removed}");
+        if (System.Array.IndexOf(System.Environment.GetCommandLineArgs(), "-tiktok-recovery-classic-smoke") >= 0)
+            Debug.Log($"[HotPotatoTT] x{tier} blasts={blasts} event={sender.Event} viewer={sender.Id}");
         Destroy(gameObject);
     }
 

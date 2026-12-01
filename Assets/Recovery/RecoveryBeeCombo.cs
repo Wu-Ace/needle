@@ -7,6 +7,7 @@ internal sealed class RecoveryBeeCombo : MonoBehaviour
 {
     internal const int HiveComboCount = 50;
     const int HiveBurstCount = 168;
+    const int StingScreenBeeCount = 96;
     internal static bool Playing { get; private set; }
     PhysicsPlayerController player;
     HaystackDirector pile;
@@ -16,6 +17,7 @@ internal sealed class RecoveryBeeCombo : MonoBehaviour
     Vector3 origin, side, forward;
     int generation;
     bool locked;
+    bool trackClearPending;
     ParticleSystemRenderer beeArt;
     Material propMaterial;
     NativeMolePlayer growingMole;
@@ -49,14 +51,17 @@ internal sealed class RecoveryBeeCombo : MonoBehaviour
         side = Vector3.Cross(Vector3.up, forward);
         body.linearVelocity = Vector3.zero;
         body.isKinematic = true;
-        player.SetYeetShotBodyVisible(true);
-        shot = new GameObject("Bee combo camera").AddComponent<Camera>();
-        shot.transform.SetParent(transform);
-        shot.CopyFrom(player.ViewCamera);
-        shot.depth += 14;
-        shot.cullingMask &= ~LayerMask.GetMask("OwnerViewmodel", "OwnerFirstPerson", "OwnerFirstPersonFeet");
-        shot.fieldOfView = 63f;
-        if (count == HiveComboCount) yield return Hive();
+        if (count == HiveComboCount)
+        {
+            player.SetYeetShotBodyVisible(true);
+            shot = new GameObject("Bee combo camera").AddComponent<Camera>();
+            shot.transform.SetParent(transform);
+            shot.CopyFrom(player.ViewCamera);
+            shot.depth += 14;
+            shot.cullingMask &= ~LayerMask.GetMask("OwnerViewmodel", "OwnerFirstPerson", "OwnerFirstPersonFeet");
+            shot.fieldOfView = 63f;
+            yield return Hive();
+        }
         else yield return StingChain();
         Debug.Log($"[BeeCombo] x{count} cleared={sender.Removed} completed={Valid}");
         Destroy(gameObject);
@@ -64,6 +69,10 @@ internal sealed class RecoveryBeeCombo : MonoBehaviour
 
     IEnumerator StingChain()
     {
+        var screenSwarm = CreateBeeParticles("Sting screen swarm", StingScreenBeeCount, out float screenMeshSize);
+        var screenParticles = new ParticleSystem.Particle[StingScreenBeeCount];
+        float swarmStart = Time.time;
+        if (screenSwarm) screenSwarm.Play();
         var bees = new GameObject("Stinging bees").transform;
         bees.SetParent(transform);
         for (int i = 0; i < 14; i++)
@@ -74,13 +83,13 @@ internal sealed class RecoveryBeeCombo : MonoBehaviour
             bee.localRotation = Quaternion.Euler(0, i * 137f, 0);
         }
         var hitFlash = player.GetComponent<HitFlash>() ?? player.gameObject.AddComponent<HitFlash>();
+        var mole = player.GetComponentInChildren<NativeMolePlayer>(true);
         for (int i = 0; i < 10 && Valid; i++)
         {
             Vector3 from = body.position;
             Vector3 to = origin + side * ((i % 2 == 0 ? -1f : 1f) * Mathf.Lerp(1.4f, 2.7f, i / 9f)) + Vector3.up * (i + 1) * 1.4f;
             hitFlash.PlayBeeSting();
-            HotPotatoShockwave.Play(from + Vector3.up * .55f, .65f);
-            RecoveryGiftSound.Play("bomb-impact", from, null, .18f);
+            if (mole) mole.FlashBeeSting();
             float duration = Mathf.Lerp(.32f, .15f, i / 9f);
             float began = Time.time;
             while (Valid && Time.time < began + duration)
@@ -89,7 +98,7 @@ internal sealed class RecoveryBeeCombo : MonoBehaviour
                 Move(Vector3.Lerp(from, to, Mathf.Sin(t * Mathf.PI * .5f)));
                 bees.position = body.position;
                 OrbitBees(bees, 1.35f, .55f);
-                Frame(body.position + Vector3.up * .8f, 6f);
+                DrawStingScreenSwarm(screenSwarm, screenParticles, screenMeshSize, Time.time - swarmStart, Mathf.Lerp(.65f, 1f, i / 9f));
                 yield return null;
             }
             if (Valid) Move(to);
@@ -97,7 +106,7 @@ internal sealed class RecoveryBeeCombo : MonoBehaviour
         if (!Valid) yield break;
         Destroy(bees.gameObject);
         Vector3 peak = body.position;
-        growingMole = player.GetComponentInChildren<NativeMolePlayer>(true);
+        growingMole = mole;
         if (!growingMole) yield break;
         var head = growingMole.CreateDetachedBeeHead(transform, out detachedHeadMesh);
         if (!head) yield break;
@@ -108,30 +117,33 @@ internal sealed class RecoveryBeeCombo : MonoBehaviour
         Vector3 fallingHead = head.position;
         NeedleInAHaystack.BeeHeadBurst.Play(head.position, 2.6f);
         RecoveryGiftSound.Play("bomb-impact", peak, null, .72f);
-        player.SetYeetShotBodyVisible(false);
-        Move(origin);
+        growingMole.BeeBodyGrowth = .025f;
+        growingMole.BeeHeadSize = 0f;
         float fall = Time.time;
         while (Valid && Time.time < fall + 1.55f)
         {
             float t = (Time.time - fall) / 1.55f;
-            float height = t < .67f ? (fallingHead.y - restingHead.y) * (1f - Mathf.Pow(t / .67f, 2f)) :
-                Mathf.Abs(Mathf.Sin((t - .67f) * 19f)) * (1f - t) * 2.7f;
-            Vector3 basePosition = Vector3.Lerp(fallingHead, restingHead, Mathf.Clamp01(t / .67f));
-            head.position = new Vector3(basePosition.x, restingHead.y + height, basePosition.z);
+            float fallProgress = Mathf.Clamp01(t / .67f);
+            float verticalProgress = fallProgress * fallProgress;
+            float bounce = t < .67f ? 0f : Mathf.Abs(Mathf.Sin((t - .67f) * 19f)) * (1f - t) * 2.7f;
+            Vector3 headPosition = Vector3.Lerp(fallingHead, restingHead, fallProgress);
+            headPosition.y = Mathf.Lerp(fallingHead.y, restingHead.y, verticalProgress) + bounce;
+            head.position = headPosition;
+
+            // Travel with the head while the player keeps their regular camera and look input.
+            Vector3 playerPosition = Vector3.Lerp(peak, origin, fallProgress);
+            playerPosition.y = Mathf.Lerp(peak.y, origin.y, verticalProgress) + bounce;
+            Move(playerPosition);
+            DrawStingScreenSwarm(screenSwarm, screenParticles, screenMeshSize, Time.time - swarmStart, 1f - Mathf.SmoothStep(0f, 1f, t));
             head.rotation = headRotation * Quaternion.Euler(0, 0, Mathf.Sin(t * 14f) * (1f - t) * 48f);
-            Frame(head.position + Vector3.up * .3f, 5.5f);
             yield return null;
         }
         if (!Valid) yield break;
+        Move(origin);
+        if (screenSwarm) screenSwarm.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
         head.SetPositionAndRotation(restingHead, headRotation);
         yield return new WaitForSeconds(.24f);
         if (!Valid) yield break;
-        if (growingMole)
-        {
-            growingMole.BeeBodyGrowth = .025f;
-            growingMole.BeeHeadSize = 0f;
-        }
-        player.SetYeetShotBodyVisible(true);
         float growthStart = Time.time;
         while (Valid && Time.time < growthStart + .92f)
         {
@@ -141,7 +153,6 @@ internal sealed class RecoveryBeeCombo : MonoBehaviour
             if (growingMole) growingMole.BeeBodyGrowth = growth;
             head.position = Vector3.LerpUnclamped(restingHead, origin + standingOffset, growth);
             head.rotation = headRotation;
-            Frame(Vector3.Lerp(origin + Vector3.up * .4f, head.position, .5f), 5.5f);
             yield return null;
         }
         RestoreMole();
@@ -151,7 +162,7 @@ internal sealed class RecoveryBeeCombo : MonoBehaviour
 
     IEnumerator Hive()
     {
-        var burst = CreateHiveBurst(out float meshSize);
+        var burst = CreateBeeParticles("Hive burst bees", HiveBurstCount, out float meshSize);
         var particles = new ParticleSystem.Particle[HiveBurstCount];
         var flight = new Vector3[HiveBurstCount];
         var headings = new Vector3[HiveBurstCount];
@@ -232,9 +243,9 @@ internal sealed class RecoveryBeeCombo : MonoBehaviour
             for (int i = 0; i < legs.Length; i++)
                 legs[i].localRotation = Quaternion.Euler(Mathf.Sin(t * 24f + i * Mathf.PI) * 59f, 0, 0);
             Move(next + Vector3.up * Mathf.Max(.4f, origin.y - ground.y));
-            if (t >= .4f + clearedPasses * .66f)
+            if (!trackClearPending && t >= .4f + clearedPasses * .66f)
             {
-                Clear(next, 3.5f);
+                StartCoroutine(ClearHiveTrack(next, 3.5f));
                 clearedPasses++;
             }
             Vector3 focus = next + Vector3.up * 2.6f;
@@ -310,18 +321,55 @@ internal sealed class RecoveryBeeCombo : MonoBehaviour
         Destroy(hive.gameObject);
     }
 
-    ParticleSystem CreateHiveBurst(out float meshSize)
+    void DrawStingScreenSwarm(ParticleSystem swarm, ParticleSystem.Particle[] particles, float meshSize,
+        float elapsed, float density)
+    {
+        Camera camera = player.ViewCamera;
+        if (!swarm || !camera) return;
+
+        Transform view = camera.transform;
+        Vector3 eye = view.position;
+        Vector3 forwardView = view.forward;
+        Vector3 rightView = view.right;
+        Vector3 upView = view.up;
+        Vector3 rotation = view.rotation.eulerAngles;
+        float slope = Mathf.Tan(camera.fieldOfView * .5f * Mathf.Deg2Rad);
+        float width = slope * camera.aspect;
+        int visible = Mathf.RoundToInt(particles.Length * density);
+        for (int i = 0; i < visible; i++)
+        {
+            float phase = Mathf.Repeat(i * .618034f + elapsed * (.33f + i % 5 * .073f), 1f);
+            float direction = i % 2 == 0 ? 1f : -1f;
+            float x = Mathf.Lerp(-1.32f, 1.32f, phase) * direction;
+            float y = Mathf.Lerp(-1.12f, 1.12f, Mathf.Repeat(i * .414214f, 1f)) +
+                Mathf.Sin(phase * 6.283185f + i) * .18f;
+            float depth = 1.4f + i % 13 * .31f + .45f * Mathf.Sin(phase * Mathf.PI);
+            particles[i] = new ParticleSystem.Particle
+            {
+                position = eye + depth * (forwardView + rightView * (x * width) + upView * (y * slope)),
+                rotation3D = rotation + new Vector3(0f, direction * 90f, Mathf.Sin(elapsed * 37f + i) * 20f),
+                startSize = depth * (.09f + i % 4 * .014f) / meshSize,
+                startColor = Color.white,
+                startLifetime = 1f,
+                remainingLifetime = 1f,
+                randomSeed = (uint)(i + 1)
+            };
+        }
+        swarm.SetParticles(particles, visible);
+    }
+
+    ParticleSystem CreateBeeParticles(string name, int capacity, out float meshSize)
     {
         meshSize = 1f;
         if (!beeArt || !beeArt.mesh) return null;
 
-        var obj = new GameObject("Hive burst bees");
+        var obj = new GameObject(name);
         obj.SetActive(false);
         obj.transform.SetParent(transform, false);
         var particles = obj.AddComponent<ParticleSystem>();
         var main = particles.main;
         main.playOnAwake = false;
-        main.maxParticles = HiveBurstCount;
+        main.maxParticles = capacity;
         main.simulationSpace = ParticleSystemSimulationSpace.World;
         main.cullingMode = ParticleSystemCullingMode.AlwaysSimulate;
         var emission = particles.emission;
@@ -339,6 +387,24 @@ internal sealed class RecoveryBeeCombo : MonoBehaviour
         meshSize = Mathf.Max(.001f, size.x, size.y, size.z);
         obj.SetActive(true);
         return particles;
+    }
+
+    IEnumerator ClearHiveTrack(Vector3 point, float radius)
+    {
+        trackClearPending = true;
+        HotPotatoShockwave.Play(point, radius);
+        yield return null;
+        if (Valid)
+        {
+            int cleared = pile.RemoveGiftBombMainPassServer(point, radius, player.OwnerClientId);
+            sender.Removed += cleared;
+            if (cleared > 0 && pile.UsesPhysicsPile)
+            {
+                yield return null;
+                if (Valid) sender.Removed += pile.RemoveGiftBombBonusPassServer(point, radius, cleared);
+            }
+        }
+        trackClearPending = false;
     }
 
     void Clear(Vector3 point, float radius)
@@ -427,7 +493,7 @@ internal sealed class RecoveryBeeCombo : MonoBehaviour
         if (player)
         {
             Move(origin);
-            player.SetYeetShotBodyVisible(false);
+            if (shot) player.SetYeetShotBodyVisible(false);
         }
         body.isKinematic = false;
         body.linearVelocity = Vector3.zero;

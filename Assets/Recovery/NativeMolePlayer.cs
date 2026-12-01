@@ -367,17 +367,30 @@ public sealed class NativeMolePlayer : MonoBehaviour
     bool sweepForm;
     bool sweepGold;
     internal static readonly Color SweepGoldFur = new Color(1f, .96f, .81f);
+    private const float BeeStingTintSeconds = .12f;
+    private static readonly Color BeeStingRed = new Color(1f, .035f, .02f);
+    private float beeStingTintEnds;
+    private bool beeStingTintApplied;
+
+    internal void FlashBeeSting()
+    {
+        if (!skin) return;
+        beeStingTintEnds = Time.time + BeeStingTintSeconds;
+        beeStingTintApplied = true;
+        SetSweepFur(sweepForm, sweepGold);
+    }
+
     private MaterialPropertyBlock sweepPalette;
     private void SetSweepFur(bool powered, bool gold = false)
     {
         sweepPalette ??= new MaterialPropertyBlock();
-        // Change just the two shirt colors. The head, paws, skinning and rig stay on the same mesh.
+        float stingTint = Mathf.Clamp01((beeStingTintEnds - Time.time) / .055f);
         for (int stripe = 0; stripe < materials.Length; stripe++)
         {
             skin.GetPropertyBlock(sweepPalette, stripe);
             Color color = materials[powered && stripe is 1 or 2 ? 0 : stripe].color;
             if (gold && stripe <= 2) color = SweepGoldFur;
-            sweepPalette.SetColor("_BaseColor", color);
+            sweepPalette.SetColor("_BaseColor", Color.Lerp(color, BeeStingRed, stingTint * .89f));
             skin.SetPropertyBlock(sweepPalette, stripe);
         }
     }
@@ -427,6 +440,8 @@ public sealed class NativeMolePlayer : MonoBehaviour
         bool dig=player.IsOwner && player.ViewCamera && HayPullFeel.MoleRake(player.ViewCamera,out age,out side);
         var sweep=RecoveryRapidSweep.Powered;
         bool powered=sweep && sweep.gameObject==player.gameObject && sweep.Playing;
+        if (powered && sweep.LocksPileFacing)
+            anchor.rotation = Quaternion.LookRotation(sweep.PileForward) * anchor.localRotation;
         bool gold = powered && sweep.ComboTier >= 50;
         if (powered && gold != sweepGold) SetSweepFur(true, gold);
         sweepGold = gold;
@@ -560,6 +575,11 @@ public sealed class NativeMolePlayer : MonoBehaviour
             heldModel.gameObject.SetActive(!powered);
         if (sweepArms) sweepArms.Show(powered, powered ? sweep.StrokeTime : 0f, heldModel, tool, player.transform, pile, gold);
         UpdateSweepLightning(powered && tool == HayTool.Hands, powered ? sweep.StrokeTime : 0f);
+        if (beeStingTintApplied)
+        {
+            SetSweepFur(sweepForm, sweepGold);
+            beeStingTintApplied = Time.time < beeStingTintEnds;
+        }
     }
 
     SweepArmDisplay sweepArms;
@@ -979,7 +999,12 @@ internal sealed class SweepArmDisplay : MonoBehaviour
     }
 
     bool goldArms;
-    readonly MaterialPropertyBlock armPalette = new MaterialPropertyBlock();
+    MaterialPropertyBlock armPalette;
+
+    void Awake()
+    {
+        armPalette = new MaterialPropertyBlock();
+    }
 
     internal void Show(bool active,float elapsed,Transform template,HayTool tool,Transform owner,HaystackDirector pile,bool gold)
     {

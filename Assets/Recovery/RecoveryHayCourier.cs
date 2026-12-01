@@ -19,7 +19,7 @@ internal sealed partial class RecoveryHayCourier : MonoBehaviour
 	internal const string GiftName = "HayCourier";
 
 	internal const float DeliveryTime = 5f;
-	private const int HayPerDelivery = 6000;
+	private const int HayPerDelivery = HaystackDirector.OrdinaryChestHayReward / 2;
 
 	private const float RunTime = 4.4f;
 	private const float TossFlightTime = .42f;

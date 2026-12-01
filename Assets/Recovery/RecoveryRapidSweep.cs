@@ -8,6 +8,20 @@ internal sealed class RecoveryRapidSweep : MonoBehaviour
     internal const string GiftName = "RapidSweep";
     internal const float Duration = 3f;
     internal int ComboTier { get; private set; }
+    internal bool LocksPileFacing => ComboTier == 50 && pile && pile.FarmTasksActive;
+    internal Vector3 PileForward
+    {
+        get
+        {
+            Vector3 inward = Vector3.ProjectOnPlane(pile.DomeCenterWorld - player.transform.position, Vector3.up);
+            return inward.sqrMagnitude > .01f ? inward.normalized : player.transform.forward;
+        }
+    }
+    internal Ray PileAim(Vector3 origin, float lateral = 0f, float pitch = -.20f)
+    {
+        Vector3 forward = PileForward;
+        return new Ray(origin, forward + Vector3.Cross(Vector3.up, forward) * lateral + Vector3.up * pitch);
+    }
     internal float ActiveDuration => ComboTier switch { 100 => 12f, 50 => 10f, 10 => 5f, _ => Duration };
     private RapidSweepAura aura;
     private const float Beat = 0.20f;
@@ -225,10 +239,15 @@ internal sealed class RecoveryRapidSweep : MonoBehaviour
             if (aimedCycles[hand] != cycle)
             {
                 aimedCycles[hand] = cycle;
-                contactOrigins[hand] = view.transform.position;
+                contactOrigins[hand] = LocksPileFacing ? player.ServerEyePosition : view.transform.position;
                 var aim = view.ViewportPointToRay(new Vector3(0.5f + side * 2f * (0.038f + hand / 2 * 0.018f),
                     0.77f - hand / 2 * 0.18f));
                 var centerAim = view.ViewportPointToRay(new Vector3(0.5f, 0.5f));
+                if (LocksPileFacing)
+                {
+                    aim = PileAim(contactOrigins[hand], side * (.08f + hand / 2 * .045f), .02f - hand / 2 * .14f);
+                    centerAim = PileAim(contactOrigins[hand]);
+                }
                 hasContact[hand] = pile.TryRapidSweepContact(aim, out contacts[hand]) ||
                     pile.TryRapidSweepContact(centerAim, out contacts[hand]);
                 if (!hasContact[hand] && pile.FarmTasksActive)
@@ -247,7 +266,7 @@ internal sealed class RecoveryRapidSweep : MonoBehaviour
             Vector3 target = contacts[hand];
             Vector3 direction = (target - contactOrigins[hand]).normalized;
             var contactRay = new Ray(contactOrigins[hand], direction);
-            int paid = pile.RapidSweepHayServer(player.OwnerClientId, contactRay, view.transform.right * side, tool, out Vector3 hit, GiftSender);
+            int paid = pile.RapidSweepHayServer(player.OwnerClientId, contactRay, (LocksPileFacing ? Vector3.Cross(Vector3.up, PileForward) : view.transform.right) * side, tool, out Vector3 hit, GiftSender);
             if (paid > 0 && lastSprayBeat != stroke)
             {
                 HayPullFeel.RapidSpray(player,hit,spraySide,ComboTier);

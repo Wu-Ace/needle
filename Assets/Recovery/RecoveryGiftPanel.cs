@@ -885,6 +885,15 @@ public sealed class RecoveryGiftPanel : MonoBehaviour
         int generation = pile.GiftPileGeneration;
         try
         {
+            if (request.Remaining >= 100 && pile.FarmTasksActive && pile.PhysicsHay != null && !player.IsRagdollActive && !player.IsOnRescueRope)
+            {
+                var gorilla = player.GetComponent<RecoveryRapidSweepGorilla>() ?? player.gameObject.AddComponent<RecoveryRapidSweepGorilla>();
+                viewers.Present(RecoveryRapidSweep.GiftName, sender, RecoveryRapidSweepGorilla.Duration, null, $"Rapid Sweep ×{request.Remaining}");
+                applied = true;
+                yield return gorilla.Play(player, pile, sender);
+                yield break;
+            }
+
             const float graceSeconds = 5f;
             sender.RapidDeadline = Time.unscaledTime + graceSeconds;
 

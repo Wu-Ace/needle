@@ -49059,6 +49059,16 @@ namespace NeedleInAHaystack.Gameplay
 			return paid;
 		}
 
+        internal int ClearRapidSweepGorillaHay(Vector3 start, Vector3 end, float radius, int budget)
+        {
+            if (!IsServer || !IsSpawned || PhysicsHay == null || IsVictory || IsPileResetting ||
+                saveRecoveryRequired || restoringRun) return 0;
+            BlastPhysicsHayServer(start, end, radius, budget, loosen: false);
+            int common = physicsBlastCommonTaken;
+            CreditViewerGiftHayServer(common);
+            return common;
+        }
+
 		internal int SellClonePalmHayServer(Vector3 palm, out int paid, float radius = .315f)
 		{
 			paid = 0;
@@ -53776,14 +53786,23 @@ internal int BurnHarvestPatch(Ray ray, int budget, out Vector3 contact, float ra
 
         internal int RemoveGiftBombHayServer(Vector3 center, float radius, ulong actor)
         {
-            if (!UsesPhysicsPile)
-                return RemoveHaySphereServer(center, radius * 1.259921f, actor);
-            int baseCount = RemoveHaySphereServer(center, radius, actor);
-            if (baseCount == 0) return 0;
-            // A second, local pass can remove at most as much as the original blast.
-            int extra = BlastPhysicsHayServer(center, center, Mathf.Min(14f,radius * 1.6f), baseCount);
+            int baseCount = RemoveGiftBombMainPassServer(center, radius, actor);
+            if (!UsesPhysicsPile || baseCount == 0) return baseCount;
+            int extra = RemoveGiftBombBonusPassServer(center, radius, baseCount);
             if (RecoveryIsolation.ReviewRun) UnityEngine.Debug.Log($"[GiftBombHay] base={baseCount} extra={extra}");
             return baseCount + extra;
+        }
+
+        internal int RemoveGiftBombMainPassServer(Vector3 center, float radius, ulong actor)
+        {
+            return RemoveHaySphereServer(center, UsesPhysicsPile ? radius : radius * 1.259921f, actor);
+        }
+
+        internal int RemoveGiftBombBonusPassServer(Vector3 center, float radius, int baseCount)
+        {
+            if (!UsesPhysicsPile || baseCount <= 0) return 0;
+            // A second, local pass can remove at most as much as the original blast.
+            return BlastPhysicsHayServer(center, center, Mathf.Min(14f, radius * 1.6f), baseCount);
         }
 
         public int RemoveHaySphereServer(Vector3 center, float radius, ulong actorClientId = ulong.MaxValue)

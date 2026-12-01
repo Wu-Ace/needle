@@ -9,7 +9,10 @@ public sealed class RecoveryAirdropTrail : MonoBehaviour
     const float ApproachDuration = 1.25f;
     const float DepartureDuration = 1f;
     const float ParticleLifetime = 1.5f;
-    const int MovingParticleLimit = 1536;
+    const float FallingBundlesPerSecond = 410f;
+    const int LandingParticleLimit = 512;
+    // Reserve enough room for the full flyby even when no falling bundles have landed.
+    const int MovingParticleLimit = LandingParticleLimit + (int)(FlybyDuration * FallingBundlesPerSecond) + 64;
     internal static float FallTime(float distance) => Mathf.Max(0f, distance) / FallSpeed;
 
     public static bool Dispatching;
@@ -315,13 +318,13 @@ public sealed class RecoveryAirdropTrail : MonoBehaviour
     static Mesh handful;
     static Material gold;
     static ParticleSystem spare;
-    float streamCarry;
+    float streamCarry = 1f;
     void EmitFallingStream(Vector3 source, Vector3 velocity, HaystackDirector director, float dt)
     {
-        streamCarry += dt * 410f;
+        streamCarry += dt * FallingBundlesPerSecond;
         int due = Mathf.FloorToInt(streamCarry);
         streamCarry -= due;
-        int count = HayVisualBudget.Reserve(grass, due);
+        int count = due;
         Vector3 side = Vector3.Cross(Vector3.up, velocity.normalized);
         for (int i = 0; i < count; i++)
         {
@@ -332,8 +335,7 @@ public sealed class RecoveryAirdropTrail : MonoBehaviour
             float surface = director.GiftHaySurfaceY(origin);
             if (float.IsNegativeInfinity(surface) && !NeedleInAHaystack.TerrainSandService.TryGetTerrainHeight(origin, out surface))
                 surface = director.DomeCenterWorld.y;
-            float remaining = (origin.y - surface) / -drift.y - age;
-            if (remaining <= 0f) continue;
+            float remaining = Mathf.Max(.18f, (origin.y - surface) / -drift.y - age);
             grass.Emit(new ParticleSystem.EmitParams {
                 position = origin + drift * age, velocity = drift, startLifetime = remaining,
                 startSize = Random.Range(1.1f, 1.8f)
@@ -402,8 +404,7 @@ public sealed class RecoveryAirdropTrail : MonoBehaviour
             fallbackCarry += Time.deltaTime * 64f;
             int due = Mathf.FloorToInt(fallbackCarry);
             fallbackCarry -= due;
-            int count = HayVisualBudget.Reserve(grass, due);
-            if (count > 0) grass.Emit(count);
+            if (due > 0) grass.Emit(due);
         }
     }
 
@@ -422,7 +423,7 @@ public sealed class RecoveryAirdropTrail : MonoBehaviour
     internal void EmitStrip(Vector3 source)
     {
         if (requestedBundles == 0) return;
-        int count = HayVisualBudget.Reserve(grass, requestedBundles);
+        int count = ReserveLandingParticles(requestedBundles);
         int laneIndex = 0;
         // Spread the granted samples across the entire weighted strip, even when nearly out of slots.
         for (int i = 0; i < count; i++)
@@ -445,9 +446,17 @@ public sealed class RecoveryAirdropTrail : MonoBehaviour
         lanes.Clear();
     }
 
+    int ReserveLandingParticles(int requested)
+    {
+        // Ground-directed accents may use spare room, but cannot crowd out the continuous stream.
+        int available = Mathf.Max(0, LandingParticleLimit - grass.particleCount);
+        int count = Mathf.Min(requested, available);
+        return aircraft || count == 0 ? count : HayVisualBudget.Reserve(grass, count);
+    }
+
     internal void EmitSettlingHay(Vector3 crest)
     {
-        int count = HayVisualBudget.Reserve(grass, 2);
+        int count = ReserveLandingParticles(2);
         for (int i = 0; i < count; i++)
         {
             grass.Emit(new ParticleSystem.EmitParams

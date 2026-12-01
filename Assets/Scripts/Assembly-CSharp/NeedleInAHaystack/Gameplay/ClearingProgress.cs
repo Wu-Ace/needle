@@ -567,15 +567,18 @@ namespace NeedleInAHaystack.Gameplay
             }
             Destroy(effect,1.3f);
         }
+        private const int ChestHayBurstCount = 7;
+        private const int ChestHayPerBurst = 40000;
+        internal const int OrdinaryChestHayReward = ChestHayBurstCount * ChestHayPerBurst;
+
         System.Collections.IEnumerator GrowChestHay(Vector3 at)
         {
-            for(int i=0;i<7;i++){
+            for(int i=0;i<ChestHayBurstCount;i++){
                 if(!ClearingFarm || IsVictory || IsPileResetting) yield break;
                 float angle=i*2.4f;
                 Vector3 spot=at+new Vector3(Mathf.Cos(angle),0,Mathf.Sin(angle))*Mathf.Sqrt(i)*.55f;
                 spot.y=ClearingSurface(spot);
-                const int hayPerBurst = 40000;
-                int added=AddGiftGroundHayServer(spot,hayPerBurst,hayPerBurst,out _,bundleEdge:1.1f,heapSpread:.8f,looseAsPile:true);
+                int added=AddGiftGroundHayServer(spot,ChestHayPerBurst,ChestHayPerBurst,out _,bundleEdge:1.1f,heapSpread:.8f,looseAsPile:true);
                 if(added>0) ChestStrawBurst(spot,24,1.6f);
                 Debug.Log("[LikeChest] growth="+added);
                 yield return new WaitForSeconds(.12f);
@@ -728,9 +731,11 @@ namespace NeedleInAHaystack.Gameplay
             if (rapid) toolStrokeInterval *= .42f;
             toolStrokeAt = Time.time;
             nextSweep = NetworkTimeNow + toolStrokeInterval;
-            var ray = new Ray(player.ServerEyePosition, player.ServerViewRotation * Vector3.forward);
+            bool lockPileFacing = rapid && sweep.LocksPileFacing;
+            var ray = lockPileFacing ? sweep.PileAim(player.ServerEyePosition)
+                : new Ray(player.ServerEyePosition, player.ServerViewRotation * Vector3.forward);
             if (tool == HayTool.Hands && (!CanGrabFarmHay(client) || (player.ViewCamera &&
-                TryRapidSweepContact(player.ViewCamera.ViewportPointToRay(new Vector3(.5f,.5f)), out _)))) return;
+                TryRapidSweepContact(lockPileFacing ? ray : player.ViewCamera.ViewportPointToRay(new Vector3(.5f,.5f)), out _)))) return;
             if (tool == HayTool.Laser) {
                 reach = 32f;
                 power = rapid ? 3600 : 1800;
@@ -1067,7 +1072,11 @@ namespace NeedleInAHaystack.Gameplay
                 new Color(.04f, .11f, .1f, .66f);
             var paper = new Color(1, .94f, .76f);
             if (farmNeedleRevealIsNew)
-                Region("Unlock ribbon", .18f, .765f, .82f, .935f).gameObject.AddComponent<NeedleUnlockRibbon>().raycastTarget = false;
+            {
+                var ribbon = Region("Unlock ribbon", .17f, .765f, .83f, .935f).gameObject.AddComponent<RawImage>();
+                ribbon.texture = Resources.Load<Texture2D>("ui/needle-unlock-ribbon");
+                ribbon.raycastTarget = false;
+            }
             Caption(Region("Found title", .2f, .79f, .8f, .91f), FarmText(farmNeedleRevealIsNew ? FarmMessage.NewNeedle : FarmMessage.RepeatNeedle), 58, paper);
             var needle = Region("Rotating needle", .26f, .32f, .74f, .79f).gameObject.AddComponent<RawImage>();
             needle.raycastTarget = false;
@@ -1502,62 +1511,6 @@ namespace NeedleInAHaystack.Gameplay
 }
 namespace NeedleInAHaystack.Gameplay
 {
-    internal sealed class NeedleUnlockRibbon : MaskableGraphic
-    {
-        private float phase;
-        private void Update()
-        {
-            phase = Time.unscaledTime * 2.4f;
-            SetVerticesDirty();
-        }
-
-        protected override void OnPopulateMesh(VertexHelper mesh)
-        {
-            mesh.Clear();
-            Rect r = rectTransform.rect;
-            Color gold = new Color32(255, 207, 104, 255);
-            Color wine = new Color32(108, 36, 59, 255);
-            Color berry = new Color32(152, 48, 68, 255);
-            int Point(float x, float y, Color shade)
-            {
-                int index = mesh.currentVertCount;
-                mesh.AddVert(new Vector3(r.xMin + x*r.width, r.yMin + y*r.height), shade, Vector2.zero);
-                return index;
-            }
-            void RibbonFace(float l, float b, float h, float right, Color lower, Color upper)
-            {
-                int i = Point(l,b,lower);
-                Point(l,h,upper); Point(right,h,upper); Point(right,b,lower);
-                mesh.AddTriangle(i,i+1,i+2); mesh.AddTriangle(i,i+2,i+3);
-            }
-            void Tail(bool mirror)
-            {
-                float X(float x) => mirror ? 1f-x : x;
-                int i = Point(X(.15f),.14f,wine);
-                Point(X(.032f),.10f,berry); Point(X(.068f),.36f,wine);
-                Point(X(.022f),.62f,berry); Point(X(.15f),.68f,wine);
-                mesh.AddTriangle(i,i+1,i+2); mesh.AddTriangle(i,i+2,i+4); mesh.AddTriangle(i+2,i+3,i+4);
-            }
-            Tail(false); Tail(true);
-            RibbonFace(.105f,.20f,.80f,.895f,gold,gold);
-            RibbonFace(.1065f,.225f,.775f,.8935f,wine,berry);
-            void Star(float x,float y,float size,float offset)
-            {
-                float radius = size * (.85f + .15f * Mathf.Sin(phase+offset));
-                int center = Point(x,y,Color.white);
-                for (int k=0;k<8;k++)
-                {
-                    float angle=k*Mathf.PI/4;
-                    float arm=(k%2==0 ? radius : radius*.27f);
-                    Point(x+Mathf.Cos(angle)*arm*r.height/r.width,y+Mathf.Sin(angle)*arm,gold);
-                }
-                for(int k=0;k<8;k++) mesh.AddTriangle(center,center+1+k,center+1+(k+1)%8);
-            }
-            Star(.132f,.5f,.105f,0); Star(.868f,.5f,.105f,2);
-            Star(.078f,.84f,.10f,1); Star(.922f,.84f,.10f,3);
-            Star(.048f,.74f,.05f,2); Star(.952f,.74f,.05f,0);
-        }
-    }
     internal sealed class RotatingResultNeedle : UnityEngine.MonoBehaviour
     {
         UnityEngine.GameObject stage;
