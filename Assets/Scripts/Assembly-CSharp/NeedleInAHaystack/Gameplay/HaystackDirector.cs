@@ -37670,18 +37670,25 @@ namespace NeedleInAHaystack.Gameplay
 				}
 			}
 			int num3 = Mathf.Max(0, num - num2);
+			// Volume already left the heightfield. Gift hay is a counter, so charging it
+			// does not allocate a strand id per piece.
+			long covered = Math.Min(bulkGiftHay, num3);
+			bulkGiftHay -= covered;
+			int fromBulk = (int)covered;
+			int needIds = num3 - fromBulk;
 			physicsTakenScratch.Clear();
-			int num4 = (physicsBlastCommonTaken = TakePhysicsHayIdsServer(vector, num3, physicsTakenScratch));
-			if (num4 < num3)
+			int num4 = TakePhysicsHayIdsServer(vector, needIds, physicsTakenScratch);
+			physicsBlastCommonTaken = num4 + fromBulk;
+			if (num4 < needIds)
 			{
-				physicsHay.AddPieces(vector, radius * 0.5f, num3 - num4);
+				physicsHay.AddPieces(vector, radius * 0.5f, needIds - num4);
 			}
 			if (num > 0 || num2 > 0)
 			{
 				RefreshNeedleExposureAfterDepletionServer();
 				MarkRunDirty();
 			}
-			return num4 + num2;
+			return physicsBlastCommonTaken + num2;
 		}
 
 		private void BurnPhysicsHayServer(Ray ray, float range, float depth, float radius, int budget)
