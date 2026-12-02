@@ -4652,10 +4652,10 @@ namespace NeedleInAHaystack
 		}
 
         float wheelDashSpeed, wheelDustDistance;
-        Vector3 wheelCorner, wheelEntrance;
+        Vector3 wheelCorner, wheelEntrance, wheelRoutePosition;
         int wheelLeg;
         internal bool ArrivedAtWheel => wheelDashSpeed > 0f && wheelLeg == 3 &&
-            Vector3.ProjectOnPlane(body.position - RecoveryMarketFixtures.DrawStand, Vector3.up).sqrMagnitude < .01f;
+            Vector3.ProjectOnPlane(body.position - RecoveryMarketFixtures.DrawStand, Vector3.up).sqrMagnitude <= .5f * .5f;
         ParticleSystem wheelDust;
         float wheelDustHeight, wheelDustFoot;
         void MeasureWheelRunner(Vector3 foot)
@@ -4760,7 +4760,7 @@ namespace NeedleInAHaystack
             var start=body.position;
             var goal=RecoveryMarketFixtures.DrawStand;
             // Plan in the ground plane, entering between the two front posts.
-            var flat=start;flat.y=goal.y;
+            var flat=wheelDashSpeed > 0f ? wheelRoutePosition : start;flat.y=goal.y;
             if(wheelDashSpeed<=0){
                 MeasureWheelRunner(start);
                 var local=shop.InverseTransformPoint(flat);
@@ -4777,10 +4777,11 @@ namespace NeedleInAHaystack
                 flat=Vector3.MoveTowards(flat,end,budget);budget-=distance;
                 if(budget>=0)wheelLeg++;
             }
+            wheelRoutePosition=flat;
             float floor=goal.y;
             TerrainSandService.TryGetTerrainHeight(flat,out floor);
             flat.y=Mathf.Max(floor,director.ClearingSurface(flat))+.12f;
-            if(Vector3.ProjectOnPlane(flat-goal,Vector3.up).sqrMagnitude<5f)flat.y=goal.y+.08f;
+            if(Vector3.ProjectOnPlane(flat-goal,Vector3.up).sqrMagnitude<5f)flat.y=Mathf.Max(flat.y,goal.y+.08f);
             var forward=Vector3.ProjectOnPlane(flat-start,Vector3.up);
             if (wheelLeg == 3)
             {
@@ -4789,7 +4790,7 @@ namespace NeedleInAHaystack
                 yawSmoothVelocity = 0f;
             }
             else if(forward.sqrMagnitude>.001f)ownerTargetYaw=Quaternion.LookRotation(forward).eulerAngles.y;
-            body.linearVelocity=Vector3.zero;body.MovePosition(flat);
+            body.linearVelocity=Vector3.zero;body.position=flat;
             TrailWheelDust(start,flat);
         }
 		private void ApplyLocomotion()

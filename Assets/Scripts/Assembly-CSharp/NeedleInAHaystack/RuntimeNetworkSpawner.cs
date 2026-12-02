@@ -42,6 +42,10 @@ namespace NeedleInAHaystack
 			{
 				return null;
 			}
+			if (prefab.TryGetComponent<Gameplay.PigNpcItem>(out _) && Gameplay.PigNpcItem.IsPopulationFull)
+			{
+				return null;
+			}
 			bool giftBees = RecoveryAirdropTrail.Dispatching && prefab.GetComponent<Gameplay.BeeSwarmControllerBase>() != null;
             if (giftBees && manager.LocalClient?.PlayerObject is NetworkObject host)
                 position = host.transform.TransformPoint(Vector3.up * 1.1f);

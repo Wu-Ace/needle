@@ -105,13 +105,11 @@ internal static class RecoveryGiftLeaderboard
     {
         var result = Snapshot(pile);
         bool narrow = Screen.width / (float)Math.Max(1, Screen.height) < 1.35f;
-        bool chinese = GameLocalization.CurrentCode.StartsWith("zh", StringComparison.OrdinalIgnoreCase);
-        bool traditional = GameLocalization.CurrentCode == "zh-Hant";
-        BuildBoard(parent, style, result.Added, chinese ? "加草榜" : "Most hay added",
-            chinese ? (traditional ? "本局暫無加草貢獻" : "本局暂无加草贡献") : "No hay added this round",
+        BuildBoard(parent, style, result.Added, GameLocalization.Text("Most hay added"),
+            GameLocalization.Text("No hay added this round"),
             "+", new Color32(83, 132, 91, 255), narrow ? new Rect(.04f,.24f,.44f,.23f) : new Rect(.04f,.30f,.22f,.43f));
-        BuildBoard(parent, style, result.Removed, chinese ? "炸草榜" : "Most hay cleared",
-            chinese ? (traditional ? "本局暫無炸草貢獻" : "本局暂无炸草贡献") : "No hay cleared this round",
+        BuildBoard(parent, style, result.Removed, GameLocalization.Text("Most hay cleared"),
+            GameLocalization.Text("No hay cleared this round"),
             "−", new Color32(160, 79, 56, 255), narrow ? new Rect(.52f,.24f,.44f,.23f) : new Rect(.74f,.30f,.22f,.43f));
     }
 
@@ -122,10 +120,10 @@ internal static class RecoveryGiftLeaderboard
         board.gameObject.AddComponent<Image>().color = new Color32(24, 27, 26, 228);
         var stripe = Place(board, "Accent", new Rect(0, .79f, 1, .21f));
         stripe.gameObject.AddComponent<Image>().color = accent;
-        AddLabel(stripe, style, title, new Rect(.04f, .06f, .92f, .86f), Color.white, 24, TextAlignmentOptions.Center);
+        AddLabel(stripe, style, GameLocalizationSupplement.ForDisplay(title, GameLocalization.CurrentCode), new Rect(.04f, .06f, .92f, .86f), Color.white, 24, TextAlignmentOptions.Center);
         if (entries.Length == 0)
         {
-            AddLabel(board, style, empty, new Rect(.05f, .14f, .9f, .53f), Color.white, 17, TextAlignmentOptions.Center);
+            AddLabel(board, style, GameLocalizationSupplement.ForDisplay(empty, GameLocalization.CurrentCode), new Rect(.05f, .14f, .9f, .53f), Color.white, 17, TextAlignmentOptions.Center);
             return;
         }
         for (int i = 0; i < entries.Length; i++)

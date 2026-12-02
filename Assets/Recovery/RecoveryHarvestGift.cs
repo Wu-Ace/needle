@@ -11,7 +11,7 @@ public sealed class RecoveryHarvestGift : MonoBehaviour
     internal RecoveryViewerGifts.Sender GiftSender;
     public const string GiftName = "HarvestFlamethrower";
     private const float FlameVisualScale = 3f;
-    private const int BurnCapacity = 480000;
+    private const int BurnCapacity = 960000;
     private const float BurnRadius = 3.4f;
     private const float BurnDepth = 9f;
     public const float Duration = 10f;

@@ -19,7 +19,7 @@ internal sealed partial class RecoveryHayCourier : MonoBehaviour
 	internal const string GiftName = "HayCourier";
 
 	internal const float DeliveryTime = 5f;
-	private const int HayPerDelivery = HaystackDirector.OrdinaryChestHayReward / 2;
+	private const int HayPerDelivery = 100000;
 
 	private const float RunTime = 4.4f;
 	private const float TossFlightTime = .42f;
@@ -590,6 +590,21 @@ internal sealed partial class RecoveryHayCourier : MonoBehaviour
 		}
 	}
 
+    private int poseStride = 1;
+    private int poseOffset = -1;
+    private float nextPoseDistanceCheck;
+
+    private void UpdatePoseLod()
+    {
+        if (Time.unscaledTime < nextPoseDistanceCheck) return;
+        nextPoseDistanceCheck = Time.unscaledTime + .25f;
+        if (poseOffset < 0) poseOffset = GetInstanceID();
+        var cam = Camera.main;
+        float distance = cam ? Vector3.Distance(cam.transform.position, transform.position) : 0f;
+        // Only the skeletal pose is throttled; world movement still runs every frame.
+        poseStride = distance > 30f ? 4 : distance > 15f ? 2 : 1;
+    }
+
     private void Update()
 	{
 		if (killedByExplosion)
@@ -665,10 +680,14 @@ internal sealed partial class RecoveryHayCourier : MonoBehaviour
 				BeginDeposit();
 			}
 
-			if (returning || age < RunTime)
-				PoseWalk(walkTime, path, !returning);
-			else
-				PoseToss(age);
+            UpdatePoseLod();
+            if (poseStride <= 1 || (Time.frameCount + poseOffset) % poseStride == 0)
+            {
+                if (returning || age < RunTime)
+                    PoseWalk(walkTime, path, !returning);
+                else
+                    PoseToss(age);
+            }
 
 			if (delivered && bundle)
 				UpdateTossFlight();

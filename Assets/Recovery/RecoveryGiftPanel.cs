@@ -144,6 +144,7 @@ public sealed class RecoveryGiftPanel : MonoBehaviour
     RecoveryHaystackDrop haystackDrop;
     readonly List<RunningGift> runningGifts = new List<RunningGift>();
     static RecoveryGiftPanel instance;
+    internal static bool SideHudHidden => false;
     GiftRequest currentGift;
     GiftRequest awaitingGameplay;
     GiftRequest fallingDrop;
@@ -664,11 +665,11 @@ public sealed class RecoveryGiftPanel : MonoBehaviour
         var shade = Box(giftGrid.transform, "Shade", 0,0,1,1, new Color(0,0,0,.58f));
         var card = Box(shade, "Gifts", .13f,.07f,.87f,.93f, new Color(.13f,.15f,.17f,.99f));
         var header = Box(card, "Heading", .025f,.895f,.52f,.98f, Color.clear);
-        bool chinese = giftGridLanguage != null && giftGridLanguage.StartsWith("zh", StringComparison.OrdinalIgnoreCase);
-        var heading = Caption(header, chinese ? "礼物面板" : "Gifts", true);
+        string PanelText(string text) => GameLocalizationSupplement.ForDisplay(text, giftGridLanguage);
+        var heading = Caption(header, PanelText(GameLocalization.Text("Gifts")), true);
         var likes = Box(card, "AddLikes", .53f,.906f,.80f,.973f, new Color(.19f,.39f,.25f));
         int likesPerDraw = HaystackDirector.Clearing.likesPerDraw;
-        Caption(likes, chinese ? $"+{likesPerDraw} 赞" : $"+{likesPerDraw} likes");
+        Caption(likes, PanelText(GameLocalization.Format("+{0} likes", likesPerDraw)));
         Click(likes, () => {
             var farm = HaystackDirector.ActiveLocalDirector;
             if (farm && farm.FarmTasksActive && !farm.IsVictory && farm.AddEquipmentLikes(likesPerDraw))
@@ -678,16 +679,44 @@ public sealed class RecoveryGiftPanel : MonoBehaviour
         Caption(close, "×   F8");
         Click(close, () => SetOpen(false));
         float giftWidth = 1f;
+        float giftTop = .885f;
+        float giftRowStep = .085f;
+#if UNITY_EDITOR || NEEDLE_GIFT_PANEL
+        var wheelFarm = HaystackDirector.ActiveLocalDirector;
+        if (wheelFarm && wheelFarm.FarmTasksActive && !wheelFarm.IsVictory)
+        {
+            Caption(Box(card, "Wheel gifts", .025f,.815f,.245f,.883f, Color.clear),
+                PanelText(GameLocalization.Text("Wheel gifts")), true);
+            AddWheelGift("Train", 2, .25f);
+            AddWheelGift("Bomb", 4, .495f);
+            AddWheelGift("Giant hay bale", 5, .74f);
+            giftTop = .803f;
+            giftRowStep = .077f;
+
+            void AddWheelGift(string name, int prize, float left)
+            {
+                var button = Box(card, "WheelGift_" + name, left,.815f,left+.237f,.883f,
+                    new Color(.19f,.39f,.25f));
+                Caption(button, PanelText(GameLocalization.Text(name)));
+                Click(button, () =>
+                {
+                    if (wheelFarm && wheelFarm == HaystackDirector.ActiveLocalDirector &&
+                        wheelFarm.TryPreviewWheelPrize(prize))
+                        SetOpen(false);
+                });
+            }
+        }
+#endif
 #if UNITY_EDITOR
         var equipmentFarm = HaystackDirector.ActiveLocalDirector;
         if (equipmentFarm && equipmentFarm.FarmTasksActive)
         {
             giftWidth = .72f;
-            var equipment = Box(card, "Equipment", .729f,.047f,.977f,.885f, new Color(.18f,.21f,.23f));
+            var equipment = Box(card, "Equipment", .729f,.047f,.977f,giftTop, new Color(.18f,.21f,.23f));
             if (equipmentFarm.CanUseFixedFarmGiftPreview)
             {
                 var automation = Box(equipment, "AutomationUnlock", .04f,.88f,.96f,.99f, new Color(.19f,.39f,.25f));
-                Caption(automation, equipmentFarm.FixedFarmGiftPreviewLabel(chinese));
+                Caption(automation, equipmentFarm.FixedFarmGiftPreviewLabel(giftGridLanguage));
                 Click(automation, () => {
                     if (equipmentFarm == HaystackDirector.ActiveLocalDirector &&
                         equipmentFarm.TryUnlockNextFixedFarmPreview())
@@ -697,7 +726,7 @@ public sealed class RecoveryGiftPanel : MonoBehaviour
             else
             {
                 Caption(Box(equipment, "Equipment heading", .04f,.88f,.96f,.99f, Color.clear),
-                    chinese ? "装备" : "Equipment", true);
+                    PanelText(GameLocalization.Text("Equipment")), true);
             }
             var buttons = new Button[equipmentFarm.PreviewEquipmentChoiceCount];
             var normal = new Color(.24f,.29f,.32f);
@@ -729,7 +758,7 @@ public sealed class RecoveryGiftPanel : MonoBehaviour
         {
             var gift = PanelGifts[i];
             float left = .025f + (i % 2) * .480f * giftWidth;
-            float top = .885f - i / 2 * .085f;
+            float top = giftTop - i / 2 * giftRowStep;
             var row = Box(card, "GiftButton_" + gift.Key, left, top - .073f, left + .470f * giftWidth, top, new Color(.24f,.29f,.32f));
             string name = RecoveryGiftCatalog.LocalizedName(gift.Key) ?? gift.Key;
             var price = gift.Label.Substring(gift.Label.IndexOf(" · ", StringComparison.Ordinal));
@@ -816,6 +845,18 @@ public sealed class RecoveryGiftPanel : MonoBehaviour
     }
     public static string OriginalGift {get;private set;}
     public static RecoveryViewerGifts.Sender OriginalSender {get;private set;}
+    string RunBlackHole(string payload)
+    {
+        const BindingFlags methods = BindingFlags.NonPublic | BindingFlags.Static | BindingFlags.Instance;
+        var type = mod.GetType();
+        var parse = type.GetMethod("ParseHayAmount", methods);
+        var enqueue = type.GetMethod("EnqueueHay", methods);
+        long requested = (long)parse.Invoke(null, new object[] { payload, 0L });
+        long clearAmount = requested == 0 ? 5000L : Math.Max(1L, requested / 3);
+        var style = Enum.Parse(enqueue.GetParameters()[0].ParameterType, "a");
+        return (string)enqueue.Invoke(mod, new object[] { style, clearAmount });
+    }
+
     string RunOriginal(string name,string payload,Func<string,string> handler)
     {
         Newtonsoft.Json.Linq.JObject json;
@@ -840,7 +881,7 @@ public sealed class RecoveryGiftPanel : MonoBehaviour
             }
             if (name == "ReleaseJail" && RecoveryLicensedCage.Remaining > 0 && RecoveryLicensedCage.AdAvailable)
                 return "The door opens when the jail timer finishes.";
-            string result = name == "Yeet" ? RecoveryYeetCannon.Queue() : handler(payload);
+            string result = name == "Yeet" ? RecoveryYeetCannon.Queue() : name == "BlackHole" ? RunBlackHole(payload) : handler(payload);
             if(owner != null && owner.Name == name) owner.Started = !(name is "HotPotato" or "BeeSwarm") || owner.Actor;
             if(tracksHay)
             {
@@ -1502,14 +1543,12 @@ public sealed class RecoveryGiftPanel : MonoBehaviour
         GUILayout.BeginArea(new Rect(Mathf.Max(10, panelRight - 380), 10, 380, Screen.height - 20), GUI.skin.box);
         if(GUILayout.Button(RecoveryGiftPreviewLabels.Get(0)))SetOpen(false);
         GUILayout.Label(RecoveryGiftPreviewLabels.Get(1));
-#if NEEDLE_GIFT_PANEL
+#if UNITY_EDITOR || NEEDLE_GIFT_PANEL
         if(farm && farm.FarmTasksActive && !farm.IsVictory){
             GUILayout.Label("测试转盘奖品 / Wheel prizes");
             int prize = GUILayout.SelectionGrid(-1,new[]{"火车 / Train","炸弹 / Bomb","巨大草捆 / Bale"},3);
-            if(prize>=0){
-                farm.PreviewWheelPrize(prize==0?2:prize==1?4:5);
+            if (prize >= 0 && farm.TryPreviewWheelPrize(prize == 0 ? 2 : prize == 1 ? 4 : 5))
                 SetOpen(false);
-            }
         }
 #endif
 #if UNITY_EDITOR
@@ -1517,8 +1556,7 @@ public sealed class RecoveryGiftPanel : MonoBehaviour
         {
             bool previousEnabled = GUI.enabled;
             GUI.enabled = previousEnabled && farm.CanUnlockNextFixedFarmPreview;
-            bool zh = GameLocalization.CurrentCode.StartsWith("zh");
-            if (GUILayout.Button(farm.FixedFarmGiftPreviewLabel(zh)) && farm.TryUnlockNextFixedFarmPreview())
+            if (GUILayout.Button(farm.FixedFarmGiftPreviewLabel(GameLocalization.CurrentCode)) && farm.TryUnlockNextFixedFarmPreview())
                 SetOpen(false);
             GUI.enabled = previousEnabled;
         }

@@ -252,6 +252,10 @@ public sealed class RecoveryHayEngraving : MonoBehaviour
     {
         var director=GetComponent<HaystackDirector>();
         yield return Intro();
+        long target = director.RemainingPileHay / 2;
+        long removed = director.ClearEngravingHayServer(target);
+        if (sender != null) sender.Removed += removed;
+        Debug.Log($"[HayEngraving] target={target} removed={removed}");
         var mask = CreateLetterMask(nickname, FontStyle.Bold);
         var host=FarmBroadcastView.LocalView;
         var view=host ? host.GetComponent<PhysicsPlayerController>()?.ViewCamera : Camera.main;

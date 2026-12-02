@@ -193,11 +193,11 @@ namespace NeedleInAHaystack.Gameplay
             bool spinning=elapsed<2.35f;
             float w=Screen.width/scale,h=Screen.height/scale;
             void Label(Rect rect,string value,int size,Color color){
-                var style=new GUIStyle(GUI.skin.label){alignment=TextAnchor.MiddleCenter,fontSize=size,fontStyle=FontStyle.Bold,richText=true};
+                value = FarmActivityText(value);
+                var style=new GUIStyle(GUI.skin.label){font=RailFont(GameLocalization.CurrentCode),alignment=TextAnchor.MiddleCenter,fontSize=size,fontStyle=FontStyle.Bold,richText=true};
                 style.normal.textColor=Color.black; GUI.Label(new Rect(rect.x+2,rect.y+2,rect.width,rect.height),value,style);
                 style.normal.textColor=color;GUI.Label(rect,value,style);
             }
-            bool zh=GameLocalization.CurrentCode.StartsWith("zh");
             int seconds = WheelCooldown;
             var drum = RecoveryMarketFixtures.Drum;
             var cam = Camera.main;
@@ -222,8 +222,8 @@ namespace NeedleInAHaystack.Gameplay
                     }
                     Panel(card,new Color32(205,156,77,255),14);
                     Panel(new Rect(card.x+2,card.y+2,440,94),new Color32(54,38,26,250),12);
-                    Label(new Rect(card.x,card.y+9,444,40),zh?"观众邀你来抽奖！":"The audience invites you to spin!",28,new Color32(255,224,163,255));
-                    Label(new Rect(card.x,card.y+51,444,33),zh?"正在前往转盘":"Running to the wheel",19,Color.white);
+                    Label(new Rect(card.x,card.y+9,444,40),GameLocalization.Text("The audience invites you to spin!"),28,new Color32(255,224,163,255));
+                    Label(new Rect(card.x,card.y+51,444,33),GameLocalization.Text("Running to the wheel"),19,Color.white);
                 }
                 if(!nearDrawShop)return;
             }
@@ -238,13 +238,13 @@ namespace NeedleInAHaystack.Gameplay
                 GUI.Box(row,GUIContent.none);
                 var icon=RecoveryMarketFixtures.PrizeIcon(id);
                 if(icon)GUI.DrawTexture(new Rect(row.x+4,row.y+7,38,38),icon,ScaleMode.ScaleToFit);
-                Label(new Rect(row.x+45,row.y+2,row.width-50,48),RecoveryMarketFixtures.PrizeDescription(id,zh),15,Color.white);
+                Label(new Rect(row.x+45,row.y+2,row.width-50,48),RecoveryMarketFixtures.PrizeDescription(id),15,Color.white);
             }
             if(!wheelHelp && !spinning)return;
             int frame=(int)(Time.unscaledTime*9)%8;
             if(!dancers[frame])dancers[frame]=RewardImage("dance"+frame+".png");
             GUI.DrawTexture(new Rect(cx-66,cy+r,132,132),dancers[frame]);
-            if(!spinning)Label(new Rect(0,cy+r+125,w,44),zh?"[E] 转一次":"[E] Spin once",24,Color.white);
+            if(!spinning)Label(new Rect(0,cy+r+125,w,44),GameLocalization.Text("[E] Spin once"),24,Color.white);
 
         }
     }

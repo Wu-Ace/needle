@@ -13,7 +13,7 @@ public sealed class RecoveryAirdropGround : MonoBehaviour
     internal const int DropMultiplier = 3;
     const float BaseRidgeHeight = 5f;
     internal const float RidgeHeight = BaseRidgeHeight * DropMultiplier;
-    const int StrandsPerSample = 512 * DropMultiplier;
+    const int StrandsPerSample = 512;
     const int LandingBandsPerFrame = 96;
 
     [StructLayout(LayoutKind.Sequential)]
@@ -386,12 +386,12 @@ public sealed class RecoveryAirdropGround : MonoBehaviour
         if (batchPieces == 0) return;
         foreach (int cell in touchedCells)
         {
-            columns.Add((cell, spreadUnits[cell] * DropMultiplier * 2));
+            columns.Add((cell, spreadUnits[cell] * 2));
             spreadUnits[cell] = 0;
         }
         touchedCells.Clear();
         int pieces = director.IsServer && ReferenceEquals(physicalHeap, director.PhysicsHay)
-            ? RecoveryYeetCannon.Deposit(director, GiftSender, () => director.AddAirdropRidgeServer(columns, batchUnits * DropMultiplier * 2, reserveRandom, batchPieces * DropMultiplier * 2))
+            ? RecoveryYeetCannon.Deposit(director, GiftSender, () => director.AddAirdropRidgeServer(columns, batchUnits * 2, reserveRandom, batchPieces * 2))
             : 0;
         if (pieces > 0)
         {

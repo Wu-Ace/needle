@@ -761,7 +761,7 @@ public sealed class RecoveryStrawAscension : MonoBehaviour
             relief.sprite = avatarSprite;
             return;
         }
-        var avatar = active.Viewers.DownloadedPortrait(active.Sender);
+        var avatar = active.Viewers.Portrait(active.Sender);
         if (!avatar || avatar == avatarSource) return;
         avatarSource = avatar;
         var rt = RenderTexture.GetTemporary(n,n,0,RenderTextureFormat.ARGB32);

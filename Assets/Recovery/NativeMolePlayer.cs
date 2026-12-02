@@ -497,7 +497,13 @@ public sealed class NativeMolePlayer : MonoBehaviour
         var motion=motions[state];
         clock+=dt;
         float time=state=="Death" || state=="Hit"?Mathf.Min(clock,motion.duration):Mathf.Repeat(clock,motion.duration);
-        if(state=="Steal")time=Mathf.Min(motion.duration,age*(powered?motion.duration/.20f:2.85f));
+        if (state == "Steal")
+        {
+            float sampleTime = powered
+                ? age * (motion.duration / .20f)
+                : HandDigTiming.Evaluate(Mathf.Clamp01(age / HayPullFeel.MoleRakeDuration)) * (HayPullFeel.MoleRakeDuration * 2.85f);
+            time = Mathf.Min(motion.duration, sampleTime);
+        }
         if(strikingArm){strikingArm.localRotation=restingArm;strikingArm=null;}
         if(headAdjusted){BeeHead.localScale=headRestScale;BeeHead.localPosition=headRestPosition;}
         if(riding || wasRiding){bones[leftLeg].localRotation=Quaternion.identity;bones[rightLeg].localRotation=Quaternion.identity;}
@@ -569,6 +575,7 @@ public sealed class NativeMolePlayer : MonoBehaviour
         }
         ApplyYeetDescent();
         ShowHeldTool(pile,tool,workshopTool);
+        ApplyBombThrowPose();
         if (powered && !sweepArms)
             sweepArms = SweepArmDisplay.Create(anchor, bones, body, materials, muscleShape, leftArm, rightArm, leftPaw, rightPaw);
         if (heldModel && heldModel.gameObject.activeSelf == powered)
@@ -627,6 +634,27 @@ public sealed class NativeMolePlayer : MonoBehaviour
         boltSystem.Play(true);
     }
     readonly Dictionary<HayTool,Transform> heldModels = new Dictionary<HayTool,Transform>();
+    // Horizontal axis is stroke time; vertical axis is the original pose phase.
+    static readonly AnimationCurve HandDigTiming = new AnimationCurve(
+        new Keyframe(0f, 0f, 1.3f, 1.3f),
+        new Keyframe(.30f, .47f, 1.6f, 1.6f),
+        new Keyframe(.46f, .63f, .4f, .4f),
+        new Keyframe(1f, 1f, .6f, .6f));
+
+    static readonly AnimationCurve BucketDigTiming = new AnimationCurve(
+        new Keyframe(0f, 0f, 1.35f, 1.35f),
+        new Keyframe(.20f, .28f, .55f, .55f),
+        new Keyframe(.32f, .33f, .45f, .45f),
+        new Keyframe(.65f, .72f, 1f, 1f),
+        new Keyframe(1f, 1f, .6f, .6f));
+
+    static readonly AnimationCurve ShovelDigTiming = new AnimationCurve(
+        new Keyframe(0f, 0f, 1.4f, 1.4f),
+        new Keyframe(.18f, .27f, .45f, .45f),
+        new Keyframe(.31f, .31f, .45f, .45f),
+        new Keyframe(.60f, .67f, 1.25f, 1.25f),
+        new Keyframe(1f, 1f, .55f, .55f));
+
     int shovelHit;
     Transform loadedHay;
     Mesh strawMesh;
@@ -673,6 +701,24 @@ public sealed class NativeMolePlayer : MonoBehaviour
         if (current.sqrMagnitude > .00001f && direction.sqrMagnitude > .00001f)
             bones[arm].rotation = Quaternion.FromToRotation(current,direction) * bones[arm].rotation;
     }
+    void ApplyBombThrowPose()
+    {
+        if (riding || player.IsCollapsed || player.IsRagdollActive)
+            return;
+
+        RecoveryDrawPrize.GetBombThrowPose(player, out float swing, out float weight);
+        if (weight <= 0f)
+            return;
+
+        Transform arm = bones[rightArm];
+        Vector3 direction = Vector3.Slerp(
+            anchor.TransformDirection(new Vector3(.7f, .9f, -.55f)),
+            anchor.TransformDirection(new Vector3(.32f, .42f, 1f)), swing);
+        Quaternion locomotion = arm.rotation;
+        PointArm(rightArm, rightPaw, direction);
+        arm.rotation = Quaternion.Slerp(locomotion, arm.rotation, weight);
+    }
+
     void ShowHeldTool(HaystackDirector pile, HayTool tool, bool workshopTool)
     {
         Transform visible = null;
@@ -690,14 +736,16 @@ public sealed class NativeMolePlayer : MonoBehaviour
                 heldModels.Add(tool,visible);
             }
             float phase = pile.ToolStrokePhase;
-            float reach = Mathf.Sin(Mathf.PI * Mathf.Clamp01(phase / .58f));
-            float lift = Mathf.Sin(Mathf.PI * Mathf.InverseLerp(.32f,1f,phase));
+            float shovelPhase = tool == HayTool.Shovel ? ShovelDigTiming.Evaluate(phase) : phase;
             float kick = Mathf.Sin(Mathf.PI * Mathf.Clamp01(phase / .45f));
             Quaternion baseRotation = player.transform.rotation;
             Vector3 grip, support, armDirection;
             switch(tool){
                 case HayTool.Bucket:
                     // Lower the rim into the pile, scoop forward, then lift the bail.
+                    float bucketPhase = BucketDigTiming.Evaluate(phase);
+                    float reach = Mathf.Sin(Mathf.PI * Mathf.Clamp01(bucketPhase / .58f));
+                    float lift = Mathf.Sin(Mathf.PI * Mathf.InverseLerp(.32f, 1f, bucketPhase));
                     grip = Vector3.up * .88f;
                     support = new Vector3(-.32f,.54f,0);
                     armDirection = new Vector3(-.17f,-.48f-.72f*reach+.94f*lift,.86f+.28f*reach);
@@ -709,7 +757,7 @@ public sealed class NativeMolePlayer : MonoBehaviour
                         carryingStroke=true;
                         shovelReleased=false;
                     }
-                    float t = phase;
+                    float t = shovelPhase;
                     float plant = Mathf.SmoothStep(0, 1, Mathf.InverseLerp(0, .27f, t));
                     float pry = Mathf.SmoothStep(0, 1, Mathf.InverseLerp(.28f, .58f, t));
                     float toss = Mathf.SmoothStep(0, 1, Mathf.InverseLerp(.48f, .78f, t));
@@ -747,9 +795,9 @@ public sealed class NativeMolePlayer : MonoBehaviour
                 visible.rotation = Quaternion.AngleAxis(pitch,player.transform.right) * visible.rotation;
             }
             PointArm(rightArm,rightPaw,baseRotation * armDirection);
-            if (tool == HayTool.Shovel && carryingStroke && phase < .55f) {
+            if (tool == HayTool.Shovel && carryingStroke && shovelPhase < .55f) {
                 Vector3 toHay=pile.ShovelContact-bones[rightPaw].position;
-                float plantWeight=Mathf.SmoothStep(0,1,phase/.22f)*(1-Mathf.SmoothStep(0,1,Mathf.InverseLerp(.28f,.55f,phase)));
+                float plantWeight=Mathf.SmoothStep(0,1,shovelPhase/.22f)*(1-Mathf.SmoothStep(0,1,Mathf.InverseLerp(.28f,.55f,shovelPhase)));
                 if(toHay.sqrMagnitude>.01f)
                     visible.rotation=Quaternion.Slerp(Quaternion.identity,Quaternion.FromToRotation(-visible.up,toHay),plantWeight)*visible.rotation;
             }
@@ -771,8 +819,8 @@ public sealed class NativeMolePlayer : MonoBehaviour
                     loadedHay.SetParent(visible,false);
                     loadedHay.localPosition=new Vector3(0,.19f,-.012f);
                 }
-                loadedHay.gameObject.SetActive(phase>=.22f && !shovelReleased);
-                if(phase>=.67f && !shovelReleased){
+                loadedHay.gameObject.SetActive(shovelPhase>=.22f && !shovelReleased);
+                if(shovelPhase>=.67f && !shovelReleased){
                     shovelReleased=true;
                     loadedHay.gameObject.SetActive(false);
                     var flying=Instantiate(loadedHay.gameObject,loadedHay.position,loadedHay.rotation);

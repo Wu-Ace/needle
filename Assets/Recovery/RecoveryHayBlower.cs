@@ -52,19 +52,8 @@ internal sealed class RecoveryHayBlower : MonoBehaviour
         var center = director.DomeCenterWorld;
         var forward = Vector3.ProjectOnPlane(player.transform.forward, Vector3.up).normalized;
         if (forward.sqrMagnitude < .01f) forward = Vector3.forward;
-        if (meshes == null)
-        {
-            var path = Path.Combine(Application.streamingAssetsPath, "hay-blower.mesh");
-            if (!File.Exists(path)) return false;
-            (meshes, materials) = ReadModel(path);
-            foreach (var material in materials)
-            {
-                material.SetFloat("_Smoothness", .1f);
-                material.SetFloat("_Cull", 0f);
-                if (material.color.r > .99f && Mathf.Abs(material.color.g - .34f) < .01f)
-                    material.color = new Color(.10f,.07f,.04f);
-            }
-        }
+        EnsureModel();
+        if (meshes == null) return false;
         var machine = new GameObject("Hay Blower").AddComponent<RecoveryHayBlower>();
         SceneManager.MoveGameObjectToScene(machine.gameObject, director.gameObject.scene);
         machine.pile = director;
@@ -82,6 +71,42 @@ internal sealed class RecoveryHayBlower : MonoBehaviour
         active.Add(machine);
         anchor = machine.transform;
         return true;
+    }
+
+    static void EnsureModel()
+    {
+        if (meshes != null) return;
+        var path = Path.Combine(Application.streamingAssetsPath, "hay-blower.mesh");
+        if (!File.Exists(path)) return;
+        (meshes, materials) = ReadModel(path);
+        foreach (var material in materials)
+        {
+            material.SetFloat("_Smoothness", .1f);
+            material.SetFloat("_Cull", 0f);
+            if (material.color.r > .99f && Mathf.Abs(material.color.g - .34f) < .01f)
+                material.color = new Color(.10f,.07f,.04f);
+        }
+    }
+
+    static int prewarmStep;
+    // One step per frame from the director's asset prewarm pass, so the first real
+    // blower gift does not pay model, texture and particle construction in one frame.
+    internal static bool PrewarmStep()
+    {
+        switch (prewarmStep++)
+        {
+            case 0: EnsureModel(); return false;
+            case 1: gustFrames ??= LoadWindFrames("wind-gust", 8, 6); return false;
+            case 2: ringFrames ??= LoadWindFrames("wind-blast-top-down", 6, 5); return false;
+            default:
+                if (meshes != null)
+                {
+                    var warm = new GameObject("Hay Blower prewarm").AddComponent<RecoveryHayBlower>();
+                    warm.Build();
+                    Destroy(warm.gameObject);
+                }
+                return true;
+        }
     }
 
     static (Mesh[], Material[]) ReadModel(string path)

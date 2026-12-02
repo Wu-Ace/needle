@@ -118,20 +118,21 @@ internal static class RecoveryMarketFixtures
         string code=GameLocalization.CurrentCode;
         if(!SpinPrompts.TryGetValue(code=="es-419"?"es":code,out var words))words=SpinPrompts["en"];
         if(elapsed<SpinSeconds)text=words[0];
-        else if(near && credits==0 && HaystackDirector.ActiveLocalDirector)text=HaystackDirector.ActiveLocalDirector.WheelLockText(zh);
-        else if(near && credits>0 && !automatic)text=(zh?"E · 转一次":"E · Spin");
+        else if(near && credits==0 && HaystackDirector.ActiveLocalDirector)text=HaystackDirector.ActiveLocalDirector.WheelLockText();
+        else if(near && credits>0 && !automatic)text=(GameLocalization.Text("E · Spin"));
         else if(rental!=0)text=RecoveryDrawPrize.Title(rental,zh);
-        else if(credits==0 && HaystackDirector.ActiveLocalDirector)text=HaystackDirector.ActiveLocalDirector.WheelLockText(zh);
+        else if(credits==0 && HaystackDirector.ActiveLocalDirector)text=HaystackDirector.ActiveLocalDirector.WheelLockText();
         else text=words[3]+" ×"+credits;
+        text = GameLocalizationSupplement.ForDisplay(text, code);
         if(prompt.text!=text)prompt.text=text;
     }
     internal const float SpinSeconds = 1.45f;
     internal const float NoticeSeconds = 1.2f;
     internal static Texture PrizeIcon(int id) => badgeArt.TryGetValue(id, out var badge) && badge ? badge.texture : null;
-    internal static string PrizeDescription(int id,bool zh){
-        if(id==2)return zh?"火车沿途清草":"Train clears hay along its track";
-        if(id==4)return zh?"按住左键投弹清草，持续 10 秒":"Hold left click to bomb hay for 10s";
-        return zh?"从空中投下一捆巨大干草":"A giant hay bale drops from above";
+    internal static string PrizeDescription(int id){
+        if(id==2)return GameLocalization.Text("Train clears hay along its track");
+        if(id==4)return GameLocalization.Text("Hold left click to bomb hay for 10s");
+        return GameLocalization.Text("A giant hay bale drops from above");
     }
     static readonly int[] sectorPrize = {2,4,5};
     static readonly int[] sectorPercent = {5,10,85};

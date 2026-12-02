@@ -108,6 +108,7 @@ namespace NeedleInAHaystack.Gameplay
         private static void OpeningText(Rect rect, string value, int size, Color color, bool bold = false)
         {
             var style = new GUIStyle(GUI.skin.label) {
+                font = RailFont(GameLocalization.CurrentCode),
                 alignment = TextAnchor.MiddleCenter, fontSize = size, wordWrap = true,
                 fontStyle = bold ? FontStyle.Bold : FontStyle.Normal
             };
@@ -142,10 +143,11 @@ namespace NeedleInAHaystack.Gameplay
                 (safe.width - 16f) / 126f);
             if (scale <= 0f) return hayPanel.yMax;
 
-            string label = GameLocalization.CurrentCode.StartsWith("zh") ? "针 " : "Needles ";
-            var content = new GUIContent(label + FarmFoundNeedleCount + " / " + FarmGoalNeedleCount);
+            string language = GameLocalization.CurrentCode;
+            string label = GameLocalization.Text("Needles") + " ";
+            var content = new GUIContent(GameLocalizationSupplement.ForDisplay(label + FarmFoundNeedleCount + " / " + FarmGoalNeedleCount, language));
             var style = new GUIStyle(GUI.skin.label) {
-                alignment = TextAnchor.MiddleCenter, wordWrap = false,
+                font = RailFont(language), alignment = TextAnchor.MiddleCenter, wordWrap = false,
                 fontStyle = FontStyle.Bold, fontSize = Mathf.Max(1, Mathf.RoundToInt(17f * scale))
             };
             style.normal.textColor = FarmOpeningInk;
@@ -171,7 +173,9 @@ namespace NeedleInAHaystack.Gameplay
             var mouse = Mouse.current;
             if (Event.current.type != EventType.Repaint) return true;
 
-            bool zh = GameLocalization.CurrentCode.StartsWith("zh");
+            string language = GameLocalization.CurrentCode;
+            string OpeningPrompt(string source) => GameLocalizationSupplement.ForDisplay(GameLocalization.Text(source), language);
+            string clearHay = OpeningPrompt("Click or hold the left mouse button to clear hay");
             bool controlsPage = farmOpeningPage == 0;
             bool finalPage = farmOpeningPage == FarmOpeningClips.Length;
             float scale = Mathf.Min(Screen.width / 870f, Screen.height / 730f);
@@ -180,12 +184,12 @@ namespace NeedleInAHaystack.Gameplay
             Rect Region(float x, float y, float w, float h) => new Rect(card.x + x*scale, card.y + y*scale, w*scale, h*scale);
             OpeningRect(new Rect(0, 0, Screen.width, Screen.height), new Color(.07f, .13f, .11f, .82f));
             OpeningRect(card, FarmOpeningPaper, 16 * scale);
-            string title = controlsPage ? (zh ? "移动与视角" : "Move and look")
-                : finalPage ? (zh ? "开箱取针" : "Pick up the needle")
-                : (zh ? "清草找宝箱" : "Find the buried chest");
+            string title = controlsPage ? (OpeningPrompt("Move and look"))
+                : finalPage ? (OpeningPrompt("Pick up the needle"))
+                : (OpeningPrompt("Find the buried chest"));
             OpeningText(Region(20, 14, 740, 57), title, (int)(41 * scale), FarmOpeningInk, true);
-            OpeningText(Region(20, 67, 740, 44), (zh ? "本草堆已找到 " : "Needles in this pile  ") +
-                FarmFoundNeedleCount + " / " + FarmGoalNeedleCount, (int)(29 * scale), FarmOpeningInk, true);
+            OpeningText(Region(20, 67, 740, 44), GameLocalizationSupplement.ForDisplay(
+                    GameLocalization.Format("Needles in this pile: {0} / {1}", FarmFoundNeedleCount, FarmGoalNeedleCount), language), (int)(29 * scale), FarmOpeningInk, true);
             Rect footage = Region(42, 119, 696, 390);
             OpeningRect(footage, FarmOpeningInk);
             if (controlsPage)
@@ -200,32 +204,31 @@ namespace NeedleInAHaystack.Gameplay
                 Keycap("A", 112, 266);
                 Keycap("S", 183, 266);
                 Keycap("D", 254, 266);
-                OpeningText(Region(72, 355, 284, 66), zh ? "按 WASD 移动" : "Press WASD to move",
+                OpeningText(Region(72, 355, 284, 66), OpeningPrompt("Press WASD to move"),
                     (int)(25 * scale), FarmOpeningPaper, true);
 
                 OpeningRect(Region(524, 195, 83, 133), FarmOpeningPaper, 36 * scale);
                 OpeningRect(Region(560, 214, 11, 30), FarmOpeningInk, 5 * scale);
                 OpeningText(Region(424, 228, 85, 56), "←", (int)(38 * scale), FarmOpeningPaper, true);
                 OpeningText(Region(622, 228, 85, 56), "→", (int)(38 * scale), FarmOpeningPaper, true);
-                OpeningText(Region(409, 355, 312, 66), zh ? "移动鼠标转动镜头" : "Move the mouse to look around",
-                    (int)(25 * scale), FarmOpeningPaper, true);
+                OpeningText(Region(385, 336, 350, 153), OpeningPrompt("Move the mouse to look around") + "\n" + clearHay,
+                    (int)(22 * scale), FarmOpeningPaper, true);
             }
             else if (farmOpeningVideo && farmOpeningVideo.isPrepared && farmOpeningVideo.texture)
                 GUI.DrawTexture(footage, farmOpeningVideo.texture, ScaleMode.ScaleToFit);
             string caption = finalPage
                 ? (FarmNeedleChestMode
-                    ? (zh ? "靠近按 E 开箱，即可获得一根针" : "Press E to open the chest and collect a needle")
-                    : (zh ? "靠近按 E 开箱，再按 E 拾取针" : "Press E to open the chest, then E to pick up the needle"))
-                : (zh ? "左键清草，露出草堆里埋着的宝箱" : "Left-click to clear hay and uncover the chest");
+                    ? (OpeningPrompt("Press E to open the chest and collect a needle"))
+                    : (OpeningPrompt("Press E to open the chest, then E to pick up the needle")))
+                : clearHay + "\n" + OpeningPrompt("Uncover the buried chest");
             if (!controlsPage)
-                OpeningText(Region(38, 512, 704, 52), caption, (int)(25 * scale), FarmOpeningInk, true);
+                OpeningText(Region(38, 512, 704, finalPage ? 52 : 82), caption, (int)((finalPage ? 25 : 22) * scale), FarmOpeningInk, true);
             if (finalPage)
-                OpeningText(Region(34, 552, 712, 42), zh ? "其他宝箱也可能开出小猪、炸弹或草捆"
-                    : "Other chests may contain a pig, bombs, or a hay bale", (int)(18 * scale), FarmOpeningInk);
+                OpeningText(Region(34, 552, 712, 42), OpeningPrompt("Other chests may contain a pig, bombs, or a hay bale"), (int)(18 * scale), FarmOpeningInk);
             farmOpeningButton = Region(210, 599, 360, 55);
             bool hovered = mouse != null && farmOpeningButton.Contains(OpeningPointerPosition(mouse));
             OpeningRect(farmOpeningButton, hovered ? new Color32(62, 114, 78, 255) : FarmOpeningSky, 8 * scale);
-            OpeningText(farmOpeningButton, finalPage ? (zh ? "开始找针" : "Start searching") : (zh ? "下一页" : "Next"), (int)(23 * scale), Color.white, true);
+            OpeningText(farmOpeningButton, finalPage ? (OpeningPrompt("Start searching")) : (OpeningPrompt("Next")), (int)(23 * scale), Color.white, true);
             return true;
         }
     }

@@ -32,14 +32,14 @@ namespace NeedleInAHaystack
                     Rows = rows, Aspect = (float)texture.width / columns / texture.height * rows };
             }
 
-            internal void Draw(Vector2 center, float width, float phase, float opacity, bool flip)
+            internal void Draw(Vector2 center, float width, float phase, float opacity, bool flip, Color? tint = null)
             {
                 int frame = Mathf.Clamp(Mathf.FloorToInt(Frames * phase), 0, Frames - 1);
                 float height = width / Aspect;
                 float cellWidth = 1f / Columns, cellHeight = 1f / Rows;
                 float u = (frame % Columns + (flip ? 1 : 0)) * cellWidth;
                 float v = 1f - (frame / Columns + 1) * cellHeight;
-                GUI.color = new Color(1, 1, 1, opacity);
+                GUI.color = tint ?? new Color(1, 1, 1, opacity);
                 GUI.DrawTextureWithTexCoords(new Rect(center.x - width * .5f, center.y - height * .5f, width, height),
                     Atlas, new Rect(u, v, flip ? -cellWidth : cellWidth, cellHeight), true);
             }
@@ -50,7 +50,7 @@ namespace NeedleInAHaystack
             internal Vector3 Point;
             internal float Time;
             internal int Side;
-            internal bool Released, HandGrab;
+            internal bool Released, HandGrab, UseCollectSound;
         }
 
         private static HayPullFeel active;
@@ -62,10 +62,16 @@ namespace NeedleInAHaystack
         private float shakeStrength;
         private bool fovApplied;
         private Flipbook impact, wind, speed;
+        private const float DigImpactDuration = .28f;
+        private float nextContinuousDigImpactAt;
+        private static readonly System.Random DigImpactRandom = new System.Random();
+        private readonly List<Flipbook> digImpacts = new List<Flipbook>(3);
+        private readonly List<(Flipbook Animation, float Start, float Size)> digHits =
+            new List<(Flipbook Animation, float Start, float Size)>(8);
         private ParticleSystem fountain;
         private Material fountainMaterial;
         private AudioSource sound;
-        private AudioClip rip, beat;
+        private AudioClip rip, beat, collect;
         private Texture2D ghost;
         private Texture2D animatedSky, sourceSky;
         private Material skyMaterial;
@@ -76,10 +82,12 @@ namespace NeedleInAHaystack
         private readonly List<Transform> boundaryTrees = new List<Transform>();
         private readonly List<(Transform Tree, Vector3 LocalPosition)> posedTrees =
             new List<(Transform, Vector3)>();
+        internal const float MoleRakeDuration = .28f;
+
         internal static bool MoleRake(Camera camera,out float age,out int side){
             age=active ? Time.unscaledTime-active.lastPoseAt : float.PositiveInfinity;
             side=active ? active.LastStrokeSide : -1;
-            return active && active.view==camera && age<.28f;
+            return active && active.view==camera && age<MoleRakeDuration;
         }
         internal int StrokeCount { get; private set; }
         private float lastPoseAt = -100f;
@@ -94,13 +102,41 @@ namespace NeedleInAHaystack
         internal int LastStrokeSide { get; private set; }
         internal static int NextSide(Camera camera) => camera && camera.TryGetComponent<HayPullFeel>(out var feel) && feel.LastStrokeSide<0 ? 1 : -1;
 
-        internal static void Play(PhysicsPlayerController owner, Vector3 point, HandSide hand)
+        internal static void Play(PhysicsPlayerController owner, Vector3 point, HandSide hand, bool showDigImpact = true)
         {
             var feel = For(owner);
             if (!feel) return;
             var farm = Gameplay.HaystackDirector.ActiveLocalDirector;
             bool handGrab = farm && farm.FarmTasksActive && farm.GetEquippedTool(owner.OwnerClientId) == Gameplay.HayTool.Hands;
-            feel.Pull(point,hand,handGrab);
+            if (showDigImpact) feel.QueueDigImpact();
+            feel.Pull(point, hand, handGrab, showDigImpact && feel.collect != null);
+        }
+
+        internal static void PlayDigImpact(PhysicsPlayerController owner)
+        {
+            For(owner)?.QueueDigImpact();
+        }
+
+        internal static void PlayContinuousDigImpact(PhysicsPlayerController owner)
+        {
+            var feel = For(owner);
+            float now = Time.unscaledTime;
+            if (!feel || now < feel.nextContinuousDigImpactAt) return;
+            feel.nextContinuousDigImpactAt = now + .05f;
+            feel.QueueDigImpact();
+        }
+
+        private void QueueDigImpact()
+        {
+            if (collect) sound.PlayOneShot(collect, GameplaySfxPlayback.ResolveSfxVolume(.55f));
+            if (digImpacts.Count == 0) return;
+            float now = Time.unscaledTime;
+            while (digHits.Count > 0 && now - digHits[0].Start >= DigImpactDuration)
+                digHits.RemoveAt(0);
+
+            var animation = digImpacts[DigImpactRandom.Next(digImpacts.Count)];
+            float size = Mathf.Lerp(.75f, 2f, (float)DigImpactRandom.NextDouble());
+            digHits.Add((animation, now, size));
         }
 
         internal static void RapidSpray(PhysicsPlayerController owner,Vector3 point,int side, int comboTier)
@@ -130,11 +166,17 @@ namespace NeedleInAHaystack
             impact = Flipbook.Load("impact");
             wind = Flipbook.Load("wind");
             speed = Flipbook.Load("speed");
+            foreach (string name in new[] { "punch_impact", "impact_ring", "critical_hit" })
+            {
+                var animation = Flipbook.Load("dig_" + name);
+                if (animation != null) digImpacts.Add(animation);
+            }
             var audioObject = new GameObject("Hay pull local audio");
             audioObject.transform.SetParent(transform, false);
             sound = audioObject.AddComponent<AudioSource>();
             sound.playOnAwake = false;
             sound.spatialBlend = 0f;
+            collect = Resources.Load<AudioClip>("LandingComboPop");
             rip = MakeSound("Hay fiber snap", .14f, true);
             beat = MakeSound("Hay rhythm", .12f, false);
             ghost = new Texture2D(32, 16, TextureFormat.RGBA32, false);
@@ -212,7 +254,7 @@ namespace NeedleInAHaystack
         }
 
         
-        private void Pull(Vector3 point, HandSide hand, bool handGrab)
+        private void Pull(Vector3 point, HandSide hand, bool handGrab, bool useCollectSound)
         {
             float now = Time.unscaledTime;
             if (now - lastStroke < .085f) return;
@@ -227,7 +269,7 @@ namespace NeedleInAHaystack
             if (handGrab) handZoomAt = now;
             int side=NextSide(view);
             LastStrokeSide=side;
-            var stroke = new Stroke { Point = point, Time = now, Side = side, HandGrab = handGrab };
+            var stroke = new Stroke { Point = point, Time = now, Side = side, HandGrab = handGrab, UseCollectSound = useCollectSound };
             if (side < 0) left = stroke; else right = stroke;
         }
 
@@ -235,7 +277,7 @@ namespace NeedleInAHaystack
         {
             if (stroke.Side == 0 || stroke.Released || now - stroke.Time < (stroke.HandGrab ? .018f : .049f)) return;
             stroke.Released = true;
-            sound.PlayOneShot(rip, GameplaySfxPlayback.ResolveSfxVolume(stroke.HandGrab ? .55f : .44f));
+            if (!stroke.UseCollectSound) sound.PlayOneShot(rip, GameplaySfxPlayback.ResolveSfxVolume(stroke.HandGrab ? .55f : .44f));
             Spray(stroke.Point, stroke.Side);
         }
 
@@ -466,6 +508,24 @@ namespace NeedleInAHaystack
                         speedPhase, .60f * (1f - speedPhase), false);
                 DrawStroke(left, now);
                 DrawStroke(right, now);
+                var center = new Vector2(Screen.width * .5f, Screen.height * .5f);
+                float width = Mathf.Min(Screen.width, Screen.height) * .46f;
+                foreach (var hit in digHits)
+                {
+                    float phase = (now - hit.Start) / DigImpactDuration;
+                    if (phase < 0f || phase >= 1f) continue;
+                    float growth = Mathf.Lerp(.70f, 1f, Mathf.Clamp01(phase * 2f));
+                    float opacity = 1f - Mathf.SmoothStep(0f, 1f, (phase - .68f) / .32f);
+                    float size = width * hit.Size * growth;
+                    float frame = Mathf.Lerp(.06f, .76f, phase);
+                    float offset = Mathf.Max(1f, Mathf.Min(Screen.width, Screen.height) * .0025f);
+                    var outline = new Color(.50f, .50f, .50f, opacity * .85f);
+                    hit.Animation.Draw(center + Vector2.right * offset, size, frame, outline.a, false, outline);
+                    hit.Animation.Draw(center + Vector2.left * offset, size, frame, outline.a, false, outline);
+                    hit.Animation.Draw(center + Vector2.up * offset, size, frame, outline.a, false, outline);
+                    hit.Animation.Draw(center + Vector2.down * offset, size, frame, outline.a, false, outline);
+                    hit.Animation.Draw(center, size, frame, opacity, false);
+                }
             }
             finally { GUI.matrix = matrix; GUI.color = color; }
         }
@@ -547,6 +607,7 @@ namespace NeedleInAHaystack
             Destroy(impact?.Atlas);
             Destroy(wind?.Atlas);
             Destroy(speed?.Atlas);
+            foreach (var animation in digImpacts) Destroy(animation.Atlas);
             Destroy(ghost);
             Destroy(fountainMaterial);
             Destroy(rip);

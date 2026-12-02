@@ -95,6 +95,7 @@ public sealed class RecoveryViewerGifts : MonoBehaviour
     readonly List<Notice> notices=new List<Notice>();
     readonly Dictionary<string,Texture2D> portraits=new Dictionary<string,Texture2D>();
     readonly HashSet<string> loading=new HashSet<string>();
+    readonly Queue<string> pendingPortraits = new Queue<string>();
     readonly HashSet<string> events=new HashSet<string>();
     readonly Queue<string> eventOrder=new Queue<string>();
     readonly List<RecoveryViewerGiftActor> actors=new List<RecoveryViewerGiftActor>();
@@ -215,6 +216,8 @@ public sealed class RecoveryViewerGifts : MonoBehaviour
     }
     void Update()
     {
+        while (activeDownloads < 3 && pendingPortraits.Count > 0)
+            StartCoroutine(DownloadPortrait(pendingPortraits.Dequeue()));
         RecoveryGiftLeaderboard.Sample(HaystackDirector.ActiveLocalDirector);
         if(lastDirector&&lastDirector!=HaystackDirector.ActiveLocalDirector || !lastDirector&&actors.Count>0)ClearEntities();
         if(lastDirector&&(lastDirector.IsPileResetting||lastDirector.IsVictory))ClearEntities();
@@ -280,12 +283,12 @@ public sealed class RecoveryViewerGifts : MonoBehaviour
     {
         if(loading.Contains(url)||portraits.ContainsKey(url))return;
         if(!Uri.TryCreate(url,UriKind.Absolute,out var uri)||uri.Scheme!="https")return;
-        loading.Add(url);StartCoroutine(DownloadPortrait(url));
+        loading.Add(url);
+        pendingPortraits.Enqueue(url);
     }
     int activeDownloads;
     IEnumerator DownloadPortrait(string url)
     {
-        while(activeDownloads >= 3) yield return null;
         activeDownloads++;
         try
         {
@@ -297,7 +300,12 @@ public sealed class RecoveryViewerGifts : MonoBehaviour
             var texture=DownloadHandlerTexture.GetContent(request);
             if(!texture) yield break;
             if(texture.width>2048 || texture.height>2048) { Destroy(texture); yield break; }
-            if(portraits.Count>=64)
+            // A count limit alone permits 64 large avatars to retain over a gigabyte.
+            const long pixelBudget = 8L * 1024 * 1024;
+            long pixels = (long)texture.width * texture.height;
+            foreach (var cached in portraits.Values)
+                if (cached) pixels += (long)cached.width * cached.height;
+            while(portraits.Count>=64 || pixels > pixelBudget)
             {
                 string victim=null;
                 foreach(var entry in portraits)
@@ -305,7 +313,9 @@ public sealed class RecoveryViewerGifts : MonoBehaviour
                     if(victim==null) victim=entry.Key;
                     if(!notices.Exists(n=>n.Sender.Avatar==entry.Key)) { victim=entry.Key; break; }
                 }
-                Destroy(portraits[victim]);
+                var evicted = portraits[victim];
+                if (evicted) pixels -= (long)evicted.width * evicted.height;
+                Destroy(evicted);
                 portraits.Remove(victim);
             }
             portraits[url]=texture;

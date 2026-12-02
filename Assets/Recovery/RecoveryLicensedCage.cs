@@ -1,5 +1,6 @@
 using System;
 using System.IO;
+using System.Linq;
 using System.Reflection;
 using UnityEngine;
 
@@ -11,11 +12,19 @@ public static class RecoveryLicensedCage
     public const int DefaultSeconds = 10;
     [Serializable] public class Data { public Vector3[] vertices; public int[] triangles; }
     static Mesh mesh, door; static Material material; static object module;
+    static FieldInfo[] cageFields;
+    static readonly System.Collections.Generic.Dictionary<Type, FieldInfo[]> rootsByType = new();
 
     public static void Refresh(object mod)
     {
         if(mod==null)return;
-        if(!ReferenceEquals(mod,module)) { module=mod; remainingMethod=mod.GetType().GetMethod("E",Flags); }
+        if(!ReferenceEquals(mod,module)) {
+            module=mod;
+            remainingMethod=mod.GetType().GetMethod("E",Flags);
+            cageFields=mod.GetType().GetFields(Flags).Where(f=>f.FieldType.Name=="T").ToArray();
+            rootsByType.Clear();
+            remainingFrame=-1;
+        }
         if(!mesh) {
             var path=Path.Combine(RecoveryArt.PayloadPath,"LicensedCage/cage.json");
             if(!File.Exists(path))return;
@@ -35,15 +44,18 @@ public static class RecoveryLicensedCage
             door=MakeMesh("CC0 cage door bars",d.vertices,doorFaces.ToArray());
             material=RecoveryArt.MachineMaterial("Working",new Color(1.25f,1.18f,1.10f));
         }
-        foreach(var f in mod.GetType().GetFields(Flags)) {
-            if(f.FieldType.Name!="T")continue;
+        foreach(var f in cageFields) {
             var cage=f.GetValue(mod);if(cage==null)continue;
-            foreach(var g in cage.GetType().GetFields(Flags)) {
-                if(g.FieldType!=typeof(GameObject))continue;
+            var type=cage.GetType();
+            if(!rootsByType.TryGetValue(type,out var roots))
+                rootsByType[type]=roots=type.GetFields(Flags).Where(g=>g.FieldType==typeof(GameObject)).ToArray();
+            foreach(var g in roots) {
                 var root=g.GetValue(cage) as GameObject;
-                if(!root||root.GetComponentsInChildren<MeshRenderer>(true).Length==0)continue;
+                if(!root)continue;
+                bool installed=root.TryGetComponent<RecoveryCageVisual>(out _);
+                if(!installed && !root.GetComponentInChildren<MeshRenderer>(true))continue;
                 if(RecoveryGiftPanel.OriginalGift is "Jail" or "ReleaseJail")RecoveryGiftPanel.OriginalSender.Model=root.transform;
-                if(!root.GetComponent<RecoveryCageVisual>())root.AddComponent<RecoveryCageVisual>().Setup(mesh,door,material);
+                if(!installed)root.AddComponent<RecoveryCageVisual>().Setup(mesh,door,material);
             }
         }
         // Original image resources are retired at build time by PatchCage.

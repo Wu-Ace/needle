@@ -279,8 +279,34 @@ internal sealed class RecoveryAudienceEvents
         }
         regularHudFont = GameUiTypography.SourceFont ?? GUI.skin.label.font;
         label.font = title.font = FarmHudCopy.FontForLocale(regularHudFont);
+        var previous = GUI.matrix;
+        var director = HaystackDirector.ActiveLocalDirector;
+        if (!RecoveryGiftPanel.SideHudHidden)
+            DrawAudienceCards(viewers, director);
+        DrawRewardNotices(director);
+        bool zh=GameLocalization.CurrentCode.StartsWith("zh");
+        float resultY = Screen.height * .17f;
+        if (director && Time.time < director.DrawNoticeUntil)
+        {
+            const float width = 340f;
+            float zoom = Mathf.Min(HudCardScale, (Screen.width - 16f) / width);
+            GUI.matrix = Matrix4x4.TRS(new Vector3((Screen.width - width * zoom) * .5f,
+                resultY), Quaternion.identity, new Vector3(zoom, zoom, 1f));
+            Color original = GUI.color;
+            float alpha = Mathf.Clamp01((director.DrawNoticeUntil - Time.time) / .25f);
+            GUI.color = original * new Color(1f, 1f, 1f, alpha);
+            Rounded(new Rect(0, 0, width, 48), Back, 12);
+            var icon = RecoveryMarketFixtures.PrizeIcon(director.LatestDraw);
+            if (icon) GUI.DrawTexture(new Rect(8, 4, 40, 40), icon, ScaleMode.ScaleToFit);
+            TextAt(56, 0, width - 64, 48, RecoveryDrawPrize.Title(director.LatestDraw, zh), Ink, 25, true);
+            GUI.color = original;
+        }
+        GUI.matrix = previous;
+    }
+
+    private void DrawAudienceCards(RecoveryViewerGifts viewers, HaystackDirector director)
+    {
         float scale = HudScale;
-        Matrix4x4 previous = GUI.matrix;
         var cardLayout = Matrix4x4.TRS(new Vector3(24 * scale, 110 * scale), Quaternion.identity, new Vector3(HudCardScale, HudCardScale, 1));
         GUI.matrix = cardLayout;
 
@@ -293,7 +319,6 @@ internal sealed class RecoveryAudienceEvents
         GUI.matrix = cardLayout;
         // The existing engagement cards start at local y=-40.
         GUI.matrix *= Matrix4x4.Translate(new Vector3(0, guideTop + guideHeight + 8f + 40f, 0));
-        var director = HaystackDirector.ActiveLocalDirector;
         int target = HaystackDirector.ChestLikeGoal;
         int earned = director ? director.ChestLikeProgress : 0;
         Panel(-40, 0, 76, Pink);
@@ -325,25 +350,6 @@ internal sealed class RecoveryAudienceEvents
             float senderY = revealing ? 280 : Time.unscaledTime < resultUntil && lastResult != null ? 258 : next != null ? 211 : 164;
             viewers.DrawCommentSenders(senderY);
         }
-        DrawRewardNotices(director);
-        bool zh=GameLocalization.CurrentCode.StartsWith("zh");
-        float resultY = Screen.height * .17f;
-        if (director && Time.time < director.DrawNoticeUntil)
-        {
-            const float width = 340f;
-            float zoom = Mathf.Min(HudCardScale, (Screen.width - 16f) / width);
-            GUI.matrix = Matrix4x4.TRS(new Vector3((Screen.width - width * zoom) * .5f,
-                resultY), Quaternion.identity, new Vector3(zoom, zoom, 1f));
-            Color original = GUI.color;
-            float alpha = Mathf.Clamp01((director.DrawNoticeUntil - Time.time) / .25f);
-            GUI.color = original * new Color(1f, 1f, 1f, alpha);
-            Rounded(new Rect(0, 0, width, 48), Back, 12);
-            var icon = RecoveryMarketFixtures.PrizeIcon(director.LatestDraw);
-            if (icon) GUI.DrawTexture(new Rect(8, 4, 40, 40), icon, ScaleMode.ScaleToFit);
-            TextAt(56, 0, width - 64, 48, RecoveryDrawPrize.Title(director.LatestDraw, zh), Ink, 25, true);
-            GUI.color = original;
-        }
-        GUI.matrix = previous;
     }
 
     private void DrawRewardNotices(HaystackDirector director)
