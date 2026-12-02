@@ -112,11 +112,13 @@ namespace NeedleInAHaystack.Gameplay
             (fixedFarmMachineIds.Count == 0 ? !fixedFarmPreviewUnlocked && farmChestNeedlesFound < 1 :
                 !FullyExpanded && !ExpansionAvailable);
 
-        internal string FixedFarmGiftPreviewLabel(bool zh)
+        internal string FixedFarmGiftPreviewLabel(string code)
         {
-            if (FullyExpanded) return zh ? "全部已安装" : "All installed";
-            if (!CanUnlockNextFixedFarmPreview) return zh ? "已有设备待安装" : "Install unlocked set";
-            return zh ? "解锁下一套清草设备" : "Unlock next automation set";
+            string PreviewText(string source) => GameLocalizationSupplement.ForDisplay(
+                GameLocalizationSupplement.ImportedText(source, code), code);
+            if (FullyExpanded) return PreviewText("All installed");
+            if (!CanUnlockNextFixedFarmPreview) return PreviewText("Install unlocked set");
+            return PreviewText("Unlock next automation set");
         }
 
         internal bool TryUnlockNextFixedFarmPreview()
@@ -622,13 +624,13 @@ namespace NeedleInAHaystack.Gameplay
                 ? farmChestNeedlesFound >= 1 || fixedFarmPreviewUnlocked
                 : ExpansionAvailable;
             if (!pending && !fixedFarmUnlockNotice && fixedFarmMachineIds.Count == 0 && !fixedFarmPreviewCrate?.model) return;
-            bool zh = GameLocalization.CurrentCode.StartsWith("zh");
             float width = Screen.width / scale;
             float height = Screen.height / scale;
             var ink = new Color32(31, 63, 45, 255);
             var paper = new Color32(255, 244, 205, 255);
             fixedFarmTitleStyle ??= FixedFarmStyle(21, FontStyle.Bold, ink);
             fixedFarmBodyStyle ??= FixedFarmStyle(16, FontStyle.Normal, ink);
+            fixedFarmTitleStyle.font = fixedFarmBodyStyle.font = RailFont(GameLocalization.CurrentCode);
 
             if (fixedFarmUnlockNotice)
             {
@@ -641,15 +643,14 @@ namespace NeedleInAHaystack.Gameplay
                         fixedFarmInstallNear, new Vector2(rect.center.x, rect.y - 34f));
                 FixedFarmPanel(rect, ink, paper);
                 GUI.Label(new Rect(rect.x + 12, rect.y + 10, rect.width - 24, 32), fixedFarmNoticeExpansion
-                    ? (zh ? "清草支线已解锁" : "Automation branch unlocked")
-                    : (zh ? "自动清草设备已解锁" : "Farm automation unlocked"), fixedFarmTitleStyle);
+                    ? (FixedFarmText("Automation branch unlocked"))
+                    : (FixedFarmText("Farm automation unlocked")), fixedFarmTitleStyle);
                 GUI.Label(new Rect(rect.x + 20, rect.y + 44, rect.width - 40, 54),
                     fixedFarmPlan == null
-                        ? (zh ? "正在寻找可用安装点，找到后会显示箭头。" : "Looking for a clear site. The arrow will appear when one is found.")
-                        : (zh ? "跟随箭头到白色设备预览处，按 E 安装。设备就位后会自动工作。"
-                              : "Follow the arrow to the white outlines. Press E to install. The machines start automatically."),
+                        ? (FixedFarmText("Looking for a clear site. The arrow will appear when one is found."))
+                        : (FixedFarmText("Follow the arrow to the white outlines. Press E to install. The machines start automatically.")),
                     fixedFarmBodyStyle);
-                GUI.Label(new Rect(rect.x + 12, rect.y + 99, rect.width - 24, 25), zh ? "E / Enter  继续" : "E / Enter  Continue", fixedFarmBodyStyle);
+                GUI.Label(new Rect(rect.x + 12, rect.y + 99, rect.width - 24, 25), FixedFarmText("E / Enter  Continue"), fixedFarmBodyStyle);
                 return;
             }
 
@@ -660,28 +661,28 @@ namespace NeedleInAHaystack.Gameplay
 
             string text;
             if (fixedFarmInstallNear)
-                text = zh ? "E  安装清草设备" : "E  Install automation";
+                text = FixedFarmText("E  Install automation");
             else if (fixedFarmPlan != null)
-                text = zh ? "跟随箭头前往安装点" : "Follow the arrow to the installation site";
+                text = FixedFarmText("Follow the arrow to the installation site");
             else if (pending)
-                text = zh ? "设备已解锁，正在等待可用空地" : "Equipment unlocked. Waiting for a clear site.";
+                text = FixedFarmText("Equipment unlocked. Waiting for a clear site.");
             else if (fixedFarmPreviewCrate?.model)
-                text = zh ? "靠近设备箱，按 E 打开" : "Approach the equipment chest and press E";
+                text = FixedFarmText("Approach the equipment chest and press E");
             else
-                text = FixedFarmClearedLabel(zh);
+                text = FixedFarmClearedLabel();
 
             if (fixedFarmMachineIds.Count != 0 && (pending || fixedFarmPreviewCrate?.model))
             {
                 var total = new Rect(width * .5f - 185f, height - 140f, 370f, 31f);
                 FixedFarmPanel(total, ink, paper);
-                GUI.Label(total, FixedFarmClearedLabel(zh), fixedFarmBodyStyle);
+                GUI.Label(total, FixedFarmClearedLabel(), fixedFarmBodyStyle);
             }
             var status = new Rect(width * .5f - 227f, height - 100f, 454f, 41f);
             FixedFarmPanel(status, ink, paper);
             GUI.Label(status, text, fixedFarmTitleStyle);
             if (!pending && fixedFarmMachineIds.Count != 0 && !fixedFarmPreviewCrate?.model)
             {
-                string reason = FixedFarmWaitReason(zh);
+                string reason = FixedFarmWaitReason();
                 if (!string.IsNullOrEmpty(reason))
                 {
                     var detail = new Rect(status.x, status.yMax + 3f, status.width, 28f);
@@ -691,7 +692,7 @@ namespace NeedleInAHaystack.Gameplay
             }
         }
 
-        private string FixedFarmWaitReason(bool zh)
+        private string FixedFarmWaitReason()
         {
             bool clawFound = false;
             bool allClawsResting = true;
@@ -704,13 +705,16 @@ namespace NeedleInAHaystack.Gameplay
                 allClawsResting &= clutcherResting.Contains(item.DropId);
                 feedingPaused |= item.Automation.Phase == 4;
             }
-            if (feedingPaused) return zh ? "传送带正在等出料" : "Waiting for the belt to clear";
-            if (clawFound && allClawsResting) return zh ? "夹爪范围内暂时没有草" : "No hay within reach";
+            if (feedingPaused) return FixedFarmText("Waiting for the belt to clear");
+            if (clawFound && allClawsResting) return FixedFarmText("No hay within reach");
             return string.Empty;
         }
-        private string FixedFarmClearedLabel(bool zh) => zh
-            ? $"已自动清理 {fixedFarmAutomationCleared:N0} 根草"
-            : $"Hay cleared automatically: {fixedFarmAutomationCleared:N0}";
+        private string FixedFarmClearedLabel() => GameLocalizationSupplement.ForDisplay(
+            GameLocalization.Format("Hay cleared automatically: {0:N0}", fixedFarmAutomationCleared),
+            GameLocalization.CurrentCode);
+
+        private static string FixedFarmText(string source) =>
+            GameLocalizationSupplement.ForDisplay(GameLocalization.Text(source), GameLocalization.CurrentCode);
         private void DrawFixedFarmMarker(Vector3 point, float width, float height, bool near, Vector2? popupAnchor = null)
         {
             Camera camera = Camera.main;

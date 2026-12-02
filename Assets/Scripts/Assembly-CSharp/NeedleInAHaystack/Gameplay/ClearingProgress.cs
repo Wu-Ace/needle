@@ -78,10 +78,13 @@ namespace NeedleInAHaystack.Gameplay
         int clearingTier, grantedTier = -1, grantSlot = -1, likeRemainder, rental;
         readonly Queue<int> prizeQueue = new Queue<int>();
         static readonly int[] drawPool = { 2, 4, 5 }; // Keep the original save IDs.
-#if NEEDLE_GIFT_PANEL
-        internal void PreviewWheelPrize(int id){
-            if(IsServer && ClearingFarm && !IsVictory && !IsPileResetting && (id==2 || id==4 || id==5))
-                prizeQueue.Enqueue(id);
+#if UNITY_EDITOR || NEEDLE_GIFT_PANEL
+        internal bool TryPreviewWheelPrize(int id)
+        {
+            if (!ClearingFarm || IsVictory || IsPileResetting || Array.IndexOf(drawPool, id) < 0)
+                return false;
+            prizeQueue.Enqueue(id);
+            return true;
         }
 #endif
         internal int WaitingPrizes => prizeQueue.Count;
@@ -144,16 +147,17 @@ namespace NeedleInAHaystack.Gameplay
             if(earned<=0)return;
             drawCredits+=earned;LikeToastUntil=Time.unscaledTime+3;WheelMusic();
         }
-        internal string WheelLockText(bool zh)
+        internal string WheelLockText()
         {
             int seconds=WheelCooldown;
-            if(seconds>0)return (zh?"转盘冷却中 ":"Wheel cooldown ")+$"{seconds/60:00}:{seconds%60:00}";
-            if(WheelUsesLikes)return zh?$"点赞解锁：{likeRemainder} / {WheelGoal}":$"Likes to unlock: {likeRemainder} / {WheelGoal}";
-            return zh?$"送礼观众：{wheelSenders.Count} / {WheelGoal} 人":$"Gift senders: {wheelSenders.Count} / {WheelGoal}";
+            if(seconds>0)return GameLocalization.Format("Wheel cooldown {0:00}:{1:00}", seconds/60, seconds%60);
+            if(WheelUsesLikes)return GameLocalization.Format("Likes to unlock: {0} / {1}", likeRemainder, WheelGoal);
+            return GameLocalization.Format("Gift senders: {0} / {1}", wheelSenders.Count, WheelGoal);
         }
         internal int LikeRemainder => likeRemainder;
         internal long DrawCredits => drawCredits;
 
+        float wheelApproachSeconds;
         bool automaticWheelSpin;
         internal bool ShowWheelDashNotice => RunningToWheel || (automaticWheelSpin && Time.time - spinAt < RecoveryMarketFixtures.SpinSeconds);
         internal bool RunningToWheel => drawCredits > 0 && RecoveryMarketFixtures.Lever && Time.time-spinAt >= 2.35f;
@@ -232,7 +236,7 @@ namespace NeedleInAHaystack.Gameplay
             nextPrizeReadyAt = DrawNoticeUntil = 0;
             LatestDraw = 0;
             drawCredits = Math.Max(0, save?.equipmentDrawCredits ?? 0);
-            wheelHelp=false;spinAt=float.NegativeInfinity;
+            wheelApproachSeconds=0f;wheelHelp=false;spinAt=float.NegativeInfinity;
             if(save?.queuedDrawPrizes != null)
                 foreach(int id in save.queuedDrawPrizes) {
                     if ((id == 1 || id == 3) && drawCredits < int.MaxValue) drawCredits++;
@@ -666,12 +670,18 @@ namespace NeedleInAHaystack.Gameplay
                 state.SelectedSlot = (byte)grantSlot;
                 networkPlayerTools[index] = state;
             }
-            nearDrawShop = RecoveryMarketFixtures.Lever && Vector3.Distance(player.transform.position, RecoveryMarketFixtures.DrawStand) <= 2.5f;
+            nearDrawShop = false;
+            if (RecoveryMarketFixtures.Lever)
+            {
+                var stand = RecoveryMarketFixtures.DrawStand;
+                stand.y = Mathf.Max(stand.y, ClearingSurface(stand));
+                nearDrawShop = Vector3.Distance(player.transform.position, stand) <= 2.5f;
+            }
             long available=WheelCooldown==0 || RunningToWheel ? 1 : 0;
             RecoveryMarketFixtures.UpdateMachine(available);
             RecoveryMarketFixtures.UpdatePrompt(nearDrawShop,available,rental,RunningToWheel);
             if (rental != 0 && !prizeActor) rental = 0;
-            if (Cursor.lockState != CursorLockMode.Locked || Time.timeScale <= 0 || player.IsCollapsed) return;
+            if (Time.timeScale <= 0 || player.IsCollapsed || (!RunningToWheel && Cursor.lockState != CursorLockMode.Locked)) return;
 #if UNITY_EDITOR
             if (Keyboard.current != null && Keyboard.current.yKey.wasPressedThisFrame) {
                 AddEquipmentLikes(Clearing.likesPerDraw);
@@ -680,7 +690,21 @@ namespace NeedleInAHaystack.Gameplay
             var keys=Keyboard.current;
             bool free=WheelCooldown==0 && Time.time-spinAt>=2.35f && !pickedNeedle;
             wheelHelp=free && nearDrawShop && !RunningToWheel;
-            if(!pickedNeedle && nearDrawShop && ((RunningToWheel && player.ArrivedAtWheel) || (wheelHelp && keys!=null && keys.eKey.wasPressedThisFrame))){
+            bool autoReady = RunningToWheel && nearDrawShop && player.ArrivedAtWheel;
+            if (!RunningToWheel) wheelApproachSeconds = 0f;
+            else if (!pickedNeedle && !autoReady)
+            {
+                wheelApproachSeconds += Time.deltaTime;
+                if (wheelApproachSeconds >= 5f)
+                {
+                    var stand = RecoveryMarketFixtures.DrawStand;
+                    stand.y = Mathf.Max(stand.y, ClearingSurface(stand)) + .12f;
+                    player.ServerCommandTeleport(stand, RecoveryMarketFixtures.Lever.parent.eulerAngles.y);
+                    autoReady = player.IsOwner && Vector3.Distance(player.GetComponent<Rigidbody>().position, stand) < .1f;
+                }
+            }
+            if(!pickedNeedle && (autoReady || (wheelHelp && keys!=null && keys.eKey.wasPressedThisFrame))){
+                wheelApproachSeconds = 0f;
                 automaticWheelSpin = RunningToWheel;
                 spinUsedLikes = WheelUsesLikes;
                 spinGoal = WheelGoal;
@@ -695,6 +719,7 @@ namespace NeedleInAHaystack.Gameplay
                 RecoveryMarketFixtures.StartSpin(LatestDraw);
                 MarkRunDirty();
             }
+            if (Cursor.lockState != CursorLockMode.Locked) return;
             if (!prizeActor && prizeQueue.Count>0 && Time.time >= nextPrizeReadyAt && RecoveryGiftPanel.CanStartDrawPrize){
                 rental=prizeQueue.Dequeue();
                 prizeActor=RecoveryDrawPrize.Begin(this,player,rental);
@@ -756,6 +781,7 @@ namespace NeedleInAHaystack.Gameplay
                     CreditPlayerClearing(blown);
                     TrackDigChest(client,start);
                     global::RecoveryFarmTools.Impact(start,outward,tool,blown);
+                    if (!rapid) HayPullFeel.PlayContinuousDigImpact(player);
                     if(rapid && sweep.GiftSender!=null)sweep.GiftSender.Removed+=blown;
                 }
                 return;
@@ -774,7 +800,7 @@ namespace NeedleInAHaystack.Gameplay
                     TrackDigChest(client,point);
                     RecordFarmHandGrab(client);
                     global::RecoveryFarmTools.Impact(point,ray.direction,tool,removed);
-                    PlayHandHayPickupFeedbackRpc(client,point,contact.Direction,.3f,.05f,0);
+                    PlayHandHayPickupFeedbackRpc(client,point,contact.Direction,.3f,.05f,0, showDigImpact: !rapid);
                     MarkRunDirty();
                 }
                 return;
@@ -796,12 +822,13 @@ namespace NeedleInAHaystack.Gameplay
                 if (!rapid) RecoveryHayCountHud.RecordPlayerRemoval(this, sweepPieces.Count);
                 TrackDigChest(client,contact.Midpoint);
                 if (rapid) RapidToolImpact(sweep,player,contact.Midpoint,sweepPieces.Count);
+                if (!rapid && tool == HayTool.Laser) HayPullFeel.PlayContinuousDigImpact(player);
                 if (tool == HayTool.Shovel) {
                     ShovelContact = contact.Midpoint;
                     ShovelHitSequence++;
                 } else global::RecoveryFarmTools.Impact(contact.Midpoint,ray.direction,tool,sweepPieces.Count);
                 if (tool != HayTool.Laser)
-                    PlayHandHayPickupFeedbackRpc(client, contact.Midpoint, contact.Direction, .3f,.05f,0);
+                    PlayHandHayPickupFeedbackRpc(client, contact.Midpoint, contact.Direction, .3f,.05f,0, showDigImpact: !rapid);
                 MarkRunDirty();
             }
         }
@@ -1092,8 +1119,7 @@ namespace NeedleInAHaystack.Gameplay
             farmNeedleRevealContinue = buttonRegion.gameObject.AddComponent<Button>();
             farmNeedleRevealContinue.targetGraphic = fill;
             farmNeedleRevealContinue.onClick.AddListener(CloseFarmNeedleReveal);
-            bool zh = GameLocalization.CurrentCode.StartsWith("zh");
-            string label = IsVictory ? (zh ? "查看结算" : "View results") : (zh ? "继续找针" : "Continue searching");
+            string label = GameLocalization.Text(IsVictory ? "View results" : "Continue searching");
             Caption(buttonRegion, GameLocalizationSupplement.ForDisplay(label, GameLocalization.CurrentCode),
                 30, new Color(.16f, .13f, .08f));
         }
@@ -1183,9 +1209,8 @@ namespace NeedleInAHaystack.Gameplay
             }
             if (FarmNeedleChestMode && farmChestNeedlesFound >= FarmNeedleChestCount)
             {
-                bool chinese = GameLocalization.CurrentCode.StartsWith("zh");
                 bool narrow = Screen.width < Screen.height * 1.35f;
-                var title = chinese ? "已找到本关全部 15 根针" : "All 15 needles found";
+                var title = GameLocalization.Format("All {0} needles found", FarmNeedleChestCount);
                 Caption(Region("Victory title", .15f, .86f, .7f, .11f),
                     GameLocalizationSupplement.ForDisplay(title, GameLocalization.CurrentCode), 59, new Color(1,.94f,.76f));
                 float galleryLeft = narrow ? .07f : .276f;
@@ -1337,45 +1362,45 @@ namespace NeedleInAHaystack.Gameplay
         internal int ActiveRental => rental;
         // Short equipment captions for the narrow milestone rail, in progression order.
         static readonly Dictionary<string,string[]> RailNames=new Dictionary<string,string[]> {
-            {"en",new[]{"Hands","Bucket","Shovel","Blower","Laser"}},
-            {"zh-Hans",new[]{"徒手","水桶","铁铲","吹叶机","激光工具"}},
-            {"zh-Hant",new[]{"徒手","水桶","鐵鏟","吹葉機","雷射工具"}},
-            {"ru",new[]{"Руки","Ведро","Лопата","Воздуходувка","Лазер"}},
-            {"es",new[]{"Manos","Cubo","Pala","Soplador","Láser"}},
-            {"es-419",new[]{"Manos","Balde","Pala","Soplador","Láser"}},
-            {"pt-BR",new[]{"Mãos","Balde","Pá","Soprador","Laser"}},
-            {"pt-PT",new[]{"Mãos","Balde","Pá","Soprador","Laser"}},
-            {"de",new[]{"Hände","Eimer","Schaufel","Laubbläser","Laser"}},
-            {"ja",new[]{"素手","バケツ","シャベル","ブロワー","レーザー"}},
-            {"fr",new[]{"Mains","Seau","Pelle","Souffleur","Laser"}},
-            {"pl",new[]{"Ręce","Wiadro","Łopata","Dmuchawa","Laser"}},
-            {"ko",new[]{"맨손","양동이","삽","송풍기","레이저"}},
-            {"tr",new[]{"Çıplak el","Kova","Kürek","Üfleyici","Lazer"}},
-            {"uk",new[]{"Руки","Відро","Лопата","Повітродувка","Лазер"}},
-            {"it",new[]{"Mani","Secchio","Pala","Soffiatore","Laser"}},
-            {"th",new[]{"มือเปล่า","ถังน้ำ","พลั่ว","เครื่องเป่าใบไม้","เลเซอร์"}},
-            {"cs",new[]{"Ruce","Kbelík","Lopata","Fukar","Laser"}},
-            {"hu",new[]{"Puszta kéz","Vödör","Lapát","Lombfúvó","Lézer"}},
-            {"nl",new[]{"Handen","Emmer","Schep","Bladblazer","Laser"}},
-            {"vi",new[]{"Tay không","Xô","Xẻng","Máy thổi lá","Laser"}},
-            {"da",new[]{"Hænder","Spand","Skovl","Løvblæser","Laser"}},
-            {"no",new[]{"Hender","Bøtte","Spade","Løvblåser","Laser"}},
-            {"sv",new[]{"Händer","Hink","Spade","Lövblås","Laser"}},
-            {"fi",new[]{"Kädet","Ämpäri","Lapio","Lehtipuhallin","Laser"}},
-            {"ro",new[]{"Mâini","Găleată","Lopată","Suflantă","Laser"}},
-            {"bg",new[]{"Ръце","Кофа","Лопата","Духалка","Лазер"}},
-            {"el",new[]{"Χέρια","Κουβάς","Φτυάρι","Φυσητήρας","Λέιζερ"}},
-            {"id",new[]{"Tangan","Ember","Sekop","Peniup daun","Laser"}},
-            {"ms",new[]{"Tangan","Baldi","Penyodok","Peniup daun","Laser"}},
-            {"ar",new[]{"اليدان","دلو","مجرفة","منفاخ أوراق","ليزر"}},
-            {"az",new[]{"Əllər","Vedrə","Kürək","Yarpaq üfürən","Lazer"}},
-            {"my",new[]{"လက်ဗလာ","ရေပုံး","ဂေါ်ပြား","ရွက်မှုတ်စက်","လေဆာ"}},
-            {"he",new[]{"ידיים","דלי","את חפירה","מפוח עלים","לייזר"}},
-            {"hr",new[]{"Ruke","Kanta","Lopata","Puhalo","Laser"}}
+            {"en",new[]{"Hands","Bucket","Shovel","Blower","Laser", "Cyclone Collector", "Gravity Harvester"}},
+            {"zh-Hans",new[]{"徒手","水桶","铁铲","吹叶机","激光工具", "旋风收草机", "黑洞收割器"}},
+            {"zh-Hant",new[]{"徒手","水桶","鐵鏟","吹葉機","雷射工具", "旋風收草機", "黑洞收割器"}},
+            {"ru",new[]{"Руки","Ведро","Лопата","Воздуходувка","Лазер", "Циклонный сборщик", "Гравитационный комбайн"}},
+            {"es",new[]{"Manos","Cubo","Pala","Soplador","Láser", "Recolector ciclónico", "Cosechadora gravitatoria"}},
+            {"es-419",new[]{"Manos","Balde","Pala","Soplador","Láser", "Recolector ciclónico", "Cosechadora gravitatoria"}},
+            {"pt-BR",new[]{"Mãos","Balde","Pá","Soprador","Laser", "Coletor ciclônico", "Colheitadeira gravitacional"}},
+            {"pt-PT",new[]{"Mãos","Balde","Pá","Soprador","Laser", "Coletor ciclónico", "Ceifeira gravitacional"}},
+            {"de",new[]{"Hände","Eimer","Schaufel","Laubbläser","Laser", "Zyklonsammler", "Gravitationsernter"}},
+            {"ja",new[]{"素手","バケツ","シャベル","ブロワー","レーザー", "旋風回収機", "重力収穫機"}},
+            {"fr",new[]{"Mains","Seau","Pelle","Souffleur","Laser", "Collecteur cyclonique", "Moissonneuse gravitationnelle"}},
+            {"pl",new[]{"Ręce","Wiadro","Łopata","Dmuchawa","Laser", "Zbieracz cyklonowy", "Kombajn grawitacyjny"}},
+            {"ko",new[]{"맨손","양동이","삽","송풍기","레이저", "회오리 수집기", "중력 수확기"}},
+            {"tr",new[]{"Çıplak el","Kova","Kürek","Üfleyici","Lazer", "Siklon Toplayıcı", "Yerçekimi Hasatçısı"}},
+            {"uk",new[]{"Руки","Відро","Лопата","Повітродувка","Лазер", "Циклонний збирач", "Гравітаційний комбайн"}},
+            {"it",new[]{"Mani","Secchio","Pala","Soffiatore","Laser", "Raccoglitore ciclonico", "Mietitrice gravitazionale"}},
+            {"th",new[]{"มือเปล่า","ถังน้ำ","พลั่ว","เครื่องเป่าใบไม้","เลเซอร์", "เครื่องเก็บหญ้าพายุหมุน", "เครื่องเก็บเกี่ยวแรงโน้มถ่วง"}},
+            {"cs",new[]{"Ruce","Kbelík","Lopata","Fukar","Laser", "Cyklónový sběrač", "Gravitační kombajn"}},
+            {"hu",new[]{"Puszta kéz","Vödör","Lapát","Lombfúvó","Lézer", "Ciklongyűjtő", "Gravitációs betakarító"}},
+            {"nl",new[]{"Handen","Emmer","Schep","Bladblazer","Laser", "Cycloonverzamelaar", "Zwaartekrachtoogster"}},
+            {"vi",new[]{"Tay không","Xô","Xẻng","Máy thổi lá","Laser", "Máy gom lốc xoáy", "Máy gặt trọng lực"}},
+            {"da",new[]{"Hænder","Spand","Skovl","Løvblæser","Laser", "Cyklonopsamler", "Tyngdekrafthøster"}},
+            {"no",new[]{"Hender","Bøtte","Spade","Løvblåser","Laser", "Syklonoppsamler", "Gravitasjonshøster"}},
+            {"sv",new[]{"Händer","Hink","Spade","Lövblås","Laser", "Cyklonuppsamlare", "Gravitationsskördare"}},
+            {"fi",new[]{"Kädet","Ämpäri","Lapio","Lehtipuhallin","Laser", "Syklonikerääjä", "Painovoimakorjuri"}},
+            {"ro",new[]{"Mâini","Găleată","Lopată","Suflantă","Laser", "Colector ciclonic", "Recoltator gravitațional"}},
+            {"bg",new[]{"Ръце","Кофа","Лопата","Духалка","Лазер", "Циклонен събирач", "Гравитационен комбайн"}},
+            {"el",new[]{"Χέρια","Κουβάς","Φτυάρι","Φυσητήρας","Λέιζερ", "Κυκλωνικός συλλέκτης", "Θεριστής βαρύτητας"}},
+            {"id",new[]{"Tangan","Ember","Sekop","Peniup daun","Laser", "Pengumpul Siklon", "Pemanen Gravitasi"}},
+            {"ms",new[]{"Tangan","Baldi","Penyodok","Peniup daun","Laser", "Pengumpul Siklon", "Penuai Graviti"}},
+            {"ar",new[]{"اليدان","دلو","مجرفة","منفاخ أوراق","ليزر", "جامع الأعاصير", "حصادة الجاذبية"}},
+            {"az",new[]{"Əllər","Vedrə","Kürək","Yarpaq üfürən","Lazer", "Siklon toplayıcısı", "Cazibə biçəni"}},
+            {"my",new[]{"လက်ဗလာ","ရေပုံး","ဂေါ်ပြား","ရွက်မှုတ်စက်","လေဆာ", "လေဝဲကောက်စက်", "ဆွဲငင်အားရိတ်စက်"}},
+            {"he",new[]{"ידיים","דלי","את חפירה","מפוח עלים","לייזר", "אוסף ציקלוני", "קוצר כבידה"}},
+            {"hr",new[]{"Ruke","Kanta","Lopata","Puhalo","Laser", "Ciklonski sakupljač", "Gravitacijska žetelica"}}
         };
         static readonly Dictionary<string,Font> RailFonts=new Dictionary<string,Font>();
         static Font RailFont(string code) => code=="en" ? GUI.skin.font : FarmFont(code);
-        static Font FarmFont(string code) {
+        internal static Font FarmFont(string code) {
             string family=code switch {
                 "zh-Hans"=>"Microsoft YaHei", "zh-Hant"=>"Microsoft JhengHei",
                 "ja"=>"Yu Gothic UI", "ko"=>"Malgun Gothic", "th"=>"Leelawadee UI",
@@ -1386,9 +1411,6 @@ namespace NeedleInAHaystack.Gameplay
                 RailFonts[family]=font=Font.CreateDynamicFontFromOSFont(family,24);
             return font;
         }
-        static string ToolCaption(string[] names,int tier,string code) =>
-            tier < 5 ? names[tier] : tier == 5 ? (code=="zh-Hans"?"旋风收草机":code=="zh-Hant"?"旋風收草機":"Cyclone Collector") :
-            (code=="zh-Hans"?"黑洞收割器":code=="zh-Hant"?"黑洞收割器":"Gravity Harvester");
 #if UNITY_EDITOR
         internal bool CanPickPreviewEquipment =>
             IsServer && FarmTasksActive && ClearingFarm && !IsPileResetting && !IsVictory &&
@@ -1401,7 +1423,7 @@ namespace NeedleInAHaystack.Gameplay
         {
             if (choice == 0) return code.StartsWith("zh") ? "跟随进度" : "Follow progress";
             var captions = RailNames.TryGetValue(code, out var localized) ? localized : RailNames["en"];
-            return GameLocalizationSupplement.ForDisplay(ToolCaption(captions, choice - 1, code), code);
+            return GameLocalizationSupplement.ForDisplay(captions[choice - 1], code);
         }
 
         internal void SelectPreviewEquipment(int choice)
@@ -1425,68 +1447,74 @@ namespace NeedleInAHaystack.Gameplay
             GUI.matrix = Matrix4x4.Scale(new Vector3(scale,scale,1));
             EggWheelHud();
             PrizeWheelHud(scale);
-            DrawFixedFarmAutomation(scale);
-            GUI.Label(new Rect(20,Screen.height-110,450,28), "Eggs: "+eggCount+" / 3    [R] Spin");
-            if(Time.time<activityNoticeEnd) GUI.Label(new Rect(20,Screen.height-80,450,28),activityNotice);
+            if (!RecoveryGiftPanel.SideHudHidden)
+            {
+                DrawFixedFarmAutomation(scale);
+                GUI.Label(new Rect(20,Screen.height-110,450,28), FarmActivityText(GameLocalization.Format("Eggs: {0} / 3    [R] Spin", eggCount)), farmActivityLabel);
+                if(Time.time<activityNoticeEnd) GUI.Label(new Rect(20,Screen.height-80,450,28),FarmActivityText(GameLocalization.Text(activityNotice)), farmActivityLabel);
+            }
             if(!wheelHelp && Time.time-spinAt>2.35f && (nearestChest!=null || nearNeedleChest)){
                 float left = Screen.width / scale * .5f - 68;
                 float y = Screen.height / scale * .74f;
                 Plate(new Rect(left,y,136,32),new Color32(123,145,100,255),10);
                 Plate(new Rect(left+2,y+2,132,28),new Color32(255,244,205,255),8);
                 Plate(new Rect(left+6,y+5,24,22),new Color32(25,71,40,255),6);
-                var chestLabel = new GUIStyle(GUI.skin.label) { alignment=TextAnchor.MiddleCenter, fontSize=15, fontStyle=FontStyle.Bold };
+                var chestLabel = new GUIStyle(GUI.skin.label) { font=RailFont(GameLocalization.CurrentCode), wordWrap=true, alignment=TextAnchor.MiddleCenter, fontSize=15, fontStyle=FontStyle.Bold };
                 chestLabel.normal.textColor=new Color32(255,244,205,255);
                 GUI.Label(new Rect(left+6,y+4,24,24),"E",chestLabel);
                 chestLabel.normal.textColor=new Color32(25,71,40,255);
-                GUI.Label(new Rect(left+31,y,99,32),GameLocalization.CurrentCode.StartsWith("zh") ? "打开宝箱" : "Open chest", chestLabel);
+                GUI.Label(new Rect(left+31,y,99,32),GameLocalizationSupplement.ForDisplay(GameLocalization.Text("Open chest"), GameLocalization.CurrentCode), chestLabel);
             }
-            float x=Screen.width/scale-EquipmentRailWidth, top=EquipmentRowY(progressionTools.Length-1, scale)/scale;
-            float bottom=EquipmentRowY(0, scale)/scale, rail=x+19;
-            Color ink=new Color32(25,71,40,255), gold=new Color32(243,165,34,255);
-            GUI.color=RecoveryStrawAscension.HudTint;
             void Plate(Rect rect,Color tint,float radius) {
                 GUI.DrawTexture(rect,Texture2D.whiteTexture,ScaleMode.StretchToFill,true,0,tint * RecoveryStrawAscension.HudTint,Vector4.zero,Vector4.one*radius);
             }
-            Plate(new Rect(x,top-36,214,bottom-top+73),new Color32(123,145,100,255),14);
-            Plate(new Rect(x+3,top-33,208,bottom-top+67),new Color32(255,244,205,255),12);
-            foreach(float cornerX in new[]{x+12,x+202})
-                foreach(float cornerY in new[]{top-26,bottom+25})
-                    Plate(new Rect(cornerX-3,cornerY-3,6,6),gold,3);
-            int last=progressionTools.Length-1, pointsTier=clearingTier;
-            int start=pointsTier==0?0:Clearing.cumulativeThresholds[pointsTier-1];
-            float fraction=pointsTier==last?0:Mathf.Clamp01((float)(clearingPoints-start)/(Clearing.cumulativeThresholds[pointsTier]-start));
-            float marker=bottom-EquipmentRowGap*(pointsTier+fraction);
-            Plate(new Rect(rail,top,3,bottom-top),ink,1);
-            if(bottom>marker) Plate(new Rect(rail-1,marker,5,bottom-marker),gold,2);
             string code=GameLocalization.CurrentCode;
             var captions=RailNames.TryGetValue(code,out var localized)?localized:RailNames["en"];
             var label=new GUIStyle(GUI.skin.label){font=RailFont(code),fontStyle=FontStyle.Bold,alignment=TextAnchor.MiddleLeft,clipping=TextClipping.Clip,wordWrap=false,padding=new RectOffset()};
-            label.normal.textColor=ink;
-            for(int i=0;i<=last;i++){
-                float row=EquipmentRowY(i, scale)/scale;
-                if(i==grantedTier) Plate(new Rect(rail+8,row-35,178,70),new Color32(255,225,144,255),12);
-                Plate(new Rect(rail,row,10,2),ink,0);
-                var atlas=WorkshopIcons();
-                if(atlas && i<5) {
-                    const float size=66f;
-                    GUI.DrawTextureWithTexCoords(new Rect(x+63-size/2,row-size/2,size,size),atlas,new Rect((i%3)/3f,i<3?.5f:0f,1f/3f,.5f));
+            if (!RecoveryGiftPanel.SideHudHidden)
+            {
+                float x=Screen.width/scale-EquipmentRailWidth, top=EquipmentRowY(progressionTools.Length-1, scale)/scale;
+                float bottom=EquipmentRowY(0, scale)/scale, rail=x+19;
+                Color ink=new Color32(25,71,40,255), gold=new Color32(243,165,34,255);
+                GUI.color=RecoveryStrawAscension.HudTint;
+                Plate(new Rect(x,top-36,214,bottom-top+73),new Color32(123,145,100,255),14);
+                Plate(new Rect(x+3,top-33,208,bottom-top+67),new Color32(255,244,205,255),12);
+                foreach(float cornerX in new[]{x+12,x+202})
+                    foreach(float cornerY in new[]{top-26,bottom+25})
+                        Plate(new Rect(cornerX-3,cornerY-3,6,6),gold,3);
+                int last=progressionTools.Length-1, pointsTier=clearingTier;
+                int start=pointsTier==0?0:Clearing.cumulativeThresholds[pointsTier-1];
+                float fraction=pointsTier==last?0:Mathf.Clamp01((float)(clearingPoints-start)/(Clearing.cumulativeThresholds[pointsTier]-start));
+                float marker=bottom-EquipmentRowGap*(pointsTier+fraction);
+                Plate(new Rect(rail,top,3,bottom-top),ink,1);
+                if(bottom>marker) Plate(new Rect(rail-1,marker,5,bottom-marker),gold,2);
+                label.normal.textColor=ink;
+                for(int i=0;i<=last;i++){
+                    float row=EquipmentRowY(i, scale)/scale;
+                    if(i==grantedTier) Plate(new Rect(rail+8,row-35,178,70),new Color32(255,225,144,255),12);
+                    Plate(new Rect(rail,row,10,2),ink,0);
+                    var atlas=WorkshopIcons();
+                    if(atlas && i<5) {
+                        const float size=66f;
+                        GUI.DrawTextureWithTexCoords(new Rect(x+63-size/2,row-size/2,size,size),atlas,new Rect((i%3)/3f,i<3?.5f:0f,1f/3f,.5f));
+                    }
+                    if(i>=5) GUI.DrawTexture(new Rect(x+34,row-29,58,58),HarvestIcon(i));
+                    string score=(i==0?0:Clearing.cumulativeThresholds[i-1]).ToString("N0",GameLocalization.Culture);
+                    label.fontSize=23;
+                    while(label.fontSize>13 && label.CalcSize(new GUIContent(score)).x>110) label.fontSize--;
+                    GUI.Label(new Rect(x+98,row-24,111,28),score,label);
+                    string name=GameLocalizationSupplement.ForDisplay(captions[i],code);
+                    label.fontSize=18;
+                    while(label.fontSize>11 && label.CalcSize(new GUIContent(name)).x>110) label.fontSize--;
+                    GUI.Label(new Rect(x+98,row,111,32),name,label);
                 }
-                if(i>=5) GUI.DrawTexture(new Rect(x+34,row-29,58,58),HarvestIcon(i));
-                string score=(i==0?0:Clearing.cumulativeThresholds[i-1]).ToString("N0",GameLocalization.Culture);
-                label.fontSize=23;
-                while(label.fontSize>13 && label.CalcSize(new GUIContent(score)).x>110) label.fontSize--;
-                GUI.Label(new Rect(x+98,row-24,111,28),score,label);
-                string name=GameLocalizationSupplement.ForDisplay(ToolCaption(captions,i,code),code);
-                label.fontSize=18;
-                while(label.fontSize>11 && label.CalcSize(new GUIContent(name)).x>110) label.fontSize--;
-                GUI.Label(new Rect(x+98,row,111,32),name,label);
+                string current=clearingPoints.ToString("N0",GameLocalization.Culture);
+                label.fontSize=16;label.alignment=TextAnchor.MiddleCenter;label.normal.textColor=Color.white;
+                float width=label.CalcSize(new GUIContent(current)).x+18;
+                Plate(new Rect(rail-width-12,marker-12,width,24),ink,10);
+                for(int k=0;k<10;k++) Plate(new Rect(rail-14+k,marker-10+k,2,20-2*k),ink,0);
+                GUI.Label(new Rect(rail-width-12,marker-12,width,24),current,label);
             }
-            string current=clearingPoints.ToString("N0",GameLocalization.Culture);
-            label.fontSize=16;label.alignment=TextAnchor.MiddleCenter;label.normal.textColor=Color.white;
-            float width=label.CalcSize(new GUIContent(current)).x+18;
-            Plate(new Rect(rail-width-12,marker-12,width,24),ink,10);
-            for(int k=0;k<10;k++) Plate(new Rect(rail-14+k,marker-10+k,2,20-2*k),ink,0);
-            GUI.Label(new Rect(rail-width-12,marker-12,width,24),current,label);
             float age = Time.time-unlockAt;
             if (unlockTier>0 && age>=0 && age<2.2f && unlockPlate) {
                 float fade = Mathf.Clamp01((2.2f-age)/.32f);
@@ -1501,7 +1529,7 @@ namespace NeedleInAHaystack.Gameplay
                 label.fontSize=16; label.normal.textColor=new Color32(255,218,124,255);
                 GUI.Label(new Rect(left+118,y+22,186,25),FarmText(FarmMessage.Unlocked),label);
                 label.fontSize=27;label.normal.textColor=Color.white;
-                string name=GameLocalizationSupplement.ForDisplay(ToolCaption(captions,unlockTier,code),code);
+                string name=GameLocalizationSupplement.ForDisplay(captions[unlockTier],code);
                 while(label.fontSize>13 && label.CalcSize(new GUIContent(name)).x>180)label.fontSize--;
                 GUI.Label(new Rect(left+118,y+43,186,42),name,label);
             }

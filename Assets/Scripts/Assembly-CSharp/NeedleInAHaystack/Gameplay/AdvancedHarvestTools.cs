@@ -218,6 +218,7 @@ namespace NeedleInAHaystack.Gameplay
             RecoveryHayCountHud.RecordPlayerRemoval(this, removed);
             CreditPlayerClearing(removed);
             TrackDigChest(player.OwnerClientId, contact);
+            HayPullFeel.PlayContinuousDigImpact(player);
             ChestStrawBurst(contact, 8, 1.2f);
         }
 
@@ -346,6 +347,7 @@ namespace NeedleInAHaystack.Gameplay
                         RecoveryHayCountHud.RecordPlayerRemoval(this, removed);
                         CreditPlayerClearing(removed);
                         TrackDigChest(player.OwnerClientId, center);
+                        HayPullFeel.PlayContinuousDigImpact(player);
                     }
                     if(removed>0)ChestStrawBurst(center,bale?8:16,bale?2f:3f);
                     nextCut=Time.time+.16f;

@@ -208,6 +208,8 @@ namespace NeedleInAHaystack.Gameplay
             MarkRunDirty();
         }
 
+        private AudioSource farmNeedleRevealAudio;
+
         void CollectFarmChestNeedle(BuriedLikeChest chest)
         {
             int findId = int.MaxValue - farmChestNeedlesFound;
@@ -221,6 +223,17 @@ namespace NeedleInAHaystack.Gameplay
             farmChestNeedleTypes.Add(type);
             farmChestNeedlesFound++;
             farmNeedleRevealType = type;
+            var revealClip = Resources.Load<AudioClip>("Audio/FarmNeedleChestReveal");
+            if (revealClip != null)
+            {
+                if (farmNeedleRevealAudio == null)
+                {
+                    farmNeedleRevealAudio = gameObject.AddComponent<AudioSource>();
+                    farmNeedleRevealAudio.playOnAwake = false;
+                    farmNeedleRevealAudio.spatialBlend = 0f;
+                }
+                GameplaySfxPlayback.PlayOneShot(farmNeedleRevealAudio, revealClip, 1f);
+            }
             if (farmChestNeedlesFound == 1 || System.Array.IndexOf(FixedFarmExpansionNeedles, farmChestNeedlesFound) >= 0) OpenFixedFarmUnlockNotice(farmChestNeedlesFound > 1);
             AdvanceFarmTask(8);
             ChestStrawBurst(chest.model.position, 12, 2f);

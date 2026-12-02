@@ -344,6 +344,7 @@ public sealed class RecoveryFarmReview : MonoBehaviour
             yield break;
         }
         Vector3 point = pile.DomeCenterWorld + Vector3.back * (pile.DomeRadius + (gift == "HayCourierFar" ? 23.5f : 3.5f));
+        if (gift == "SnowValley") point = new Vector3(-26.5f, 6f, 3f);
         if (TerrainSandService.TryGetTerrainHeight(point,out float ground)) point.y = ground + .4f;
         host.ServerCommandTeleport(point, gift == "ForestView" ? 180f : 0f);
         var keyboard = InputSystem.AddDevice<Keyboard>();
@@ -367,6 +368,25 @@ public sealed class RecoveryFarmReview : MonoBehaviour
         yield return new WaitForSecondsRealtime(1);
         yield return new WaitForEndOfFrame();
         ScreenCapture.CaptureScreenshot(Path.Combine(output,"baseline.png"));
+        if (gift == "SnowValley")
+        {
+            var valleyCamera = host.ViewCamera;
+            var position = RecoverySnowValley.ViewPosition;
+            var rotation = Quaternion.LookRotation(new Vector3(0f, .025f, 1f));
+            void MatchView(ScriptableRenderContext context, Camera camera)
+            {
+                if (camera == valleyCamera) camera.transform.SetPositionAndRotation(position, rotation);
+            }
+
+            RenderPipelineManager.beginCameraRendering += MatchView;
+            yield return new WaitForSecondsRealtime(3f);
+            ScreenCapture.CaptureScreenshot(Path.Combine(output, "snow-valley.png"));
+            File.AppendAllText(Path.Combine(output, "run.txt"), $"camera={position} rotation={rotation} fov={valleyCamera.fieldOfView} screen={Screen.width}x{Screen.height}\n");
+            yield return new WaitForSecondsRealtime(1f);
+            RenderPipelineManager.beginCameraRendering -= MatchView;
+            Application.Quit();
+            yield break;
+        }
         if (gift == "ForestView")
         {
             yield return new WaitForSecondsRealtime(5);

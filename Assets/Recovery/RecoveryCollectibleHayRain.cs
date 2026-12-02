@@ -4,7 +4,7 @@ using UnityEngine;
 
 public sealed class RecoveryCollectibleHayRain : MonoBehaviour
 {
-    const int SummitGrowthMultiplier = 20;
+    const int SummitGrowthMultiplier = 8;
     const float PreviousGrowthSeconds = (12f - .3f) / 3f;
     readonly System.Random random = new System.Random();
     internal int SummitTarget { get; private set; }

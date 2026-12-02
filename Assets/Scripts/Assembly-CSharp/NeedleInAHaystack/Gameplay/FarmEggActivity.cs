@@ -19,14 +19,23 @@ namespace NeedleInAHaystack.Gameplay
             if(generation==GiftPileGeneration && player && !IsVictory) yield return FarmAct(player,prize);
             eggBusy=false;
         }
+        private GUIStyle farmActivityLabel;
+        private GUIStyle farmActivityBox;
+        private static string FarmActivityText(string text) =>
+            GameLocalizationSupplement.ForDisplay(text, GameLocalization.CurrentCode);
+
         void EggWheelHud(){
-            GUI.Label(new Rect(20,Screen.height-136,360,24),"Like chest: "+eggChestLikes+" / 200");
+            farmActivityLabel ??= new GUIStyle(GUI.skin.label);
+            farmActivityBox ??= new GUIStyle(GUI.skin.box);
+            farmActivityLabel.font = farmActivityBox.font = RailFont(GameLocalization.CurrentCode);
+            if (!RecoveryGiftPanel.SideHudHidden)
+                GUI.Label(new Rect(20,Screen.height-136,360,24),FarmActivityText(GameLocalization.Format("Like chest: {0} / {1}", eggChestLikes, 200)), farmActivityLabel);
             float t=(Time.time-spinStarted)/1.65f;if(t<0||t>=1)return;
             float cy=Screen.height*.32f,cx=Screen.width*.5f;
             int active=(wheelSelection+Mathf.RoundToInt(20*(1-t)*(1-t)))%5;
             for(int i=0;i<5;i++){float angle=i*Mathf.PI*.4f-Mathf.PI*.5f;
                 var rect=new Rect(cx+145*Mathf.Cos(angle)-60,cy+78*Mathf.Sin(angle)-16,120,32);
-                GUI.color=i==active?Color.yellow:Color.white;GUI.Box(rect,wheelNames[i]);}
+                GUI.color=i==active?Color.yellow:Color.white;GUI.Box(rect,FarmActivityText(GameLocalization.Text(wheelNames[i])),farmActivityBox);}
             GUI.color=Color.white;
         }
         string activityNotice;

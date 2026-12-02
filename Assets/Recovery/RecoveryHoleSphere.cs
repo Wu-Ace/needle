@@ -12,7 +12,12 @@ using UnityEngine.Rendering;
 // Cleared/Filled callbacks supply the exact world positions of hay that actually moved.
 public sealed class RecoveryHoleSphere : MonoBehaviour
 {
-    const int Capacity=12000;
+    const int WhiteCapacity=12000;
+    const int BlackCapacity=1800;
+    const int BlackSpawnsPerFrame=96;
+    static int blackHoleCount,blackFlights,blackSpawnFrame=-1,blackSpawnedThisFrame;
+    int activeBlackFlights;
+    bool registeredBlack;
     public const float MinimumCoreSpacing=4.2f;
     public Vector3 PreferredAnchor {get;private set;}
     const BindingFlags Fields=BindingFlags.Instance|BindingFlags.Public|BindingFlags.NonPublic|BindingFlags.DeclaredOnly;
@@ -21,8 +26,8 @@ public sealed class RecoveryHoleSphere : MonoBehaviour
     static readonly Dictionary<object,RecoveryHoleSphere> effects=new Dictionary<object,RecoveryHoleSphere>();
     struct Flight {public Vector3 Surface,Hole,Arc;public float Start,Life,Length,Width;public Color Color;}
     [StructLayout(LayoutKind.Sequential)] struct Straw {public Vector4 rootLength,directionWidth,color;public uint cell,logical;public float height,ordinal;}
-    readonly Flight[] flights=new Flight[Capacity];
-    readonly Straw[] straws=new Straw[Capacity];
+    Flight[] flights;
+    Straw[] straws;
     readonly List<Vector3> surfaces=new List<Vector3>();
     object owner;
     Transform original,core;
@@ -130,6 +135,10 @@ public sealed class RecoveryHoleSphere : MonoBehaviour
     void Build()
     {
         transform.position=original.position;
+        int capacity=white?WhiteCapacity:BlackCapacity;
+        flights=new Flight[capacity];
+        straws=new Straw[capacity];
+        if(!white){blackHoleCount++;registeredBlack=true;}
         var ball=GameObject.CreatePrimitive(PrimitiveType.Sphere);ball.name=white?"White hole core":"Black hole core";
         ball.GetComponent<Collider>().enabled=false;Destroy(ball.GetComponent<Collider>());
         core=ball.transform;core.SetParent(transform,false);
@@ -153,9 +162,9 @@ public sealed class RecoveryHoleSphere : MonoBehaviour
         flyingMaterial=new Material(StrawMaterial){shader=flyingStrawShader,renderQueue=3990};
         dome=FindFirstObjectByType<HayDomeRenderer>();
         if(!dome||!StrawMaterial)throw new InvalidOperationException("Pile straw renderer is unavailable.");
-        poseBuffer=new ComputeBuffer(Capacity,64);remainingBuffer=new ComputeBuffer(1,4);remainingBuffer.SetData(new[]{1f});
+        poseBuffer=new ComputeBuffer(capacity,64);remainingBuffer=new ComputeBuffer(1,4);remainingBuffer.SetData(new[]{1f});
         occupancyBuffer=new ComputeBuffer(1,4);occupancyBuffer.SetData(new uint[]{65535});
-        hiddenBuffer=new ComputeBuffer((Capacity+31)/32,4);hiddenBuffer.SetData(new uint[(Capacity+31)/32]);
+        hiddenBuffer=new ComputeBuffer((capacity+31)/32,4);hiddenBuffer.SetData(new uint[(capacity+31)/32]);
         scorchBuffer=new ComputeBuffer(1,4);scorchBuffer.SetData(new uint[]{0});
         properties=new MaterialPropertyBlock();properties.SetBuffer("_OriginalStraws",poseBuffer);
         properties.SetBuffer("_HayCellRemaining",remainingBuffer);properties.SetBuffer("_HayCellVerticalOccupancy",occupancyBuffer);
@@ -166,6 +175,13 @@ public sealed class RecoveryHoleSphere : MonoBehaviour
     void Emit(Vector3 surface,int count)
     {
         if(closingAt>=0)return;
+        if(!white)
+        {
+            if(blackSpawnFrame!=Time.frameCount){blackSpawnFrame=Time.frameCount;blackSpawnedThisFrame=0;}
+            int share=BlackCapacity/blackHoleCount;
+            count=Mathf.Min(count,Mathf.Min(BlackSpawnsPerFrame-blackSpawnedThisFrame,
+                Mathf.Min(share-activeBlackFlights,BlackCapacity-blackFlights)));
+        }
         for(int i=0;i<count;i++)
         {
             float dist=Vector3.Distance(surface,transform.position);
@@ -179,7 +195,15 @@ public sealed class RecoveryHoleSphere : MonoBehaviour
             var lane=Vector3.Cross(Vector3.up,outward)*(Mathf.Cos(laneAngle)*5.5f)+Vector3.up*(1+Mathf.Sin(laneAngle)*2);
             var arc=(outward.sqrMagnitude<.01f?Vector3.forward:outward)*16.5f+Vector3.up*4.8f+lane*4f;
             flights[next]=new Flight{Surface=surface,Hole=transform.position,Start=clock+UnityEngine.Random.value*.08f,Life=Mathf.Clamp(dist/11,1.15f,2.1f),Arc=arc,Length=pose.Length,Width=pose.Width,Color=RecoveryGrass.StrandColor(dome,in geometry)};
-            next=(next+1)%Capacity;Emitted++;
+            if(white)next=(next+1)%WhiteCapacity;
+            else
+            {
+                activeBlackFlights++;
+                next=activeBlackFlights;
+                blackFlights++;
+                blackSpawnedThisFrame++;
+            }
+            Emitted++;
         }
     }
     public static Vector3 FlightPoint(Vector3 surface,Vector3 hole,bool white,float t)
@@ -215,7 +239,7 @@ public sealed class RecoveryHoleSphere : MonoBehaviour
             if(pulse!=previousPulse){previousPulse=pulse;Pulses++;}
             // Short dense packets separated by clear gaps reveal travel direction.
             float front=Mathf.Repeat(clock,.9f);
-            credit=front<.20f?Mathf.Min(credit+dt*18000,1500):0;
+            credit=front<.20f?Mathf.Min(credit+dt*(white?18000:2400),white?1500:BlackSpawnsPerFrame):0;
             int count=(int)credit;credit-=count;
             for(int i=0;i<count;i++)Emit(surfaces[(sequence++)%surfaces.Count],1);
         }
@@ -229,10 +253,18 @@ public sealed class RecoveryHoleSphere : MonoBehaviour
         int live=0;var bounds=new Bounds(transform.position,Vector3.one*4);
         float coreRadius=core.localScale.x*.47f;
         float coreRadiusSquared=coreRadius*coreRadius;
-        int occupied=Mathf.Min(Emitted,flights.Length);
+        int occupied=white?Mathf.Min(Emitted,WhiteCapacity):activeBlackFlights;
         for(int i=0;i<occupied;i++)
         {
-            var flight=flights[i];float age=now-flight.Start;if(flight.Life<=0||age<0||age>=flight.Life)continue;
+            var flight=flights[i];float age=now-flight.Start;
+            if(!white&&age>=flight.Life)
+            {
+                flights[i--]=flights[--occupied];
+                next=--activeBlackFlights;
+                blackFlights--;
+                continue;
+            }
+            if(flight.Life<=0||age<0||age>=flight.Life)continue;
             float t=age/flight.Life;
             float previousTime=Mathf.Max(0,t-.025f);
             float u=white?t:1-Mathf.Pow(t,1.4f);
@@ -256,6 +288,7 @@ public sealed class RecoveryHoleSphere : MonoBehaviour
     }
     void OnDestroy()
     {
+        if(registeredBlack){blackHoleCount--;blackFlights-=activeBlackFlights;}
         if(owner!=null)effects.Remove(owner);
         if(original){var renderer=original.GetComponent<Renderer>();if(renderer)renderer.enabled=true;}
         if(material)Destroy(material);if(flyingMaterial)Destroy(flyingMaterial);poseBuffer?.Release();remainingBuffer?.Release();occupancyBuffer?.Release();hiddenBuffer?.Release();scorchBuffer?.Release();

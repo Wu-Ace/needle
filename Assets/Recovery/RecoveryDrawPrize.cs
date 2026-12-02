@@ -19,6 +19,12 @@ internal sealed class RecoveryDrawPrize : MonoBehaviour
     internal bool IsBaleDrop => kind == 5;
     internal bool IsTrain => kind == 2;
 
+    const float ThrowRelease = .14f;
+    const float ThrowDuration = .27f;
+    float throwStarted = float.NegativeInfinity;
+    bool throwPending;
+    Vector3 throwTarget;
+
     const float BombPrizeSeconds = 10f;
     const float TrainAimSeconds = 3f;
     Vector3 trainStart;
@@ -91,7 +97,7 @@ internal sealed class RecoveryDrawPrize : MonoBehaviour
         {"hr",new[]{"Zračni napad","Ekspres kroz sijeno","Gaženje diva","Neograničene bombe"}}
     };
     public static string Title(int id,bool zh) {
-        if(id==5)return zh?"巨大草捆":"Giant hay bale";
+        if(id==5)return GameLocalization.Text("Giant hay bale");
         var code=GameLocalization.CurrentCode;
         if(code=="es-419")code="es";
         if(!PrizeNames.TryGetValue(code ?? "",out var names))names=PrizeNames[zh?"zh-Hans":"en"];
@@ -284,13 +290,14 @@ internal sealed class RecoveryDrawPrize : MonoBehaviour
         {
             start += Time.deltaTime;
             next += Time.deltaTime;
+            throwStarted += Time.deltaTime;
             marker.gameObject.SetActive(false);
             return;
         }
         bool firing=input && Mouse.current.leftButton.isPressed;
         if(!model){Build();model.gameObject.SetActive(kind==1 || kind==4);}
         if(kind==1 || kind==4){
-            if(age>=BombPrizeSeconds){finished=true;marker.gameObject.SetActive(false);model.gameObject.SetActive(false);return;}
+            if(age>=BombPrizeSeconds && (kind!=4 || !throwPending && Time.time-throwStarted>=ThrowDuration)){finished=true;marker.gameObject.SetActive(false);model.gameObject.SetActive(false);return;}
             if(kind==1){
                 var keys=Keyboard.current;
                 float turn=input && keys!=null? (keys.dKey.isPressed?1:0)-(keys.aKey.isPressed?1:0):0;
@@ -303,9 +310,18 @@ internal sealed class RecoveryDrawPrize : MonoBehaviour
                 target=Surface(model.position+model.forward*2);
             }else target=Aim();
             marker.gameObject.SetActive(true);marker.position=target+Vector3.up*.15f;
-            if(firing && Time.time>=next){
+            if (kind == 4)
+                model.gameObject.SetActive(throwPending || Time.time - throwStarted >= ThrowDuration);
+            if(firing && age<BombPrizeSeconds && Time.time>=next){
                 next=Time.time+(kind==1?.65f:.32f);
-                StartCoroutine(Bomb(kind==1?model.position:model.TransformPoint(meshes[4].bounds.center),target));
+                if (kind == 1)
+                    StartCoroutine(Bomb(model.position, target));
+                else if (!throwPending && Time.time - throwStarted >= ThrowDuration)
+                {
+                    throwStarted = Time.time;
+                    throwTarget = target;
+                    throwPending = true;
+                }
             }
             return;
         }
@@ -406,6 +422,35 @@ internal sealed class RecoveryDrawPrize : MonoBehaviour
             else dustBurst.Emit(part, 1);
         }
     }
+    void LateUpdate()
+    {
+        if (!model || !farm || !host || !farm.ClearingFarm || farm.IsVictory || farm.IsPileResetting ||
+            !throwPending || Time.time - throwStarted < ThrowRelease)
+            return;
+
+        // The mole updates its grip before the projectile takes its launch position.
+        throwPending = false;
+        Vector3 origin = model.TransformPoint(meshes[4].bounds.center);
+        model.gameObject.SetActive(false);
+        StartCoroutine(Bomb(origin, throwTarget));
+    }
+
+    internal static void GetBombThrowPose(PhysicsPlayerController player, out float swing, out float weight)
+    {
+        swing = 0f;
+        weight = 0f;
+        if (!HoldingBomb(player))
+            return;
+
+        float age = Time.time - active.throwStarted;
+        if (active.throwPending)
+            age = Mathf.Min(age, ThrowRelease);
+        swing = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(.07f, ThrowRelease, age));
+        weight = age < ThrowRelease
+            ? Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0f, .07f, age))
+            : 1f - Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(ThrowRelease, ThrowDuration, age));
+    }
+
     IEnumerator Bomb(Vector3 from,Vector3 to){
         pending++;
         var ball=new GameObject("Prize bomb").transform;ball.SetParent(transform,false);Dress(ball,4);
@@ -450,7 +495,7 @@ internal sealed class RecoveryDrawPrize : MonoBehaviour
         timerLabel.fontSize = 16;
         var code = GameLocalization.CurrentCode;
         bool zh = code.StartsWith("zh");
-        var caption = new GUIContent(GameLocalizationSupplement.ForDisplay(trainAim ? (zh ? "按鼠标左键发车" : "Left click to launch the train") : Title(4,zh),code));
+        var caption = new GUIContent(GameLocalizationSupplement.ForDisplay(trainAim ? (GameLocalization.Text("Left click to launch the train")) : Title(4,zh),code));
         float width = Mathf.Max(224, Mathf.Ceil(timerLabel.CalcSize(caption).x) + 104);
         GUI.matrix = Matrix4x4.TRS(new Vector3((Screen.width - width * scale) * .5f,
             Screen.height * .75f, 0), Quaternion.identity, new Vector3(scale, scale, 1));

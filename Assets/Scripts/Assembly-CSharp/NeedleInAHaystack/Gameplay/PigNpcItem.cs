@@ -618,7 +618,10 @@ namespace NeedleInAHaystack.Gameplay
             if (displayedHay == chestHayEaten.Value && displayedLanguage == language) return;
             displayedHay = chestHayEaten.Value;
             displayedLanguage = language;
-            hayLabel.text = language.StartsWith("zh") ? $"已吃 {displayedHay} 根草" : $"Hay eaten: {displayedHay}";
+            hayLabel.font = HaystackDirector.FarmFont(language);
+            hayLabel.GetComponent<MeshRenderer>().sharedMaterial = hayLabel.font.material;
+            hayLabel.text = GameLocalizationSupplement.ForDisplay(
+                GameLocalization.Format("Hay eaten: {0:N0}", displayedHay), language);
         }
 
         private const float ChestCarryReach = HaystackDirector.FindInteractionRange;
@@ -2963,6 +2966,24 @@ namespace NeedleInAHaystack.Gameplay
 				return null;
 			}
 			return value;
+		}
+
+		internal const int PopulationLimit = 8;
+
+		internal static bool IsPopulationFull
+		{
+			get
+			{
+				int count = 0;
+				foreach (PigNpcItem pig in SpawnedByNetworkId.Values)
+				{
+					if (pig != null && pig.IsSpawned && ++count >= PopulationLimit)
+					{
+						return true;
+					}
+				}
+				return false;
+			}
 		}
 
 		internal static void CopySpawnedPigs(List<PigNpcItem> destination)

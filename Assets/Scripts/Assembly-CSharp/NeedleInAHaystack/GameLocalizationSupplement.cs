@@ -17,6 +17,125 @@ namespace NeedleInAHaystack
         private static readonly string[][] Rows = Array.ConvertAll(Copy.Split('\n'), line => line.TrimEnd('\r').Split('|'));
         private static readonly Dictionary<string, Dictionary<string, string>> Imported = new Dictionary<string, Dictionary<string, string>>(StringComparer.Ordinal);
 
+        private static readonly string[] FarmOpeningKeys = { "Move the mouse to look around", "Click or hold the left mouse button to clear hay", "Uncover the buried chest" };
+        private static readonly Dictionary<string, string[]> FarmOpeningRows = new Dictionary<string, string[]>
+        {
+            ["zh-Hans"] = new[] { "移动鼠标转动镜头", "单击或长按鼠标左键清草", "露出埋在草堆里的宝箱" },
+            ["zh-Hant"] = new[] { "移動滑鼠轉動鏡頭", "點擊或長按滑鼠左鍵清除乾草", "找出埋在乾草堆裡的寶箱" },
+            ["ru"] = new[] { "Двигайте мышь для обзора", "Нажмите или удерживайте левую кнопку мыши, чтобы убрать сено", "Откройте скрытый под сеном сундук" },
+            ["es"] = new[] { "Mueve el ratón para mirar", "Pulsa o mantén pulsado el botón izquierdo para quitar el heno", "Deja al descubierto el cofre enterrado" },
+            ["es-419"] = new[] { "Mueve el mouse para mirar", "Haz clic o mantén presionado el botón izquierdo para quitar el heno", "Deja al descubierto el cofre enterrado" },
+            ["pt-BR"] = new[] { "Mova o mouse para olhar", "Clique ou segure o botão esquerdo para remover o feno", "Revele o baú enterrado" },
+            ["pt-PT"] = new[] { "Move o rato para olhar", "Clica ou mantém premido o botão esquerdo para remover o feno", "Destapa o baú enterrado" },
+            ["de"] = new[] { "Bewege die Maus zum Umsehen", "Linke Maustaste klicken oder halten, um Heu zu räumen", "Lege die vergrabene Truhe frei" },
+            ["ja"] = new[] { "マウスを動かして視点を変える", "左クリックまたは長押しで干し草を取り除く", "干し草に埋もれた宝箱を見つけよう" },
+            ["fr"] = new[] { "Déplacez la souris pour regarder", "Cliquez ou maintenez le bouton gauche pour dégager le foin", "Dégagez le coffre enfoui" },
+            ["pl"] = new[] { "Poruszaj myszą, aby się rozglądać", "Kliknij lub przytrzymaj lewy przycisk myszy, aby usuwać siano", "Odsłoń zakopaną skrzynię" },
+            ["ko"] = new[] { "마우스를 움직여 시점 돌리기", "마우스 왼쪽 버튼을 클릭하거나 길게 눌러 건초 치우기", "건초에 묻힌 상자를 드러내세요" },
+            ["tr"] = new[] { "Etrafa bakmak için fareyi hareket ettir", "Samanı temizlemek için sol fare tuşuna tıkla veya basılı tut", "Gömülü sandığı ortaya çıkar" },
+            ["uk"] = new[] { "Рухайте мишею, щоб оглядатися", "Натисніть або утримуйте ліву кнопку миші, щоб прибрати сіно", "Відкопайте сховану в сіні скриню" },
+            ["it"] = new[] { "Muovi il mouse per guardarti intorno", "Fai clic o tieni premuto il tasto sinistro per rimuovere il fieno", "Porta alla luce il forziere sepolto" },
+            ["th"] = new[] { "ขยับเมาส์เพื่อมองไปรอบ ๆ", "คลิกหรือกดปุ่มซ้ายของเมาส์ค้างไว้เพื่อเอาหญ้าแห้งออก", "เผยหีบสมบัติที่ฝังอยู่" },
+            ["cs"] = new[] { "Pohybem myši se rozhlížej", "Klikni nebo podrž levé tlačítko myši a odstraň seno", "Odkryj zakopanou truhlu" },
+            ["hu"] = new[] { "Az egér mozgatásával nézhetsz körül", "Kattints a bal egérgombbal vagy tartsd lenyomva a széna eltávolításához", "Tárd fel az elásott ládát" },
+            ["nl"] = new[] { "Beweeg de muis om rond te kijken", "Klik of houd de linkermuisknop ingedrukt om hooi weg te halen", "Leg de begraven kist bloot" },
+            ["vi"] = new[] { "Di chuyển chuột để nhìn xung quanh", "Nhấp hoặc giữ nút chuột trái để dọn cỏ khô", "Làm lộ chiếc rương bị vùi" },
+            ["da"] = new[] { "Bevæg musen for at se dig omkring", "Klik eller hold venstre museknap nede for at fjerne hø", "Afdæk den begravede kiste" },
+            ["no"] = new[] { "Beveg musen for å se deg rundt", "Klikk eller hold venstre museknapp inne for å fjerne høy", "Avdekk den nedgravde kisten" },
+            ["sv"] = new[] { "Rör musen för att se dig omkring", "Klicka eller håll ned vänster musknapp för att rensa bort hö", "Frilägg den begravda kistan" },
+            ["fi"] = new[] { "Katsele ympärillesi liikuttamalla hiirtä", "Poista heinää napsauttamalla hiiren vasenta painiketta tai pitämällä sitä pohjassa", "Paljasta hautautunut arkku" },
+            ["ro"] = new[] { "Mișcă mouse-ul pentru a privi în jur", "Apasă scurt sau ține apăsat butonul stâng al mouse-ului pentru a îndepărta fânul", "Scoate la iveală cufărul îngropat" },
+            ["bg"] = new[] { "Движи мишката, за да се оглеждаш", "Щракни или задръж левия бутон на мишката, за да разчистиш сеното", "Разкрий заровения сандък" },
+            ["el"] = new[] { "Κούνησε το ποντίκι για να κοιτάξεις γύρω", "Κάνε κλικ ή κράτα πατημένο το αριστερό κουμπί του ποντικιού για να μαζέψεις το σανό", "Ξεσκέπασε το θαμμένο σεντούκι" },
+            ["id"] = new[] { "Gerakkan mouse untuk melihat sekitar", "Klik atau tahan tombol kiri mouse untuk menyingkirkan jerami", "Singkap peti yang terkubur" },
+            ["ms"] = new[] { "Gerakkan tetikus untuk melihat sekeliling", "Klik atau tahan butang kiri tetikus untuk mengalihkan rumput kering", "Dedahkan peti yang tertimbus" },
+            ["ar"] = new[] { "حرّك الفأرة للنظر حولك", "انقر زر الفأرة الأيسر أو اضغط عليه مطولًا لإزالة القش", "اكشف الصندوق المدفون" },
+            ["az"] = new[] { "Ətrafa baxmaq üçün siçanı hərəkət etdir", "Otu təmizləmək üçün siçanın sol düyməsini kliklə və ya basılı saxla", "Basdırılmış sandığı üzə çıxar" },
+            ["my"] = new[] { "ပတ်ဝန်းကျင်ကို ကြည့်ရန် မောက်စ်ကို ရွှေ့ပါ", "မြက်ခြောက်ကို ဖယ်ရန် မောက်စ်ဘယ်ခလုတ်ကို တစ်ချက်နှိပ်ပါ သို့မဟုတ် ဖိထားပါ", "မြက်ခြောက်အောက်မှာ မြုပ်နေတဲ့ သေတ္တာကို ဖော်ပါ" },
+            ["he"] = new[] { "הזיזו את העכבר כדי להביט סביב", "לחצו או החזיקו את לחצן העכבר השמאלי כדי לפנות חציר", "חשפו את התיבה הקבורה" },
+            ["hr"] = new[] { "Pomiči miš za pogled uokolo", "Klikni ili drži lijevu tipku miša za uklanjanje sijena", "Otkrij zakopanu škrinju" },
+        };
+
+        private static readonly Dictionary<string, (string Results, string Continue)> FarmRevealRows = new()
+        {
+            ["ar"] = ("عرض النتائج", "تابع البحث"),
+            ["az"] = ("Nəticələrə bax", "Axtarışa davam et"),
+            ["bg"] = ("Виж резултатите", "Продължи търсенето"),
+            ["cs"] = ("Zobrazit výsledky", "Pokračovat v hledání"),
+            ["da"] = ("Se resultater", "Fortsæt med at lede"),
+            ["de"] = ("Ergebnisse ansehen", "Weitersuchen"),
+            ["el"] = ("Δείτε τα αποτελέσματα", "Συνεχίστε την αναζήτηση"),
+            ["es"] = ("Ver resultados", "Seguir buscando"),
+            ["fi"] = ("Näytä tulokset", "Jatka etsimistä"),
+            ["fr"] = ("Voir les résultats", "Continuer à chercher"),
+            ["he"] = ("הצגת תוצאות", "המשך חיפוש"),
+            ["hr"] = ("Pogledaj rezultate", "Nastavi tražiti"),
+            ["hu"] = ("Eredmények megtekintése", "Keresés folytatása"),
+            ["id"] = ("Lihat hasil", "Lanjut mencari"),
+            ["it"] = ("Vedi i risultati", "Continua a cercare"),
+            ["ja"] = ("結果を見る", "探索を続ける"),
+            ["ko"] = ("결과 보기", "계속 찾기"),
+            ["ms"] = ("Lihat keputusan", "Teruskan mencari"),
+            ["my"] = ("ရလဒ်များကို ကြည့်ရန်", "ဆက်ရှာရန်"),
+            ["nl"] = ("Resultaten bekijken", "Verder zoeken"),
+            ["no"] = ("Se resultater", "Fortsett å lete"),
+            ["pl"] = ("Zobacz wyniki", "Szukaj dalej"),
+            ["pt-BR"] = ("Ver resultados", "Continuar procurando"),
+            ["pt-PT"] = ("Ver resultados", "Continuar a procurar"),
+            ["ro"] = ("Vezi rezultatele", "Continuă căutarea"),
+            ["ru"] = ("Посмотреть результаты", "Продолжить поиск"),
+            ["sv"] = ("Visa resultat", "Fortsätt leta"),
+            ["th"] = ("ดูผลลัพธ์", "ค้นหาต่อ"),
+            ["tr"] = ("Sonuçları gör", "Aramaya devam et"),
+            ["uk"] = ("Переглянути результати", "Продовжити пошук"),
+            ["vi"] = ("Xem kết quả", "Tiếp tục tìm"),
+            ["zh-Hans"] = ("查看结算", "继续找针"),
+            ["zh-Hant"] = ("查看結算", "繼續找針"),
+        };
+
+        private static readonly string[] FarmResultKeys =
+        {
+            "All {0} needles found", "Most hay added", "Most hay cleared",
+            "No hay added this round", "No hay cleared this round"
+        };
+
+        private static readonly Dictionary<string, string[]> FarmResultRows = new()
+        {
+            ["ar"] = new[] { "تم العثور على جميع الإبر ({0})", "أكثر من أضاف قشًا", "أكثر من أزال قشًا", "لم يُضف قش في هذه الجولة", "لم يُزل قش في هذه الجولة" },
+            ["az"] = new[] { "Bütün iynələr tapıldı ({0})", "Ən çox ot əlavə edənlər", "Ən çox ot təmizləyənlər", "Bu raundda ot əlavə edilmədi", "Bu raundda ot təmizlənmədi" },
+            ["bg"] = new[] { "Намерени са всички игли ({0})", "Най-много добавено сено", "Най-много разчистено сено", "Няма добавено сено в този рунд", "Няма разчистено сено в този рунд" },
+            ["cs"] = new[] { "Nalezeny všechny jehly ({0})", "Nejvíc přidaného sena", "Nejvíc odstraněného sena", "V tomto kole se nepřidalo seno", "V tomto kole se neodstranilo seno" },
+            ["da"] = new[] { "Alle {0} nåle er fundet", "Mest hø tilføjet", "Mest hø fjernet", "Intet hø tilføjet i denne runde", "Intet hø fjernet i denne runde" },
+            ["de"] = new[] { "Alle {0} Nadeln gefunden", "Meistes Heu hinzugefügt", "Meistes Heu entfernt", "In dieser Runde wurde kein Heu hinzugefügt", "In dieser Runde wurde kein Heu entfernt" },
+            ["el"] = new[] { "Βρέθηκαν όλες οι βελόνες ({0})", "Περισσότερο σανό προστέθηκε", "Περισσότερο σανό αφαιρέθηκε", "Δεν προστέθηκε σανό σε αυτόν τον γύρο", "Δεν αφαιρέθηκε σανό σε αυτόν τον γύρο" },
+            ["es"] = new[] { "Encontraste las {0} agujas", "Más heno añadido", "Más heno retirado", "No se añadió heno en esta ronda", "No se retiró heno en esta ronda" },
+            ["fi"] = new[] { "Kaikki {0} neulaa löytyivät", "Eniten heinää lisätty", "Eniten heinää poistettu", "Tällä kierroksella ei lisätty heinää", "Tällä kierroksella ei poistettu heinää" },
+            ["fr"] = new[] { "Les {0} aiguilles ont été trouvées", "Plus de foin ajouté", "Plus de foin retiré", "Aucun foin ajouté cette manche", "Aucun foin retiré cette manche" },
+            ["he"] = new[] { "כל המחטים נמצאו ({0})", "הכי הרבה חציר נוסף", "הכי הרבה חציר פונה", "לא נוסף חציר בסיבוב הזה", "לא פונה חציר בסיבוב הזה" },
+            ["hr"] = new[] { "Pronađene su sve igle ({0})", "Najviše dodanog sijena", "Najviše uklonjenog sijena", "U ovoj rundi nije dodano sijeno", "U ovoj rundi nije uklonjeno sijeno" },
+            ["hu"] = new[] { "Mind a(z) {0} tű megvan", "Legtöbb hozzáadott széna", "Legtöbb eltávolított széna", "Ebben a körben nem adtak hozzá szénát", "Ebben a körben nem távolítottak el szénát" },
+            ["id"] = new[] { "Semua {0} jarum ditemukan", "Penambah jerami terbanyak", "Pembersih jerami terbanyak", "Tidak ada jerami yang ditambahkan ronde ini", "Tidak ada jerami yang dibersihkan ronde ini" },
+            ["it"] = new[] { "Trovati tutti i {0} aghi", "Più fieno aggiunto", "Più fieno rimosso", "Nessun fieno aggiunto in questo round", "Nessun fieno rimosso in questo round" },
+            ["ja"] = new[] { "針を全{0}本発見！", "干し草追加ランキング", "干し草除去ランキング", "このラウンドで追加された干し草はありません", "このラウンドで除去された干し草はありません" },
+            ["ko"] = new[] { "바늘 {0}개를 모두 찾았습니다", "건초 추가 순위", "건초 제거 순위", "이번 라운드에 추가된 건초가 없습니다", "이번 라운드에 제거된 건초가 없습니다" },
+            ["ms"] = new[] { "Kesemua {0} jarum ditemui", "Penambah jerami terbanyak", "Pembuang jerami terbanyak", "Tiada jerami ditambah dalam pusingan ini", "Tiada jerami dibuang dalam pusingan ini" },
+            ["my"] = new[] { "အပ် {0} ချောင်းလုံး ရှာတွေ့ပြီ", "မြက်ခြောက် အများဆုံးထည့်သူ", "မြက်ခြောက် အများဆုံးရှင်းသူ", "ဒီပွဲမှာ မြက်ခြောက် မထည့်ခဲ့ပါ", "ဒီပွဲမှာ မြက်ခြောက် မရှင်းခဲ့ပါ" },
+            ["nl"] = new[] { "Alle {0} naalden gevonden", "Meeste hooi toegevoegd", "Meeste hooi verwijderd", "Deze ronde is geen hooi toegevoegd", "Deze ronde is geen hooi verwijderd" },
+            ["no"] = new[] { "Alle {0} nåler er funnet", "Mest høy lagt til", "Mest høy fjernet", "Ikke noe høy lagt til denne runden", "Ikke noe høy fjernet denne runden" },
+            ["pl"] = new[] { "Znaleziono wszystkie igły ({0})", "Najwięcej dodanego siana", "Najwięcej usuniętego siana", "W tej rundzie nie dodano siana", "W tej rundzie nie usunięto siana" },
+            ["pt-BR"] = new[] { "Todas as {0} agulhas encontradas", "Mais feno adicionado", "Mais feno removido", "Nenhum feno adicionado nesta rodada", "Nenhum feno removido nesta rodada" },
+            ["pt-PT"] = new[] { "Encontradas as {0} agulhas", "Mais feno adicionado", "Mais feno removido", "Nenhum feno adicionado nesta ronda", "Nenhum feno removido nesta ronda" },
+            ["ro"] = new[] { "Au fost găsite toate cele {0} ace", "Cel mai mult fân adăugat", "Cel mai mult fân îndepărtat", "Nu s-a adăugat fân în această rundă", "Nu s-a îndepărtat fân în această rundă" },
+            ["ru"] = new[] { "Найдены все иглы ({0})", "Больше всего сена добавлено", "Больше всего сена убрано", "В этом раунде сено не добавляли", "В этом раунде сено не убирали" },
+            ["sv"] = new[] { "Alla {0} nålar hittades", "Mest hö tillagt", "Mest hö borttaget", "Inget hö lades till den här rundan", "Inget hö togs bort den här rundan" },
+            ["th"] = new[] { "พบเข็มครบทั้ง {0} เล่มแล้ว", "เพิ่มหญ้าแห้งมากที่สุด", "เก็บหญ้าแห้งมากที่สุด", "รอบนี้ไม่มีการเพิ่มหญ้าแห้ง", "รอบนี้ไม่มีการเก็บหญ้าแห้ง" },
+            ["tr"] = new[] { "{0} iğnenin tamamı bulundu", "En çok saman ekleyenler", "En çok saman temizleyenler", "Bu turda saman eklenmedi", "Bu turda saman temizlenmedi" },
+            ["uk"] = new[] { "Знайдено всі голки ({0})", "Найбільше доданого сіна", "Найбільше прибраного сіна", "У цьому раунді сіно не додавали", "У цьому раунді сіно не прибирали" },
+            ["vi"] = new[] { "Đã tìm đủ {0} cây kim", "Thêm nhiều cỏ khô nhất", "Dọn nhiều cỏ khô nhất", "Không có cỏ khô được thêm trong lượt này", "Không có cỏ khô được dọn trong lượt này" },
+            ["zh-Hans"] = new[] { "已找到本关全部 {0} 根针", "加草榜", "清草榜", "本局暂无加草贡献", "本局暂无清草贡献" },
+            ["zh-Hant"] = new[] { "已找到本關全部 {0} 根針", "加草榜", "清草榜", "本局暫無加草貢獻", "本局暫無清草貢獻" },
+        };
+
         internal static void AddTranslations(string code, Dictionary<string, string> destination)
         {
             int column = Array.IndexOf(Languages, code) + 1;
@@ -31,12 +150,26 @@ namespace NeedleInAHaystack
 
             if (FarmHudRows.TryGetValue(code == "es-419" ? "es" : code, out var hudRow))
                 for(int i=0;i<FarmHudKeys.Length;i++) destination[GameLocalization.Canonical(FarmHudKeys[i])]=hudRow[i];
+            if (FarmOpeningRows.TryGetValue(code, out var openingRow))
+                for (int index = 0; index < FarmOpeningKeys.Length; index++)
+                    destination[GameLocalization.Canonical(FarmOpeningKeys[index])] = openingRow[index];
+            if (FarmRevealRows.TryGetValue(code == "es-419" ? "es" : code, out var reveal))
+            {
+                destination[GameLocalization.Canonical("View results")] = reveal.Results;
+                destination[GameLocalization.Canonical("Continue searching")] = reveal.Continue;
+            }
+            if (FarmResultRows.TryGetValue(code == "es-419" ? "es" : code, out var resultRow))
+                for (int index = 0; index < FarmResultKeys.Length; index++)
+                    destination[GameLocalization.Canonical(FarmResultKeys[index])] = resultRow[index];
             if (column == 0)
                 return;
 
             foreach (string[] row in Rows)
                 destination[row[0]] = row[column];
         }
+
+        internal static string ImportedText(string source, string code) =>
+            LoadImported(code).TryGetValue(source, out var translation) ? translation : source;
 
         private static Dictionary<string, string> LoadImported(string code)
         {

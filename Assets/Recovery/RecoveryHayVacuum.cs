@@ -191,11 +191,12 @@ internal sealed class RecoveryHayVacuum : MonoBehaviour
         targetFill=Mathf.Clamp01(targetFill+taken/61200f);
         surface = contact;
         flowUntil = Time.time + .45f;
-        int bundles = HayVisualBudget.Reserve(straw, 48);
+        int bundles = HayVisualBudget.Reserve(straw, 48, minimum: 8);
+        Vector3 towardMouth = (motor.TransformPoint(Nozzle) - contact).normalized;
         for (int i=0; i<bundles; i++)
         {
             uint id = ++serial;
-            origins[id] = contact + Random.insideUnitSphere * .55f;
+            origins[id] = contact + towardMouth * .35f + Random.insideUnitSphere * .25f;
             straw.Emit(new ParticleSystem.EmitParams {
                 randomSeed=id, position=origins[id], velocity=Vector3.zero,
                 startLifetime=Random.Range(.55f,.82f), startSize=Random.Range(.32f,.64f),

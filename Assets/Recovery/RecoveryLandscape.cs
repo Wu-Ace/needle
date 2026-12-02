@@ -75,7 +75,11 @@ public static class RecoveryLandscape
    if(t.name=="Compact Nature Terrain" && t.gameObject.scene.name=="NeedleInAHaystack") farmTerrain=t;
    Debug.Log("[RecoveryLandscape] Applied independent meadow, winding path, original heights/collision and tree distribution: "+t.name);
   }
-  if (farmTerrain) PreparedFarm = farmTerrain;
+  if (farmTerrain)
+  {
+   PreparedFarm = farmTerrain;
+   RecoverySnowValley.Add(farmTerrain);
+  }
  }
 
 }

@@ -160,8 +160,7 @@ namespace NeedleInAHaystack.Gameplay
 			}
 			System.Random random = new System.Random((int)(contentSeed ^ 0x50494731 ^ 0x53415645));
 			ResolvePlayArea(director, out var center, out var radius);
-			int num = Mathf.Min(list.Count, 32);
-			for (int i = 0; i < num; i++)
+			for (int i = 0; i < list.Count && !PigNpcItem.IsPopulationFull; i++)
 			{
 				NeedlePigSaveData needlePigSaveData = list[i];
 				if (needlePigSaveData == null)
@@ -217,7 +216,7 @@ namespace NeedleInAHaystack.Gameplay
 			int num = 0;
 			for (int i = 0; i < count * 12; i++)
 			{
-				if (num >= count)
+				if (num >= count || PigNpcItem.IsPopulationFull)
 				{
 					break;
 				}
@@ -333,6 +332,11 @@ namespace NeedleInAHaystack.Gameplay
 				{
 					shredded.RecoverLostPigServer(spot);
 					return true;
+				}
+				if (PigNpcItem.IsPopulationFull && shredded.IsSpawned)
+				{
+					spawnedPigs.Remove(shredded.NetworkObject);
+					RuntimeNetworkSpawner.DespawnServer(shredded.NetworkObject);
 				}
 				NetworkObject networkObject = RuntimeNetworkSpawner.SpawnServer(gameObject, spot, Quaternion.Euler(0f, (float)random.NextDouble() * 360f, 0f), (GameObject actor) =>
 				{
