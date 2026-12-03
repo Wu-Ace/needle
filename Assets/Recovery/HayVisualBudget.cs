@@ -30,17 +30,18 @@ internal static class HayVisualBudget
         }
     }
 
-    static int Take(int requested, bool local)
+    static int Take(int requested, bool local, int minimum = 0)
     {
         int frameRoom = StartsPerFrame - started - (local ? 0 : LocalStarts);
         int liveRoom = MovingLimit - moving - (local ? 0 : LocalMoving);
         int count = Mathf.Max(0, Mathf.Min(requested, Mathf.Min(frameRoom, liveRoom)));
+        if (count < minimum) count = Mathf.Clamp(minimum, 0, requested);
         started += count;
         moving += count;
         return count;
     }
 
-    internal static int Reserve(ParticleSystem emitter, int requested, bool local = false)
+    internal static int Reserve(ParticleSystem emitter, int requested, bool local = false, int minimum = 0)
     {
         BeginFrame();
         if (!emitters.Contains(emitter))
@@ -48,7 +49,7 @@ internal static class HayVisualBudget
             emitters.Add(emitter);
             moving += emitter.particleCount;
         }
-        return Take(requested, local);
+        return Take(requested, local, minimum);
     }
 
     internal static void Emit(ParticleSystem emitter, ParticleSystem.EmitParams particle, int count, bool local = false)
