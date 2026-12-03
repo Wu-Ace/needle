@@ -442,6 +442,39 @@ public sealed class RecoveryEngravingMark : MonoBehaviour
         Vector3 plane = projectionCenter + Right * ((u - .5f) * Width) + projectionUp * ((v - .5f) * Height);
         return heap.Raycast(new Ray(projectionEye, (plane - projectionEye).normalized), projectionDistance + Radius, out hit);
     }
+    Color32[] cpuMask;
+    int cpuMaskWidth, cpuMaskHeight;
+    bool MaskLit(float x, float y)
+    {
+        var texture = Mask;
+        if (!texture) return false;
+        if (cpuMask == null || cpuMaskWidth != texture.width || cpuMaskHeight != texture.height)
+        {
+            cpuMask = texture.GetPixels32();
+            cpuMaskWidth = texture.width;
+            cpuMaskHeight = texture.height;
+        }
+        if (cpuMask == null || cpuMaskWidth <= 1 || cpuMaskHeight <= 1) return false;
+        // Same corner convention as Texture2D.GetPixelBilinear, without a native lookup per blade.
+        float u = Mathf.Clamp01(x) * cpuMaskWidth - 0.5f;
+        float v = Mathf.Clamp01(y) * cpuMaskHeight - 0.5f;
+        if (u < 0f) u = 0f;
+        if (v < 0f) v = 0f;
+        int x0 = (int)u;
+        int y0 = (int)v;
+        if (x0 >= cpuMaskWidth) x0 = cpuMaskWidth - 1;
+        if (y0 >= cpuMaskHeight) y0 = cpuMaskHeight - 1;
+        int x1 = x0 + 1 < cpuMaskWidth ? x0 + 1 : x0;
+        int y1 = y0 + 1 < cpuMaskHeight ? y0 + 1 : y0;
+        float tx = u - x0;
+        float ty = v - y0;
+        float r = cpuMask[y0 * cpuMaskWidth + x0].r * (1f - tx) * (1f - ty)
+            + cpuMask[y0 * cpuMaskWidth + x1].r * tx * (1f - ty)
+            + cpuMask[y1 * cpuMaskWidth + x0].r * (1f - tx) * ty
+            + cpuMask[y1 * cpuMaskWidth + x1].r * tx * ty;
+        return r > 102f;
+    }
+
     public bool Contains(Vector3 point)
     {
         if (Scorched)
@@ -463,7 +496,7 @@ public sealed class RecoveryEngravingMark : MonoBehaviour
             x = Vector3.Dot(plane, Right) / Width + .5f;
             y = Vector3.Dot(plane, projectionUp) / Height + .5f;
         }
-        return x >= 0 && x <= Progress && x <= 1 && y >= 0 && y <= 1 && depth >= 0 && depth <= Radius && Mask.GetPixelBilinear(x, y).r > .4f;
+        return x >= 0 && x <= Progress && x <= 1 && y >= 0 && y <= 1 && depth >= 0 && depth <= Radius && MaskLit(x, y);
     }
 
 }
