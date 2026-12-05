@@ -3820,6 +3820,10 @@ namespace NeedleInAHaystack.Gameplay
 
 		private readonly List<NeedleBuriedFindSaveData> buriedFinds = new List<NeedleBuriedFindSaveData>(400);
 
+		private uint[] unavailableBits;
+
+		private int unavailablePrepared;
+
 		private readonly Dictionary<int, int> buriedFindIndexByLogical = new Dictionary<int, int>(400);
 
 		private readonly Dictionary<uint, int> buriedFindIndexById = new Dictionary<uint, int>(400);
@@ -39764,6 +39768,60 @@ namespace NeedleInAHaystack.Gameplay
 			}
 		}
 
+
+		private void PrepareUnavailableBits()
+		{
+			if (promotedStrandIds.Count == 0 && hiddenStrandIds.Count == 0)
+			{
+				unavailablePrepared = 1;
+				return;
+			}
+			int count = TotalHayPieces;
+			int words = (count + 31) >> 5;
+			if (words <= 0)
+			{
+				unavailablePrepared = 1;
+				return;
+			}
+			if (unavailableBits == null || unavailableBits.Length < words)
+			{
+				unavailableBits = new uint[words];
+			}
+			Array.Clear(unavailableBits, 0, words);
+			foreach (int id in promotedStrandIds)
+			{
+				if ((uint)id < (uint)count)
+				{
+					unavailableBits[id >> 5] |= 1u << (id & 31);
+				}
+			}
+			foreach (int id in hiddenStrandIds)
+			{
+				if ((uint)id < (uint)count)
+				{
+					unavailableBits[id >> 5] |= 1u << (id & 31);
+				}
+			}
+			unavailablePrepared = 2;
+		}
+
+		private bool StrandStillInPile(int logical)
+		{
+			if (unavailablePrepared == 1)
+			{
+				return true;
+			}
+			if (unavailablePrepared == 2)
+			{
+				int word = logical >> 5;
+				if ((uint)word < (uint)unavailableBits.Length)
+				{
+					return (unavailableBits[word] & (1u << (logical & 31))) == 0;
+				}
+			}
+			return !IsLogicalStrandUnavailable(logical);
+		}
+
 		private int CountPileStrandsInSlices(int cell, ushort sliceMask, List<int> collect = null, int collectLimit = 0)
 		{
 			if (domeRenderer == null || sliceMask == 0 || cell < 0 || cell >= CellCount)
@@ -39774,6 +39832,7 @@ namespace NeedleInAHaystack.Gameplay
 			int totalHayPieces = TotalHayPieces;
 			int cellCapacity = GetCellCapacity(cell);
 			int cellSurfaceCutoff = GetCellSurfaceCutoff(cell);
+			domeRenderer.ReadSliceFrame(out int sliceSeed, out float sliceExponent);
 			int num = 0;
 			for (int i = 0; i < 16; i++)
 			{
@@ -39786,7 +39845,7 @@ namespace NeedleInAHaystack.Gameplay
 				for (int j = firstOrdinal; j < endOrdinalExclusive; j++)
 				{
 					int num2 = HayDomeRenderer.ResolveLogicalStrandIndex(cell, j, totalCells, totalHayPieces);
-					if (num2 >= 0 && !IsLogicalStrandUnavailable(num2) && domeRenderer.ResolveLogicalStrandVerticalSlice(num2) == i)
+					if (num2 >= 0 && StrandStillInPile(num2) && HayDomeRenderer.VerticalSlice(num2, totalCells, totalHayPieces, sliceSeed, sliceExponent) == i)
 					{
 						num++;
 						if (collect != null && collect.Count < collectLimit)
@@ -53971,6 +54030,9 @@ internal int BurnHarvestPatch(Ray ray, int budget, out Vector3 contact, float ra
 			if (UsesPhysicsPile && heap == null) return 0;
 
 			long removed = 0;
+			PrepareUnavailableBits();
+			try
+			{
 			while (nextLayer < layers.Count && nextLayer < endLayer && removed < budget && removed < remainingPrizeBudget)
 			{
 				var (cell, slice, _) = layers[nextLayer++];
@@ -53993,6 +54055,11 @@ internal int BurnHarvestPatch(Ray ray, int budget, out Vector3 contact, float ra
 				networkCellRemaining[cell] = (ushort)(networkCellRemaining[cell] - take);
 				networkCellVerticalOccupancy[cell] = (ushort)(GetCellVerticalOccupancy(cell) & ~layerMask);
 				removed += take;
+			}
+			}
+			finally
+			{
+				unavailablePrepared = 0;
 			}
 			if (removed > 0)
 			{

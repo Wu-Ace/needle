@@ -1855,6 +1855,29 @@ namespace NeedleInAHaystack.Gameplay
 			return false;
 		}
 
+
+		internal static int VerticalSlice(int logicalIndex, int cellCount, int strandCount, int seed, float exponent)
+		{
+			if ((uint)logicalIndex >= (uint)strandCount || cellCount <= 0)
+			{
+				return -1;
+			}
+			int capacity = GetCellStrandCapacity(logicalIndex % cellCount, cellCount, strandCount);
+			if (capacity <= 0)
+			{
+				return -1;
+			}
+			int ordinal = logicalIndex / cellCount;
+			float jitter = HayHash01(HayHash((uint)(logicalIndex ^ seed ^ -1640531527)) + 7);
+			return ResolveVerticalOccupancySlice(Mathf.Pow(Mathf.Max(Mathf.Clamp01(((float)ordinal + jitter) / (float)capacity), 0.0001f), exponent));
+		}
+
+		internal void ReadSliceFrame(out int seed, out float exponent)
+		{
+			seed = activeLayout.seed;
+			exponent = activeLayout.DepthExponent;
+		}
+
 		public int ResolveLogicalStrandVerticalSlice(int logicalIndex)
 		{
 			int cellCount = GetCellCount(activeLayout.cellGrid);
