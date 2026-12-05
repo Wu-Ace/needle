@@ -410,19 +410,61 @@ public sealed class RecoveryEngravingMark : MonoBehaviour
         renderer.sharedMaterial=inkMaterial;
         renderer.shadowCastingMode=UnityEngine.Rendering.ShadowCastingMode.Off;
     }
+    float[] inkTravel;
     void UpdateInk()
     {
         // Fixed glyph UVs, with only depth changing as the hay slides beneath each sample.
+        // Each vertex remembers where the surface was and only marches a short window.
+        // A miss falls back to the full ray, so the mesh still sits on the same hay.
+        if (inkTravel == null || inkTravel.Length != inkVertices.Length) inkTravel = new float[inkVertices.Length];
+        float limit = projectionDistance + Radius;
         for (int i=0;i<inkVertices.Length;i++)
         {
             var uv=inkUV[i];
             var plane=projectionCenter+Right*((uv.x-.5f)*Width)+projectionUp*((uv.y-.5f)*Height);
             var ray=new Ray(projectionEye,plane-projectionEye);
-            if (!inkHeap.Raycast(ray,projectionDistance+Radius,out var hit)) hit=plane;
+            Vector3 hit = default;
+            float travel = inkTravel[i];
+            bool found = travel > 0f && SnapInk(ray, travel, limit, out hit, out travel);
+            if (!found)
+            {
+                found = inkHeap.Raycast(ray, limit, out hit);
+                if (found) travel = Vector3.Distance(ray.origin, hit);
+            }
+            if (!found) hit = plane;
+            inkTravel[i] = found ? travel : 0f;
             inkVertices[i]=transform.InverseTransformPoint(hit-ray.direction*.65f);
         }
         inkMesh.vertices=inkVertices;
         inkMesh.RecalculateBounds();
+    }
+    bool SnapInk(Ray ray, float guess, float limit, out Vector3 hit, out float travel)
+    {
+        hit = default;
+        travel = guess;
+        Vector3 dir = ray.direction.normalized;
+        float start = Mathf.Max(0f, guess - 0.5f);
+        float end = Mathf.Min(limit, guess + 0.5f);
+        bool wasInside = inkHeap.InHay(ray.origin + dir * start);
+        for (float t = start + 0.1f; t <= end; t += 0.1f)
+        {
+            bool inside = inkHeap.InHay(ray.origin + dir * t);
+            if (inside && !wasInside)
+            {
+                float lo = t - 0.1f, hi = t;
+                for (int n = 0; n < 8; n++)
+                {
+                    float mid = (lo + hi) * 0.5f;
+                    if (inkHeap.InHay(ray.origin + dir * mid)) hi = mid;
+                    else lo = mid;
+                }
+                travel = hi;
+                hit = ray.origin + dir * hi;
+                return true;
+            }
+            wasInside = inside;
+        }
+        return false;
     }
     Vector3 projectionEye, projectionCenter, projectionUp, projectionForward;
     float projectionDistance;
