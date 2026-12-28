@@ -144,6 +144,8 @@ namespace NeedleInAHaystack.Gameplay
 
 		private GameObject chunkVisual;
 
+		private GameObject conveyorHiddenHayVisual;
+
 		private bool bundleCollisionConfigured;
 
 		private MaterialPropertyBlock appearanceBlock;
@@ -408,6 +410,98 @@ namespace NeedleInAHaystack.Gameplay
 
 		public override bool UsesHoldToCarryInput => false;
 
+		private const uint MachineHayThrowRpcId = 2936157207u;
+		private const float MachineHayChargeSeconds = 0.8f;
+		private readonly NetworkVariable<bool> machineHay = new NetworkVariable<bool>(false);
+		private float chargeStarted = -1f;
+		private float shoulderLiftStarted = float.NegativeInfinity;
+
+		internal bool IsThrowableHayBundle => (IsHayBale || IsHayChunk) && !IsNeedle && !IsFallenChunk && !IsFinishedProduct;
+
+		public override bool UsesChargedThrowInput => machineHay.Value ? !IsPackaged && !IsComposted : IsThrowableHayBundle;
+
+		internal void MarkMachineHayServer()
+		{
+			machineHay.Value = true;
+		}
+
+		public override void BeginChargedThrowOwner(HandheldItemController holder)
+		{
+			if (!holder.IsOwner || !IsHeldBy(holder.OwnerClientId, HoldingHand))
+			{
+				return;
+			}
+			chargeStarted = Time.unscaledTime;
+			BuriedFindPolishPresentation.SetWorldCarryThrowCharge(this, true, MachineHayChargeSeconds);
+		}
+
+		public override void ReleaseChargedThrowOwner(HandheldItemController holder)
+		{
+			if (!holder.IsOwner || chargeStarted < 0f)
+			{
+				return;
+			}
+			float charge = Mathf.Clamp01((Time.unscaledTime - chargeStarted) / MachineHayChargeSeconds);
+			CancelChargedThrowPresentationOwner(holder);
+			if (IsHeldBy(holder.OwnerClientId, HoldingHand))
+			{
+				ThrowMachineHayServerRpc(charge);
+			}
+		}
+
+		public override void CancelChargedThrowPresentationOwner(HandheldItemController holder)
+		{
+			if (chargeStarted >= 0f)
+			{
+				chargeStarted = -1f;
+				BuriedFindPolishPresentation.SetWorldCarryThrowCharge(this, false, MachineHayChargeSeconds);
+			}
+		}
+
+		[ServerRpc(RequireOwnership = false)]
+		private void ThrowMachineHayServerRpc(float charge, ServerRpcParams rpcParams = default)
+		{
+			if (NetworkManager == null || !NetworkManager.IsListening)
+			{
+				return;
+			}
+			if (__rpc_exec_stage != __RpcExecStage.Execute)
+			{
+				var writer = __beginSendServerRpc(MachineHayThrowRpcId, rpcParams, RpcDelivery.Reliable);
+				writer.WriteValueSafe(charge);
+				__endSendServerRpc(ref writer, MachineHayThrowRpcId, rpcParams, RpcDelivery.Reliable);
+				return;
+			}
+			__rpc_exec_stage = __RpcExecStage.Send;
+			if (!IsServer || !UsesChargedThrowInput || float.IsNaN(charge) || float.IsInfinity(charge) ||
+				!IsHeldBy(rpcParams.Receive.SenderClientId, HoldingHand) || !TryResolveHolder(out var holder) ||
+				!holder.TryGetViewPose(authoritativeServerPose: true, out var view) ||
+				!TryResolveHeldThrowPosition(holder, out var position, out var canThrow) ||
+				!TryVoluntaryDropServer(holder, HoldingHand, out _))
+			{
+				return;
+			}
+			SetServerPose(position, transform.rotation, dynamic: true);
+			if (canThrow)
+			{
+				float speed = Mathf.SmoothStep(4f, 14f, Mathf.Clamp01(charge));
+				WakeForToolServer(view.rotation * Vector3.forward * speed, Vector3.zero);
+			}
+		}
+
+		private static void HandleMachineHayThrowRpc(NetworkBehaviour target, FastBufferReader reader, __RpcParams rpcParams)
+		{
+			if (target.NetworkManager == null || !target.NetworkManager.IsListening)
+			{
+				return;
+			}
+			reader.ReadValueSafe(out float charge);
+			var pickup = (HayPiecePickup)target;
+			pickup.__rpc_exec_stage = __RpcExecStage.Execute;
+			pickup.ThrowMachineHayServerRpc(charge, rpcParams.Server);
+			pickup.__rpc_exec_stage = __RpcExecStage.Send;
+		}
+
 		public static Mesh LooseHayHeldMesh => HayStrandVisualResources.UnitStraw;
 
 		public bool IsToolHandful
@@ -606,7 +700,7 @@ namespace NeedleInAHaystack.Gameplay
 		{
 			get
 			{
-				if (!IsPlainHayBale && !shredderIntake.Value)
+				if ((!IsPlainHayBale || UsesChargedThrowInput) && !shredderIntake.Value)
 				{
 					return !IsSecuredInWheelbarrow;
 				}
@@ -1628,6 +1722,8 @@ namespace NeedleInAHaystack.Gameplay
 
 		public override void OnNetworkDespawn()
 		{
+			SetConveyorHiddenHayVisual(null);
+			CancelChargedThrowPresentationOwner(null);
 			if (base.IsServer)
 			{
 				ClearSecuredCargoStateServer();
@@ -2067,7 +2163,7 @@ namespace NeedleInAHaystack.Gameplay
 			{
 				return false;
 			}
-			if (IsPlainHayBale || IsFallenChunk)
+			if ((IsPlainHayBale && !UsesChargedThrowInput) || IsFallenChunk)
 			{
 				return false;
 			}
@@ -2123,6 +2219,7 @@ namespace NeedleInAHaystack.Gameplay
 
 		protected override void OnPickedUpServer(HandheldItemController holder, HandSide hand)
 		{
+			shoulderLiftStarted = Time.unscaledTime;
 			if (holder != null && CompetitiveRace.Active != null)
 			{
 				CompetitiveRace.Active.ForClient(holder.OwnerClientId)?.AdoptCompetitiveHay(this);
@@ -3270,8 +3367,31 @@ namespace NeedleInAHaystack.Gameplay
 			}
 		}
 
+		private void SetConveyorHiddenHayVisual(GameObject visual)
+		{
+			if (conveyorHiddenHayVisual != visual)
+			{
+				if (conveyorHiddenHayVisual != null &&
+					((conveyorHiddenHayVisual == chunkVisual && IsHayChunk && !IsFallenChunk) ||
+					(conveyorHiddenHayVisual == handfulVisual && IsHandful)))
+				{
+					conveyorHiddenHayVisual.SetActive(true);
+				}
+				conveyorHiddenHayVisual = visual;
+			}
+
+			if (visual != null && visual.activeSelf)
+			{
+				visual.SetActive(false);
+			}
+		}
+
 		protected override void UpdateItemPresentation()
 		{
+			if (chargeStarted >= 0f && !IsHeld)
+			{
+				CancelChargedThrowPresentationOwner(null);
+			}
 			UpdatePackageVisual();
 			UpdateCompostVisual();
 			if (appliedNeedleHayDisguise != NeedleHayDisguise)
@@ -3307,6 +3427,13 @@ namespace NeedleInAHaystack.Gameplay
 			}
 			base.UpdateItemPresentation();
 			RevealVisualOnceScaled();
+			GameObject beltHayVisual = null;
+			if (!IsHeld && !IsNeedle && !IsRare && !IsFinishedProduct &&
+				(base.IsServer ? ConveyorRider.IsRiding(base.Body) : ConveyorRideReplicaActive))
+			{
+				beltHayVisual = IsHayChunk && !IsFallenChunk ? chunkVisual : IsHandful ? handfulVisual : null;
+			}
+			SetConveyorHiddenHayVisual(beltHayVisual);
 			UpdateRareHayGlow();
 			if (UpdateLooseCleanupFadePresentation())
 			{
@@ -3324,7 +3451,7 @@ namespace NeedleInAHaystack.Gameplay
 			{
 				HayHeldPresentationProfile hayBale = HayHeldPresentationProfiles.HayBale;
 				RefreshHeldVisualScaleRuntime(hayBale.OwnerScale, hayBale.ObserverScale, Vector3.one, configuredHeldVisualScaleIsWorldSpace: false, hayBale.OwnerItemOffsetPosition, hayBale.OwnerItemOffsetEuler, hayBale.ObserverItemOffsetPosition, hayBale.ObserverItemOffsetEuler, hayBale.OwnerItemOffsetScale, hayBale.ObserverItemOffsetScale);
-				if (TryResolveHolder(out var holder) && !holder.IsOwner)
+				if (!IsThrowableHayBundle && TryResolveHolder(out var holder) && !holder.IsOwner)
 				{
 					Pose pose = HandheldItem.ApplyModelOnlyOffset(GetObserverPose(holder, hayBale, mirrorLooseHayHand: false), hayBale.ObserverItemOffsetPosition, hayBale.ObserverItemOffsetEuler, hayBale.ObserverScale);
 					base.VisualRoot.SetPositionAndRotation(pose.position, pose.rotation);
@@ -3630,7 +3757,7 @@ namespace NeedleInAHaystack.Gameplay
 
 		public override Vector3 GetReplicatedGripWorldPoint(HandSide hand)
 		{
-			if (IsMeshPiece || IsNeedle)
+			if (IsMeshPiece || IsNeedle || IsThrowableHayBundle)
 			{
 				return base.GetReplicatedGripWorldPoint(hand);
 			}
@@ -3662,7 +3789,7 @@ namespace NeedleInAHaystack.Gameplay
 
 		public override bool TryGetHeldPresentationFrame(HandheldItemController holder, bool firstPerson, out Quaternion frame)
 		{
-			if (IsMeshPiece || IsNeedle)
+			if (IsMeshPiece || IsNeedle || IsThrowableHayBundle)
 			{
 				return base.TryGetHeldPresentationFrame(holder, firstPerson, out frame);
 			}
@@ -3770,6 +3897,10 @@ namespace NeedleInAHaystack.Gameplay
 
 		public override Pose GetHeldPose(HandheldItemController holder, bool authoritativeServerPose)
 		{
+			if (IsThrowableHayBundle && holder != null && authoritativeServerPose)
+			{
+				return HayBundleShoulderPose(holder);
+			}
 			if (IsMeshPiece || IsNeedle)
 			{
 				return base.GetHeldPose(holder, authoritativeServerPose);
@@ -3852,8 +3983,19 @@ namespace NeedleInAHaystack.Gameplay
 			return new Pose(holder.transform.TransformPoint(position), holder.transform.rotation * rotation);
 		}
 
+		private Pose HayBundleShoulderPose(HandheldItemController holder)
+		{
+			Vector3 offset = IsHayBale ? new Vector3(.16f, .18f, 0f) : new Vector3(.09f, .1f, 0f);
+			return RightShoulderCarryPose(holder, shoulderLiftStarted, offset, 270f);
+		}
+
 		protected override bool TryGetFilmedObserverPose(HandheldItemController holder, out Pose pose)
 		{
+			if (IsThrowableHayBundle && holder != null)
+			{
+				pose = HayBundleShoulderPose(holder);
+				return true;
+			}
 			if (IsMeshPiece || IsNeedle)
 			{
 				return base.TryGetFilmedObserverPose(holder, out pose);
@@ -4508,6 +4650,9 @@ namespace NeedleInAHaystack.Gameplay
 			{
 				throw new Exception("HayPiecePickup.compostVisible cannot be null. All NetworkVariableBase instances must be initialized.");
 			}
+			machineHay.Initialize(this);
+			__nameNetworkVariable(machineHay, nameof(machineHay));
+			NetworkVariableFields.Add(machineHay);
 			compostVisible.Initialize(this);
 			__nameNetworkVariable(compostVisible, "compostVisible");
 			NetworkVariableFields.Add(compostVisible);
@@ -4649,6 +4794,7 @@ namespace NeedleInAHaystack.Gameplay
 
 		protected override void __initializeRpcs()
 		{
+			__registerRpc(MachineHayThrowRpcId, HandleMachineHayThrowRpc, nameof(ThrowMachineHayServerRpc), RpcInvokePermission.Everyone);
 			__registerRpc(1101375437u, __rpc_handler_1101375437, "PlayToolUnloadLandingEffectRpc", RpcInvokePermission.Server);
 			base.__initializeRpcs();
 		}

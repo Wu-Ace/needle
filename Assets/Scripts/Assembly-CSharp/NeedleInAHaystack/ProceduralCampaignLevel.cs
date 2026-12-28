@@ -182,6 +182,8 @@ namespace NeedleInAHaystack
 		[SerializeField]
 		private AudioSource ambientSource;
 
+		private AudioSource backgroundMusic;
+
 		[SerializeField]
 		private OutdoorWindField windField;
 
@@ -430,10 +432,33 @@ namespace NeedleInAHaystack
 		private void OnDisable()
 		{
 			UnsubscribeFromDirector();
+			if (backgroundMusic != null)
+			{
+				backgroundMusic.Stop();
+			}
 		}
 
 		private void Update()
 		{
+			if (Application.isPlaying && global::RecoveryArt.Ready && gameObject.scene.name != "NeedleInAHaystack")
+			{
+				if (backgroundMusic == null)
+				{
+					var musicObject = new GameObject("Farm background music");
+					musicObject.transform.SetParent(transform, false);
+					backgroundMusic = musicObject.AddComponent<AudioSource>();
+					backgroundMusic.playOnAwake = false;
+					backgroundMusic.loop = true;
+					backgroundMusic.ignoreListenerPause = true;
+					backgroundMusic.clip = global::RecoveryAudio.MenuTrack();
+				}
+
+				backgroundMusic.volume = MusicVolumePlayback.ResolveSourceVolume(0.55f);
+				if (backgroundMusic.clip != null)
+				{
+					StartLoopOnce(backgroundMusic);
+				}
+			}
 			TickAmbientWeatherCrossfade();
 			if (Application.isPlaying && HaystackDirector.TryFindActiveForScene(base.gameObject.scene, out var director))
 			{
@@ -690,6 +715,7 @@ namespace NeedleInAHaystack
 			ApplyCalmWindGlobals();
 			ConfigureFarmSky();
 			ConfigureAuthoredWorldEdgePresentation();
+			DistantFarmScenery.Add(terrain);
 			if (windField != null)
 			{
 				windField.ConfigureRuntime(enabled: false, new Vector3(windDirection.x, 0f, windDirection.y), 0f, new Vector3(224f, 48f, 224f));
@@ -728,7 +754,11 @@ namespace NeedleInAHaystack
 			{
 				int alphamapWidth = runtimeTerrainData.alphamapWidth;
 				int alphamapHeight = runtimeTerrainData.alphamapHeight;
-				float[,,] array2 = ((array.Length != 0) ? runtimeTerrainData.GetAlphamaps(0, 0, alphamapWidth, alphamapHeight) : null);
+				// The replacement winter path regenerates all layer weights. Avoid holding both
+				// the original and expanded full-resolution maps through the scene transition.
+				bool repaint = Application.isPlaying && RecoveryLandscape.RepaintsWinterGround(terrain);
+				float[,,] array2 = array.Length != 0 && !repaint
+					? runtimeTerrainData.GetAlphamaps(0, 0, alphamapWidth, alphamapHeight) : null;
 				TerrainLayer[] array3 = new TerrainLayer[array.Length + 1];
 				Array.Copy(array, array3, array.Length);
 				TerrainLayer terrainLayer = UnityEngine.Object.Instantiate(sandPourLayer);

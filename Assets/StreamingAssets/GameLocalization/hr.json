@@ -1,4 +1,8 @@
 {
+  "Gift panel": "Ploča s darovima",
+  "Likes / comments progress": "Napredak lajkova i komentara",
+  "Audience HUD on": "Uključeno",
+  "Audience HUD off": "Isključeno",
   "{0:0}s": "{0:0} s",
   "{0:0}m {1:00}s": "{0:0} min {1:00} s",
   "{0:0}h {1:0}m {2:00}s": "{0:0} h {1:0} min {2:00} s",

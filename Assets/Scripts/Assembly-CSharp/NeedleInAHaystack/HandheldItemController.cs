@@ -112,7 +112,7 @@ namespace NeedleInAHaystack
 				}
 				if (hoveredPickupItem != null && hoveredPickupItem.IsWorldPickup)
 				{
-					if (hoveredPickupItem is HayPiecePickup)
+					if (hoveredPickupItem is HayPiecePickup { UsesChargedThrowInput: false })
 					{
 						return string.Empty;
 					}
@@ -405,6 +405,10 @@ namespace NeedleInAHaystack
 				return false;
 			}
 			HandheldItem handheldItem = GetHeldItem(HandSide.Right) ?? GetHeldItem(HandSide.Left);
+			if (handheldItem == null || !handheldItem.UsesChargedThrowInput)
+			{
+				handheldItem = GetHeldItem(HandSide.Left);
+			}
 			if (handheldItem == null || !handheldItem.UsesChargedThrowInput)
 			{
 				return false;
@@ -711,7 +715,7 @@ namespace NeedleInAHaystack
 			{
 				return wrappedPackageFindItemBase.TryInteractOwner(this);
 			}
-			if (hoveredPickupItem != null && hoveredPickupItem.IsWorldPickup && !(hoveredPickupItem is HayPiecePickup))
+			if (hoveredPickupItem != null && hoveredPickupItem.IsWorldPickup && !(hoveredPickupItem is HayPiecePickup { UsesChargedThrowInput: false }))
 			{
 				if (!(hoveredPickupItem is BuriedFindItem) && !CanOwnerReserveHandsFor(hoveredPickupItem))
 				{

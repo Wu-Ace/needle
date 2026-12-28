@@ -12,7 +12,7 @@ public sealed class RecoveryStrawAscension : MonoBehaviour
     const float Duration = 6.5f;
     const float HoldDuration = 5f;
     const int Count = 12000;
-    const int LiftLanes = 5200;
+    const int LiftLanes = 960;
     const float LiftFlight = .96f;
     const float EndTime = Duration + HoldDuration;
     const int PortraitCount = 6700;
@@ -33,12 +33,13 @@ public sealed class RecoveryStrawAscension : MonoBehaviour
     readonly Queue<Send> queue = new Queue<Send>();
     readonly Strand[] strands = new Strand[Count];
     readonly ParticleSystem.Particle[] particles = new ParticleSystem.Particle[Count + LiftLanes];
+    readonly ParticleSystem.Particle[] formedStraw = new ParticleSystem.Particle[PortraitCount + NameCount];
     internal int VisibleLiftBundles { get; private set; }
     Send active;
     Camera shotCamera;
     Vector3 center, viewPosition, savedPosition;
     Quaternion viewRotation, savedRotation;
-    float size, heading, time, lens, savedLens, savedNear;
+    float size, heading, time, lens, savedLens, savedNear, savedFar;
     float holdStarted;
     const float StillStart = 2.88f;
     const float NameReveal = 3.10f;
@@ -56,6 +57,8 @@ public sealed class RecoveryStrawAscension : MonoBehaviour
     int savedMask, firstPersonMask;
     bool applied;
     bool portraitCameraLocked;
+    Vector3 portraitEye;
+    Quaternion portraitLook;
 
 
     internal static PhysicsPlayerController SkyViewer { get; private set; }
@@ -96,8 +99,12 @@ public sealed class RecoveryStrawAscension : MonoBehaviour
     GameObject filmCanvas;
     Texture2D flashFrame;
     float filmDeadline, dissolveAt;
+#if UNITY_EDITOR
+    int sampledFrames, slowFrames;
+    double longestFrame, longestStraw, longestClear;
+#endif
     const float PortraitFormed = 4.85f;
-    const float CleanPortraitSeconds = 2f;
+    const float CleanPortraitSeconds = 1f;
     const float HudFadeSeconds = .8f;
     float portraitFormedAt = -1f;
     internal static float HudOpacity { get; private set; } = 1f;
@@ -153,8 +160,8 @@ public sealed class RecoveryStrawAscension : MonoBehaviour
             flashFrame.LoadImage(System.IO.File.ReadAllBytes(still));
         }
         dissolveAt = -1;
-        filmDeadline = Time.unscaledTime + 15;
-        intro.Play();
+        filmDeadline = Time.time + 15;
+        GameplayBackgroundMusic.PlayVideo(intro);
     }
 
     void IntroFailed(UnityEngine.Video.VideoPlayer player, string reason)
@@ -168,7 +175,7 @@ public sealed class RecoveryStrawAscension : MonoBehaviour
         if (!intro || dissolveAt >= 0) return;
         Debug.Log("[StrawAscension] film handoff frame=" + player.frame);
         PlayRevealImpact();
-        dissolveAt = Time.unscaledTime;
+        dissolveAt = Time.time;
         time = 2.45f;
         if (flashFrame) filmImage.texture = flashFrame;
     }
@@ -182,12 +189,18 @@ public sealed class RecoveryStrawAscension : MonoBehaviour
                 filmImage.texture = intro.texture;
                 filmImage.enabled = true;
             }
-            if (Time.unscaledTime < filmDeadline) return true;
+            if (Time.time < filmDeadline) return true;
             BeginDissolve(intro);
         }
-        float blend = Mathf.Clamp01((Time.unscaledTime - dissolveAt) / .78f);
+        if (!filmImage.enabled && !intro.isPlaying) return false;
+        float blend = Mathf.Clamp01((Time.time - dissolveAt) / .78f);
         filmImage.color = new Color(1,1,1,1-Ease(blend));
-        if (blend >= 1) CloseIntro();
+        if (blend >= 1)
+        {
+            // Release the decoder in Finish, outside the visible transition.
+            filmImage.enabled = false;
+            if (intro.isPlaying) intro.Pause();
+        }
         return false;
     }
 
@@ -196,7 +209,7 @@ public sealed class RecoveryStrawAscension : MonoBehaviour
         if (intro) {
             intro.loopPointReached -= BeginDissolve;
             intro.errorReceived -= IntroFailed;
-            intro.Stop();
+            GameplayBackgroundMusic.StopVideo(intro);
             Destroy(intro);
             intro = null;
         }
@@ -227,11 +240,14 @@ public sealed class RecoveryStrawAscension : MonoBehaviour
         camera.transform.GetPositionAndRotation(out savedPosition, out savedRotation);
         savedLens = camera.fieldOfView;
         savedNear = camera.nearClipPlane;
+        savedFar = camera.farClipPlane;
         savedMask = camera.cullingMask;
         applied = true;
         camera.transform.SetPositionAndRotation(viewPosition, viewRotation);
         camera.fieldOfView = lens;
         camera.nearClipPlane = Mathf.Min(savedNear, .12f);
+        camera.farClipPlane = Mathf.Max(savedFar,
+            Mathf.Max(Vector3.Distance(viewPosition, center), Vector3.Distance(viewPosition, sculptureCenter)) + size * 5f);
         camera.cullingMask &= ~firstPersonMask;
     }
 
@@ -248,6 +264,7 @@ public sealed class RecoveryStrawAscension : MonoBehaviour
         shotCamera.transform.SetPositionAndRotation(savedPosition, savedRotation);
         shotCamera.fieldOfView = savedLens;
         shotCamera.nearClipPlane = savedNear;
+        shotCamera.farClipPlane = savedFar;
         shotCamera.cullingMask = savedMask;
     }
 
@@ -256,6 +273,12 @@ public sealed class RecoveryStrawAscension : MonoBehaviour
 
     void Finish(bool fadeDaylight = false)
     {
+#if UNITY_EDITOR
+        if (sampledFrames > 0)
+            Debug.Log($"[StrawAscension] frames={sampledFrames} over50ms={slowFrames} worstFrameMs={longestFrame:F1} worstStrawMs={longestStraw:F1} worstClearMs={longestClear:F1}");
+        sampledFrames = slowFrames = 0;
+        longestFrame = longestStraw = longestClear = 0;
+#endif
         RestoreCamera();
         CloseIntro();
         if(sunburst) sunburst.gameObject.SetActive(false);
@@ -307,9 +330,10 @@ public sealed class RecoveryStrawAscension : MonoBehaviour
         }
         var camera = Camera.main;
         if (Playing && (!Valid(active) || !camera || UsesCinematicCamera && camera != shotCamera)) Finish();
-        if (Holding && Time.unscaledTime - holdStarted >= HoldDuration)
+        if (Holding && Time.time - holdStarted >= HoldDuration)
         {
             clearedHay += active.Pile.ClearAscensionLayersWithinLimit(clearLayers, ref nextClearLayer, clearTarget - clearedHay, clearTarget - clearedHay);
+            clearedHay += active.Pile.ClearEngravingHayServer(clearTarget - clearedHay);
             active.Sender.Removed = clearedHay;
             Finish(fadeDaylight: true);
             Debug.Log("[StrawAscension] progressively cleared " + clearedHay + " hay");
@@ -325,14 +349,14 @@ public sealed class RecoveryStrawAscension : MonoBehaviour
         if (WaitForIntro()) return;
         if (!Holding)
         {
-            float next = Mathf.Min(Duration, time + Mathf.Min(Time.unscaledDeltaTime, .10f));
+            float next = Mathf.Min(Duration, time + Mathf.Min(Time.deltaTime, .10f));
             if (next >= PortraitFormed) {
                 if (portraitFormedAt < 0)
                 {
-                    portraitFormedAt = Time.unscaledTime;
+                    portraitFormedAt = Time.time;
                     if (active.Viewers) active.Viewers.Present(GiftName,active.Sender,EndTime+CleanPortraitSeconds+HudFadeSeconds,null);
                 }
-                float fadeAge = Time.unscaledTime - portraitFormedAt - CleanPortraitSeconds;
+                float fadeAge = Time.time - portraitFormedAt - CleanPortraitSeconds;
                 HudOpacity = Mathf.SmoothStep(0, 1, Mathf.Clamp01(fadeAge / HudFadeSeconds));
                 CoversHud = fadeAge <= 0;
                 if (fadeAge < HudFadeSeconds) next = PortraitFormed;
@@ -342,37 +366,69 @@ public sealed class RecoveryStrawAscension : MonoBehaviour
             FrameCamera(camera);
             if (Holding)
             {
-                holdStarted = Time.unscaledTime;
+                holdStarted = Time.time;
                 HideHud = false;
             }
         }
-        float elapsed = Holding ? Duration + Time.unscaledTime - holdStarted : time;
-        float clearProgress = Mathf.Clamp01((elapsed - NameReveal) / (EndTime - NameReveal));
-        if (clearProgress - lastClearProgress >= .012f)
+        float elapsed = Holding ? Duration + Time.time - holdStarted : time;
+        if (portraitFormedAt >= 0 && active.Player)
+        {
+            float progress = Mathf.Clamp01((Time.time - portraitFormedAt - CleanPortraitSeconds) / 3f);
+            if (progress > 0)
+            {
+                Vector3 eye = camera.transform.position;
+                active.Player.FaceAscensionPortrait(sculptureCenter - eye);
+                float blend = Mathf.SmoothStep(0f, 1f, progress);
+                viewPosition = Vector3.Lerp(portraitEye, eye, blend);
+                viewRotation = Quaternion.Slerp(portraitLook, Quaternion.LookRotation(sculptureCenter - viewPosition), blend);
+                lens = Mathf.Lerp(52f, camera.fieldOfView, blend);
+            }
+        }
+#if UNITY_EDITOR
+        double frameMs = Time.deltaTime * 1000;
+        sampledFrames++;
+        if (frameMs > 50) slowFrames++;
+        longestFrame = Math.Max(longestFrame, frameMs);
+        double beforeStraw = Time.realtimeSinceStartupAsDouble;
+#endif
+        FrameStraw(elapsed);
+#if UNITY_EDITOR
+        double beforeClear = Time.realtimeSinceStartupAsDouble;
+        longestStraw = Math.Max(longestStraw, (beforeClear - beforeStraw) * 1000);
+#endif
+        float clearProgress = PullbackProgress(elapsed);
+        // Spread layer work across frames. Bulk-only updates still scan the whole heightfield.
+        float clearStep = nextClearLayer < clearLayers.Count ? .002f : .012f;
+        if (clearProgress - lastClearProgress >= clearStep)
         {
             long scheduled = (long)(clearTarget * (double)clearProgress);
             long removed = active.Pile.ClearAscensionLayersWithinLimit(clearLayers, ref nextClearLayer, scheduled - clearedHay, clearTarget - clearedHay);
+            if (removed < scheduled - clearedHay && nextClearLayer >= clearLayers.Count)
+                removed += active.Pile.ClearEngravingHayServer(scheduled - clearedHay - removed);
             clearedHay += removed;
             active.Sender.Removed = clearedHay;
             lastClearProgress = clearProgress;
         }
+#if UNITY_EDITOR
+        longestClear = Math.Max(longestClear, (Time.realtimeSinceStartupAsDouble - beforeClear) * 1000);
+#endif
         FrameSound();
     }
 
     void FacePortraitToCamera(ScriptableRenderContext context, Camera camera)
     {
         if (!Playing || camera != shotCamera || (intro && dissolveAt < 0f)) return;
-        float elapsed = Holding ? Duration + Time.unscaledTime - holdStarted : time;
+        float elapsed = Holding ? Duration + Time.time - holdStarted : time;
         sunburst.gameObject.SetActive(time > 3.5f);
         sunburst.localScale = Vector3.one * sculptureRadius * Ease((time-3.5f)/1.35f);
         sunburst.SetPositionAndRotation(sculptureCenter, sculptureRotation);
-        FrameStraw(elapsed);
         FrameLighting(elapsed);
 
     }
 
     void StartShot(Send send, Camera camera)
     {
+        Array.Clear(formedStraw, 0, formedStraw.Length);
         Build();
         active = send;
         CameraActive = true;
@@ -401,7 +457,7 @@ public sealed class RecoveryStrawAscension : MonoBehaviour
         sculptureRadius = size * .72f;
         viewingHeight = center.y + send.Pile.DomeHeight;
         if (send.Pile.PhysicsHay != null)
-            viewingHeight = Mathf.Max(viewingHeight, send.Pile.PhysicsHay.SurfaceHeight(center));
+            viewingHeight = Mathf.Max(viewingHeight, send.Pile.PhysicsHay.HighestSurfaceHeight());
         var lettering = send.Pile.GetComponent<RecoveryHayEngraving>();
         if (!lettering) lettering = send.Pile.gameObject.AddComponent<RecoveryHayEngraving>();
         namePixels.Clear();
@@ -497,7 +553,7 @@ public sealed class RecoveryStrawAscension : MonoBehaviour
         Vector3 towardPlayer = new Vector3(Mathf.Sin(heading), 0, Mathf.Cos(heading));
         float height=Mathf.Max(3,active.Pile.DomeHeight);
         sculptureCenter=center;
-        sculptureCenter.y=Mathf.Max(viewingHeight,center.y+height)+sculptureRadius*2.05f;
+        sculptureCenter.y=Mathf.Max(viewingHeight,center.y+height)+sculptureRadius*2.05f+2f;
         sculptureRotation=Quaternion.LookRotation(-towardPlayer,Vector3.up);
         if(!sunburst) BuildSunburst();
         sunburst.gameObject.SetActive(time>3.5f);
@@ -514,14 +570,16 @@ public sealed class RecoveryStrawAscension : MonoBehaviour
         if (time < .83f)
         {
             float p = Ease(time / .83f);
+            height = Mathf.Max(height, viewingHeight - center.y);
             viewPosition = Orbit(heading - .48f + p * .42f, size * (1.40f - .21f * p), height + 4f + p * 1.6f);
-            target = center + Vector3.up * (height * .57f);
+            target = center + Vector3.up * (active.Pile.UsesPhysicsPile ? height : height * .57f);
             lens = Mathf.Lerp(63, 47, p);
             roll = Mathf.Lerp(-8, 4, p);
         }
         else if (time < 2.45f)
         {
             float p = Ease((time - .83f) / 1.62f);
+            height = Mathf.Max(height, viewingHeight - center.y);
             viewPosition = Orbit(heading + .17f + p * .68f, size * (1.5f + p * .42f), height + size * (.22f + 1.37f * p));
             target = center + Vector3.up * (height + size * (.12f + p * .55f));
             lens = 48 + p * 5;
@@ -539,9 +597,10 @@ public sealed class RecoveryStrawAscension : MonoBehaviour
             Vector3 eye = camera.transform.position;
             Vector3 outward = Vector3.ProjectOnPlane(eye - center, Vector3.up).normalized;
             if (outward.sqrMagnitude < .5f) outward = sculptureRotation * Vector3.back;
-            float rise = target.y - eye.y;
+            float eyeHeight = Mathf.Max(eye.y, viewingHeight + 2f);
+            float rise = target.y - eyeHeight;
             float setback = Mathf.Sqrt(Mathf.Max(0f, distance * distance - rise * rise));
-            viewPosition = new Vector3(center.x, eye.y, center.z) + outward *
+            viewPosition = new Vector3(center.x, eyeHeight, center.z) + outward *
                 Mathf.Max(setback, Mathf.Abs(rise) * 1.55f);
             roll = 0f;
         }
@@ -559,6 +618,8 @@ public sealed class RecoveryStrawAscension : MonoBehaviour
             target = sculptureCenter - sculptureRotation * Vector3.up * (.40f * sculptureRadius);
             viewRotation = Quaternion.LookRotation(target - viewPosition, Vector3.up);
             portraitCameraLocked = true;
+            portraitEye = viewPosition;
+            portraitLook = viewRotation;
         }
         
     }
@@ -585,26 +646,30 @@ public sealed class RecoveryStrawAscension : MonoBehaviour
         main.playOnAwake = false;
         main.simulationSpace = ParticleSystemSimulationSpace.World;
         main.maxParticles = particles.Length;
+        main.cullingMode = ParticleSystemCullingMode.AlwaysSimulate;
         main.startRotation3D = true;
         var emission = system.emission;
         emission.enabled = false;
-        mesh = RecoveryDroneSuction.BuildHandful();
+        system.Play(false);
+        material = new Material(Shader.Find("Universal Render Pipeline/Particles/Unlit") ?? Shader.Find("Sprites/Default"));
+        bool twoSided = material.HasProperty("_Cull");
+        if (twoSided) material.SetFloat("_Cull", (float)CullMode.Off);
+        mesh = RecoveryDroneSuction.BuildHandful(includeBackFaces: !twoSided);
         var colors = new Color32[mesh.vertexCount];
         for (int i = 0; i < colors.Length; i++) colors[i] = new Color32(255,255,255,255);
         mesh.colors32 = colors;
-        material = new Material(Shader.Find("Universal Render Pipeline/Particles/Unlit") ?? Shader.Find("Sprites/Default"));
         var renderer = system.GetComponent<ParticleSystemRenderer>();
         renderer.renderMode = ParticleSystemRenderMode.Mesh;
-        // Four spaced tufts travel on each flight path. The settled portrait uses the original mesh.
-        var tufts = new CombineInstance[4];
+        // Eight spaced tufts travel on each flight path. The settled portrait uses the original mesh.
+        var tufts = new CombineInstance[8];
         for (int i = 0; i < tufts.Length; i++)
         {
             float angle = i * 137.5f;
-            Vector3 offset = Quaternion.Euler(0, angle, 0) * Vector3.right * (.68f + .23f*i);
-            offset.y = (i - 1.5f) * .47f;
+            Vector3 offset = Quaternion.Euler(0, angle, 0) * Vector3.right * (.68f + .115f*i);
+            offset.y = (i - 3.5f) * .235f;
             tufts[i] = new CombineInstance { mesh = mesh, transform = Matrix4x4.TRS(offset,Quaternion.Euler(i*13f,angle,i*19f),Vector3.one) };
         }
-        flyingMesh = new Mesh { name = "Four airborne straw tufts" };
+        flyingMesh = new Mesh { name = "Eight airborne straw tufts" };
         flyingMesh.CombineMeshes(tufts);
         renderer.SetMeshes(new[] { mesh, flyingMesh });
         renderer.sharedMaterial = material;
@@ -750,6 +815,7 @@ public sealed class RecoveryStrawAscension : MonoBehaviour
             nextAvatarRow = end;
             if (end < n) return;
             avatarPixels = pendingPixels;
+            Array.Clear(formedStraw, 0, PortraitCount);
             pendingPixels = null;
             if (avatarSprite) Destroy(avatarSprite);
             if (avatarRelief) Destroy(avatarRelief);
@@ -810,15 +876,24 @@ public sealed class RecoveryStrawAscension : MonoBehaviour
             if (pixels[i].a < 32 || pixels[i*AvatarResolution].a < 32) { transparentAvatar = true; break; }
     }
     readonly HayVisualBudget.Flights visualFlights = new();
+    float PullbackProgress(float elapsed)
+    {
+        if (portraitFormedAt < 0) return 0;
+        float pause = Mathf.Min(CleanPortraitSeconds + HudFadeSeconds, Time.time - portraitFormedAt);
+        return Mathf.Clamp01((elapsed + pause - PortraitFormed - CleanPortraitSeconds) /
+            (EndTime + HudFadeSeconds - PortraitFormed));
+    }
+
     void FrameStraw(float elapsed)
     {
         float release = Ease((time - 4.98f) / 1.35f);
         float height = Mathf.Max(3, active.Pile.DomeHeight);
 
+        var heap = active.Pile.PhysicsHay;
         visualFlights.Begin(this);
         int visible = 0;
-        float motionTime = time - Mathf.Min(NameReveal-StillStart,Mathf.Max(0,time-StillStart)) *
-            (1-Ease((time-NameReveal)/.75f));
+        float pullback = PullbackProgress(elapsed);
+        float motionTime = time;
         const int portraitStride = 1;
         for (int i = 0; i < Count; i = i < PortraitCount ? Mathf.Min(i + portraitStride, PortraitCount) : i + 10)
         {
@@ -826,13 +901,30 @@ public sealed class RecoveryStrawAscension : MonoBehaviour
             bool portrait = i < PortraitCount;
             bool letters = i >= PortraitCount && i < PortraitCount + NameCount && namePixels.Count > 0;
             if (time < .14f + s.Delay || (!portrait && !letters && release >= 1)) continue;
-            bool settledPortrait = portrait && motionTime >= 2.97f + s.Delay * .64f && elapsed < EndTime - 1.05f + s.Delay * .58f;
-            if (!settledPortrait && (portrait && i % 6 != 0 || !visualFlights.Show(i))) continue;
+            bool settledPortrait = portrait && motionTime >= 2.97f + s.Delay * .64f;
+            bool guaranteedFlight = portrait ? i % 24 == 0 : (i - PortraitCount) % 20 == 0;
+            if (!settledPortrait && !guaranteedFlight && (portrait && i % 6 != 0 || !visualFlights.Show(i))) continue;
+            float depart = Mathf.Clamp01((pullback - s.Spin * .9f) / .1f);
+            if ((portrait || letters) && depart >= 1f) continue;
+            if ((portrait || letters) && formedStraw[i].startLifetime > 0)
+            {
+                var formed = formedStraw[i];
+                if (depart > 0)
+                {
+                    float drift = depart * depart * size;
+                    formed.position += new Vector3(Mathf.Cos(s.Angle)*drift*.43f, drift*(.9f+s.Spin), Mathf.Sin(s.Angle)*drift*.43f);
+                    formed.startSize *= 1-Ease((depart-.42f)/.58f);
+                }
+                particles[visible++] = formed;
+                continue;
+            }
             float lift = Ease((time - .14f - s.Delay) / 1.57f);
             float angle = s.Angle + lift * (4.6f + s.Spin * 4.2f) + motionTime * s.Spin * .55f;
             float R = Mathf.Lerp(size * s.Radius * .97f, size * (.22f + s.Radius * .74f), lift);
             float baseHeight = height * Mathf.Sqrt(1 - .94f * s.Radius * s.Radius);
             Vector3 spiral = Orbit(angle, R, baseHeight + lift * size * (.36f + s.Spin * 1.46f));
+            if (heap != null && !settledPortrait && !(letters && time >= NameReveal))
+                spiral.y = Mathf.Max(spiral.y, heap.SurfaceHeight(spiral) + .6f + lift * size * .75f);
             float bind = 0;
             Vector3 position = spiral;
             float particleSize = s.Size * (.52f + .22f * s.Spin);
@@ -875,8 +967,6 @@ public sealed class RecoveryStrawAscension : MonoBehaviour
                 if (portrait && avatarPixels != null && avatarPoints.Count > 0) packedSize *= .82f;
                 particleSize = Mathf.Lerp(particleSize, sculptureRadius * packedSize, bind);
                 color = Color.Lerp(gold,targetColor,bind);
-                float depart = Mathf.Clamp01((elapsed - (EndTime - 1.05f) - s.Delay*.58f) / (.59f + s.Spin*.07f));
-                if (depart >= 1f) continue;
                 float drift = depart * depart * size;
                 position += new Vector3(Mathf.Cos(s.Angle)*drift*.43f, drift*(.9f+s.Spin), Mathf.Sin(s.Angle)*drift*.43f);
                 particleSize *= 1-Ease((depart-.42f)/.58f);
@@ -895,35 +985,53 @@ public sealed class RecoveryStrawAscension : MonoBehaviour
                     (sculptureRotation * Quaternion.Euler(0,0,s.Spin*360)).eulerAngles,bind)
             };
             particles[visible-1].SetMeshIndex(bind < .35f + .6f*s.Spin ? 1 : 0);
+            if (bind >= 1f && depart == 0 && portraitCameraLocked)
+                formedStraw[i] = particles[visible-1];
         }
         int baseCount = visible;
-        if (clearedHay > 0)
+        const float liftStart = 2.45f;
+        if (elapsed >= liftStart)
         {
-            for (int i = 0; i < LiftLanes; i += 4)
+            // Keep the airborne straw moving while the portrait timeline pauses for the HUD.
+            const float portraitPause = CleanPortraitSeconds + HudFadeSeconds;
+            float liftElapsed = elapsed + (portraitFormedAt < 0 ? 0 :
+                Mathf.Min(portraitPause, Time.time - portraitFormedAt));
+            float liftEnd = EndTime + portraitPause;
+            float pullbackStart = PortraitFormed + CleanPortraitSeconds;
+            for (int i = 0; i < LiftLanes; i++)
             {
-                var lane = strands[i];
-                float interval = 1.58f + lane.Spin*.42f;
-                float clock = elapsed - NameReveal - lane.Radius*interval;
-                if (clock < 0) continue;
+                const float interval = LiftFlight;
+                float phase = (i + .5f) / LiftLanes * interval;
+                float clock = liftElapsed - liftStart + phase;
                 int cycle = Mathf.FloorToInt(clock / interval);
                 var straw = strands[(i + cycle * 2927) % Count];
-                float birth = NameReveal + lane.Radius*interval + cycle*interval;
-                float cutoff = EndTime - LiftFlight;
-                float density = 1 - Ease((birth-cutoff+1.8f)/1.8f);
-                float flight = (elapsed - birth) / LiftFlight;
-                if (birth >= cutoff || lane.Delay/.63f >= density || flight >= 1) continue;
-                if (!visualFlights.Show(Count+i,cycle)) continue;
+                float birth = liftStart - phase + cycle*interval;
+                // Spread the last flights across the pullback, independently of flight phase.
+                float rank = ((i * 397) % LiftLanes) / (LiftLanes - 1f);
+                float laneEnd = Mathf.Lerp(pullbackStart + LiftFlight, liftEnd, rank);
+                if (liftElapsed >= laneEnd) continue;
+                float flight = (liftElapsed - birth) / LiftFlight;
                 float raise = (Mathf.Pow(flight,.72f) + flight) * .5f;
                 float contraction = active.Pile.UsesPhysicsPile ? 1f : Mathf.Lerp(1f,.80f,lastClearProgress);
                 float radius = size * (.12f + straw.Radius * .82f) * contraction;
                 float surface = height * Mathf.Sqrt(1 - .91f * straw.Radius * straw.Radius) *
-                    (1 - .31f * Mathf.Clamp01((birth-NameReveal)/(EndTime-NameReveal)));
+                    (1 - .31f * Mathf.Clamp01((birth-NameReveal)/(liftEnd-NameReveal)));
                 Vector3 position = Orbit(straw.Angle + flight * (.26f + straw.Spin * .67f),
                     radius + raise * size * .35f, surface + raise * size * (.95f + straw.Spin * 1.04f));
+                if (heap != null && flight < .48f)
+                    position.y = Mathf.Max(position.y, heap.SurfaceHeight(position) + .6f + raise * size);
+                // Carry the rising bundles into the portrait camera's framing before they fade.
+                float side = Mathf.Cos(straw.Angle);
+                Vector3 framed = sculptureCenter + sculptureRotation * new Vector3(
+                    side * sculptureRadius * 1.12f,
+                    Mathf.Lerp(-1.65f, .85f, flight) * sculptureRadius,
+                    -.12f * sculptureRadius);
+                position = Vector3.Lerp(position, framed, Ease(flight / .48f));
                 float dissolve = 1 - Ease((flight - .62f) / .38f);
+                dissolve *= Ease((laneEnd - liftElapsed) / LiftFlight);
                 particles[visible++] = new ParticleSystem.Particle {
                     position = position, startLifetime = 10, remainingLifetime = 10,
-                    startSize = (.55f + straw.Size * .48f) * dissolve,
+                    startSize = Mathf.Max(.55f + straw.Size * .48f, sculptureRadius * .065f) * dissolve,
                     startColor = Color.Lerp(new Color(.87f,.48f,.10f),new Color(1,.85f,.47f),straw.Spin),
                     rotation3D = new Vector3(80 + straw.Spin * 55, straw.Angle * Mathf.Rad2Deg, flight * 220)
                 };

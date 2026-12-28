@@ -14,44 +14,25 @@ namespace NeedleInAHaystack
         private bool stormActive;
         private Texture2D panorama;
         private Material cameraSky;
-        private Texture2D cameraTexture;
         private Skybox cameraBox;
         private Material oldMaterial;
         private bool addedBox, oldEnabled;
-        private static readonly Color[] Colors = {
-            new Color(.34f,.65f,.98f), new Color(.22f,.80f,.82f),
-            new Color(.68f,.54f,.92f), new Color(.99f,.79f,.23f),
-            new Color(.98f,.57f,.37f), new Color(.89f,.53f,.72f),
-            new Color(.44f,.81f,.63f), new Color(.49f,.55f,.91f)
-        };
-        internal static int PaletteCount => Colors.Length;
-        private static float Luma(Color c) => .2126f*c.r + .7152f*c.g + .0722f*c.b;
+        private static readonly string[] DaySkyNames = { "skybox-day", "skybox-morning", "skybox-alien" };
+        internal static int PaletteCount => DaySkyNames.Length;
 
         private void SetPalette(int index)
         {
-            if (!cameraSky) cameraSky = new Material(sky);
-            if (!cameraTexture) cameraTexture = Instantiate(panorama);
-            Color[] pixels = panorama.GetPixels();
-            Color hue = Colors[index].linear;
-            float hueLuma = Luma(hue);
-            for (int i = 0; i < pixels.Length; i++)
+            string name = DaySkyNames[index];
+            var texture = Resources.Load<Texture2D>("KenneyFarmSkies/" + name);
+            if (!texture)
             {
-                Color original = pixels[i];
-                float lum = Luma(original.linear);
-                Color chroma = hue - new Color(hueLuma,hueLuma,hueLuma);
-                float strength = Mathf.Clamp01((original.maxColorComponent - Mathf.Min(original.r, Mathf.Min(original.g,original.b))) * 3f);
-                for (int channel = 0; channel < 3; channel++)
-                {
-                    float c = chroma[channel];
-                    if (c > 0) strength = Mathf.Min(strength,(1f-lum)/c);
-                    if (c < 0) strength = Mathf.Min(strength,-lum/c);
-                }
-                strength *= .65f;
-                pixels[i] = new Color(lum+chroma.r*strength,lum+chroma.g*strength,lum+chroma.b*strength).gamma;
+                Debug.LogError("[IndependentFarmSky] Missing daytime sky texture: " + name);
+                return;
             }
-            cameraTexture.SetPixels(pixels);
-            cameraTexture.Apply();
-            cameraSky.SetTexture("_MainTex",cameraTexture);
+
+            if (!cameraSky) cameraSky = new Material(sky);
+            cameraSky.SetTexture("_MainTex", texture);
+            Debug.Log("[IndependentFarmSky] Selected daytime sky: " + name);
         }
 
         private void LateUpdate()
@@ -193,7 +174,6 @@ namespace NeedleInAHaystack
                 RenderSettings.skybox = previousSky;
             ReleaseCamera();
             Destroy(cameraSky);
-            Destroy(cameraTexture);
             Destroy(sky);
             Destroy(panorama);
         }

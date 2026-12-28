@@ -73,25 +73,34 @@ namespace NeedleInAHaystack.Gameplay
                     visual.position=Vector3.Lerp(at,from,t)+Vector3.up*(.2f*Mathf.Sin(Mathf.PI*t));yield return null;
                 }
                 var capsule=player.GetComponent<CapsuleCollider>();
-                for(float t=0;t<1;t+=Time.deltaTime){
+                for(float t=0;t<4f;t+=Time.deltaTime){
                     if(!player||generation!=GiftPileGeneration||IsVictory){Destroy(visual.gameObject);yield break;}
                     var feet=player.transform.position;
                     var delta=Vector3.ProjectOnPlane(feet-visual.position,Vector3.up);
                     if(delta.sqrMagnitude>.001f)dir=delta.normalized;
                     visual.rotation=Quaternion.LookRotation(dir);
-                    var next=Vector3.MoveTowards(visual.position,feet,Time.deltaTime*14);
+                    var gap=feet-visual.position;
+                    float speed=14f;
+                    if(Mathf.Abs(gap.y)>.65f || visual.position.y>at.y+.65f){
+                        float targetSpeed=player.Body ? player.Body.linearVelocity.magnitude : 0f;
+                        speed=Mathf.Max(speed,targetSpeed+10f+gap.magnitude*3f);
+                        float pitch=Mathf.Clamp(Mathf.Atan2(gap.y,delta.magnitude)*Mathf.Rad2Deg,-40f,40f);
+                        visual.rotation*=Quaternion.Euler(-pitch,0,0);
+                    }
+                    var next=Vector3.MoveTowards(visual.position,feet,Time.deltaTime*speed);
                     visual.position=next;
                     var nose=next+Vector3.up*.42f+dir*.42f;
                     if((capsule && (capsule.ClosestPoint(nose)-nose).sqrMagnitude<.3f*.3f) ||
                        (feet-next).sqrMagnitude<.48f*.48f){
                         var vitals=player.GetComponent<PlayerVitals>();
                         var backward=Vector3.ProjectOnPlane(-(player.ServerViewRotation*Vector3.forward),Vector3.up);
-                        if(vitals)vitals.TryChestPigStrikeServer(backward.sqrMagnitude>.01f?backward.normalized:-player.transform.forward);
-                        break;
+                        if(!vitals || vitals.TryChestPigStrikeServer(backward.sqrMagnitude>.01f?backward.normalized:-player.transform.forward))break;
                     }
                     yield return null;
                 }
                 var contact=visual.position;end=contact+dir*2.4f;
+                visual.rotation=Quaternion.LookRotation(dir);
+                end.y=at.y;
                 if(TerrainSandService.TryGetTerrainHeight(end,out float floor))end.y=floor;
                 for(float t=0;t<1;t+=Time.deltaTime/.43f){visual.position=Vector3.Lerp(contact,end,t);yield return null;}
                 if(generation==GiftPileGeneration&&!IsVictory)
@@ -145,7 +154,8 @@ namespace NeedleInAHaystack.Gameplay
                 ExplosionFlashPresentation.Play(at,3);
                 GameplayVfxRouter.PlayScaled(GameplayVfxEvent.ExplosionDebris,at,Vector3.up,1,1);
                 const float blastRadius = 2.8f;
-                RemoveHayCapsuleServer(at-Vector3.up,at+Vector3.up,blastRadius,player.OwnerClientId);
+                int cleared = RemoveHayCapsuleServer(at-Vector3.up,at+Vector3.up,blastRadius,player.OwnerClientId);
+                if (cleared > 0) DigOddity.OnBlastClear(at);
                 PlayerVitals.ApplyLethalBlastServer(gameObject.scene, at, blastRadius);
                 LivingExplosionDamage.ApplyFarmPrizeServer(gameObject.scene, at, blastRadius);
             }
@@ -177,7 +187,9 @@ namespace NeedleInAHaystack.Gameplay
             AddGiftGroundHayServer(at,180000,180000,out _,bundleEdge:3,heapSpread:2.5f,looseAsPile:true);
             ChestStrawBurst(at,110,5);Destroy(root.gameObject);
         }
-        void WheelMusic(){
+        private AudioSource wheelAudio;
+
+        void PrepareWheelAudio(){
             if(!fanfare){
                 const int rate=22050; float[] notes={523,659,784,1047,880,784,988,1047};
                 var samples=new float[rate*2];for(int i=0;i<samples.Length;i++){
@@ -186,7 +198,14 @@ namespace NeedleInAHaystack.Gameplay
                 }
                 fanfare=AudioClip.Create("Farm fair fanfare",samples.Length,1,rate,false);fanfare.SetData(samples,0);
             }
-            var audio=gameObject.AddComponent<AudioSource>();audio.spatialBlend=0;audio.PlayOneShot(fanfare);Destroy(audio,2.1f);
+            wheelAudio = gameObject.AddComponent<AudioSource>();
+            wheelAudio.playOnAwake = false;
+            wheelAudio.spatialBlend = 0f;
+        }
+
+        void WheelMusic(){
+            if (!wheelAudio) PrepareWheelAudio();
+            wheelAudio.PlayOneShot(fanfare);
         }
         void PrizeWheelHud(float scale){
             float elapsed=Time.time-spinAt;

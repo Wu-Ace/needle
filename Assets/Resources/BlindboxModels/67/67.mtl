@@ -1,0 +1,25 @@
+newmtl Cube0021Mtl
+Kd 0 0 0
+d 1
+illum 1
+
+newmtl Cube0031Mtl
+Kd 0.682534 0.889791 0.953563
+d 1
+illum 1
+
+newmtl Cube0041Mtl
+Kd 1 1 1
+d 1
+illum 1
+
+newmtl Text0021Mtl
+Kd 0 0.305882 0.6
+d 1
+illum 1
+
+newmtl Text0051Mtl
+Kd 0 0.705882 1
+d 1
+illum 1
+

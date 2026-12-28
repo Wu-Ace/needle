@@ -1014,6 +1014,10 @@ private bool IsCarryingSomething()
 				hand.LocalPosition += hayPullOffset;
 			}
 			chain.Hand.localScale = chain.HandScale * (readingGuide ? 1f : hayPullSize);
+#if UNITY_EDITOR
+            if (!readingGuide && !flag2 && EquipmentFieldTrial.TryGetGrip(player, left, out Vector3 trialGrip))
+                hand.LocalPosition = anchor.InverseTransformPoint(trialGrip);
+#endif
 			SolveArm(ref chain, ref hand, sideSign, side, time, deltaTime, gaitEase, num, num6);
 			if (!readingGuide && hayPullRoll != 0f)
 				chain.Hand.rotation = Quaternion.AngleAxis(hayPullRoll, anchor.right) * chain.Hand.rotation;

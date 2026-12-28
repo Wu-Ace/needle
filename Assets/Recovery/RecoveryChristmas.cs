@@ -428,17 +428,6 @@ internal static class RecoveryChristmas
                         prop.Box(0, new Vector3(dx,1.25f,dz), new Vector3(.04f,.34f,.04f));
                 prop.Gem(7, Vector3.up * 1.47f, new Vector3(.33f,.17f,.33f));
             }
-            else
-            {
-                prop.Box(0, Vector3.up * .27f, new Vector3(.19f,.54f,.19f));
-                for (int tier = 0; tier < 3; tier++)
-                {
-                    float width = .67f - tier * .14f;
-                    var mid = Vector3.up * (.55f + tier * .37f);
-                    prop.Gem(tier % 2 + 1, mid, new Vector3(width,.56f,width));
-                    prop.Gem(3, mid + Vector3.up * .24f, new Vector3(width*.65f,.34f,width*.65f));
-                }
-            }
             Gift(prop,new Vector3(-.43f,.14f,.24f),new Vector3(.38f,.28f,.32f),4,5,-13f);
             model.Append(prop, origin, Quaternion.Euler(0f,x*7f,0f),size);
         }

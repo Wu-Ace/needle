@@ -1294,7 +1294,7 @@ namespace NeedleInAHaystack
 			}
 			Keyboard current = Keyboard.current;
 			Mouse current2 = Mouse.current;
-			bool flag = player.AcceptGameplayInput && !VehicleCrane.IsPlayerOperating(player);
+			bool flag = player.AcceptGameplayInput && !VehicleCrane.IsPlayerOperating(player) && !RecoveryViewerGiftActor.IsTankDriver(player);
 			bool flag2 = IsBoundActionPressed(GameBindingAction.LeftGrab, current2?.leftButton);
 			bool flag3 = IsBoundActionPressed(GameBindingAction.RightGrab, current2?.rightButton);
 			bool flag4 = WasBoundActionPressed(GameBindingAction.LeftGrab, current2?.leftButton) || (flag2 && !previousLeftGrabPressed);
@@ -1470,7 +1470,10 @@ namespace NeedleInAHaystack
                     ?? handheldItems?.GetHeldItem(HandSide.Left) as PigNpcItem;
                 bool courierLeft = flag4 || current2?.leftButton.wasPressedThisFrame == true;
 				bool courierRight = flag5 || current2?.rightButton.wasPressedThisFrame == true;
-				if (!carriedPig && (courierLeft || courierRight) && RecoveryHayCourier.TryHit(player, courierLeft ? HandSide.Left : HandSide.Right))
+				var swingDirector = HaystackDirector.ActiveLocalDirector;
+                if (!carriedPig && courierLeft && swingDirector && swingDirector.FarmTasksActive)
+                    swingDirector.ShowManualSwing(swingDirector.GetEquippedTool(player.OwnerClientId));
+                if (!carriedPig && (courierLeft || courierRight) && RecoveryHayCourier.TryHit(player, courierLeft ? HandSide.Left : HandSide.Right))
 					return;
 				handheldItems?.UpdateOwnerTargeting();
 				UpdateHoverTargets();
@@ -1478,7 +1481,7 @@ namespace NeedleInAHaystack
 				bool consumeRight = false;
 				HaystackDirector activeLocalDirector = HaystackDirector.ActiveLocalDirector;
 				var farmTool = activeLocalDirector ? activeLocalDirector.GetEquippedTool(player.OwnerClientId) : HayTool.Hands;
-                bool farmPull = activeLocalDirector && !activeLocalDirector.UsesProgressionModel(player,farmTool) && activeLocalDirector.FarmTasksActive && player.IsServer && flag2 && !flag8 &&
+                bool farmPull = activeLocalDirector && !activeLocalDirector.UsesProgressionModel(player,farmTool) && activeLocalDirector.FarmTasksActive && player.IsServer && (flag2 || (LocalGameSettings.AutoHayClearing && (farmTool is HayTool.Hands or HayTool.Bucket or HayTool.Shovel))) && !flag8 &&
                     !leftLocalGrip.Active && !leftHover.Valid && !handheldItems?.HoveredWorldItem && !handheldItems?.HoveredPickupItem &&
                     farmTool is HayTool.Hands or HayTool.Bucket or HayTool.Shovel or HayTool.Pitchfork &&
                     player.ViewCamera && activeLocalDirector.TryRapidSweepContact(player.ViewCamera.ViewportPointToRay(new Vector3(.5f,.5f)),out _);
@@ -1504,6 +1507,7 @@ namespace NeedleInAHaystack
                         int paid = activeLocalDirector.RapidSweepHayServer(player.OwnerClientId, aim, player.transform.right*(pullToLeft?-1f:1f), farmTool, out var contact);
                         if (paid > 0)
                         {
+                            DigOddity.TryShow(contact, player.ViewCamera, pullToLeft ? -1f : 1f, tool: farmTool);
                             HayPullFeel.Play(player,contact,pullToLeft?HandSide.Left:HandSide.Right);
 
                             HaySalePopupPool.Show(contact + Vector3.up*.2f, paid);
@@ -1641,7 +1645,10 @@ namespace NeedleInAHaystack
 				ownerRotationCommand = Vector2.zero;
 				if (previousGameplayInput)
 				{
-					handheldItems?.ReleaseOwnerItemsForInputLoss();
+					if (RecoveryMeteorLasso.BlocksInput(player))
+						handheldItems?.CancelPhysicalChargedThrowPresentationOwner();
+					else
+						handheldItems?.ReleaseOwnerItemsForInputLoss();
 					if (leftLocalGrip.Active || previousLeftGrabPressed)
 					{
 						ReleaseGrabServerRpc(HandSide.Left);

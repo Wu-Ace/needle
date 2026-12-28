@@ -117,6 +117,9 @@ public static class RecoveryIsolation
 #if UNITY_EDITOR
 #endif
 #if UNITY_EDITOR
+            if (UnityEditor.SessionState.GetBool(EquipmentFieldTrial.SessionKey, false))
+                return Directory.CreateDirectory(Path.Combine(Path.GetDirectoryName(Application.dataPath), "EquipmentFieldTrialSave")).FullName;
+            if (UnityEditor.SessionState.GetBool("SlingCheckRunning",false)) { var d=Path.GetFullPath(Path.Combine(Application.dataPath,"../Logs/SlingCheck/Save")); Directory.CreateDirectory(d); return d; }
             if (UnityEditor.SessionState.GetBool("NeedleFootprintTest", false)) return Path.GetFullPath(Path.Combine(Application.dataPath, "../../../HayFootprintVerification/SourceEditor/Save"));
             var bootstrapCheck = Path.GetFullPath(Path.Combine(Application.dataPath, "../../../BootstrapMenuCheck-20261130"));
             if (File.Exists(Path.Combine(bootstrapCheck, "isolate"))) return Path.Combine(bootstrapCheck, "Save");
@@ -137,19 +140,118 @@ private static string DefaultPersistentDataPath { get { if (RecoveryFontCheck.La
 }
 public static class RecoveryPrefs
 {
-    static Dictionary<string,string> data;
+    static readonly Dictionary<string,string> data = new();
+    static readonly HashSet<string> deleted = new();
+    static bool loaded, dirty, retryPending;
     static string FilePath=>Path.Combine(RecoveryIsolation.PersistentDataPath,"isolated-playerprefs.json");
-    static Dictionary<string,string> Data { get {if(data==null){try{data=File.Exists(FilePath)?JsonConvert.DeserializeObject<Dictionary<string,string>>(File.ReadAllText(FilePath)):null;}catch{}data=data??new Dictionary<string,string>();}return data;} }
-    public static bool HasKey(string key)=>Data.ContainsKey(key);
-    public static string GetString(string key,string defaultValue="")=>Data.TryGetValue(key,out var v)?v:defaultValue;
+
+    // Keep changes made during a sharing violation until the existing file can be read.
+    static bool TrySync()
+    {
+        string temp = null;
+        try
+        {
+            string path = FilePath;
+            if (!loaded)
+            {
+                Dictionary<string,string> saved = null;
+                try { saved = JsonConvert.DeserializeObject<Dictionary<string,string>>(File.ReadAllText(path)); }
+                catch (FileNotFoundException) { }
+                if (saved != null)
+                    foreach (var pair in saved)
+                        if (!deleted.Contains(pair.Key)) data.TryAdd(pair.Key, pair.Value);
+                loaded = true;
+                deleted.Clear();
+            }
+            if (!dirty) return true;
+            temp = path + "." + Guid.NewGuid().ToString("N") + ".tmp";
+            File.WriteAllText(temp, JsonConvert.SerializeObject(data));
+            if (File.Exists(path)) File.Replace(temp, path, null, true);
+            else File.Move(temp, path);
+            temp = null;
+            dirty = false;
+            return true;
+        }
+        catch (Exception e) when (e is IOException || e is UnauthorizedAccessException || e is JsonException)
+        {
+            if (!retryPending) Debug.LogWarning("[RecoveryPrefs] Keeping changes in memory: " + e.GetType().Name);
+            return false;
+        }
+        finally
+        {
+            if (temp != null)
+            {
+                try { File.Delete(temp); }
+                catch (IOException) { }
+                catch (UnauthorizedAccessException) { }
+            }
+        }
+    }
+
+    // Resume on the Unity context without sleeping the game thread.
+    static async System.Threading.Tasks.Task RetryAsync()
+    {
+        retryPending = true;
+        try
+        {
+            var token = Application.exitCancellationToken;
+            foreach (int delay in new[] { 100, 400, 1500 })
+            {
+                await System.Threading.Tasks.Task.Delay(delay, token);
+                lock (data) if ((loaded && !dirty) || TrySync()) return;
+            }
+        }
+        catch (OperationCanceledException) { }
+        finally { lock (data) retryPending = false; }
+    }
+
+    static void EnsureLoaded()
+    {
+        if (!loaded && !retryPending && !TrySync()) _ = RetryAsync();
+    }
+    public static bool HasKey(string key) { lock (data) { EnsureLoaded(); return data.ContainsKey(key); } }
+    public static string GetString(string key,string defaultValue="")
+    {
+        lock (data) { EnsureLoaded(); return data.TryGetValue(key,out var v) ? v : defaultValue; }
+    }
     public static int GetInt(string key,int defaultValue=0)=>int.TryParse(GetString(key),NumberStyles.Integer,CultureInfo.InvariantCulture,out var v)?v:defaultValue;
     public static float GetFloat(string key,float defaultValue=0)=>float.TryParse(GetString(key),NumberStyles.Float,CultureInfo.InvariantCulture,out var v)?v:defaultValue;
-    public static void SetString(string key,string value){Data[key]=value??"";Save();}
+    public static void SetString(string key,string value)
+    {
+        lock (data)
+        {
+            data[key] = value ?? "";
+            deleted.Remove(key);
+            dirty = true;
+            Save();
+        }
+    }
     public static void SetInt(string key,int value)=>SetString(key,value.ToString(CultureInfo.InvariantCulture));
     public static void SetFloat(string key,float value)=>SetString(key,value.ToString("R",CultureInfo.InvariantCulture));
-    public static void DeleteKey(string key){Data.Remove(key);Save();}
-    public static void DeleteAll(){Data.Clear();Save();}
-    public static void Save()=>File.WriteAllText(FilePath,JsonConvert.SerializeObject(Data));
+    public static void DeleteKey(string key)
+    {
+        lock (data)
+        {
+            if (!loaded) deleted.Add(key);
+            data.Remove(key);
+            dirty = true;
+            Save();
+        }
+    }
+    public static void DeleteAll()
+    {
+        lock (data)
+        {
+            data.Clear();
+            deleted.Clear();
+            loaded = dirty = true;
+            Save();
+        }
+    }
+    public static void Save()
+    {
+        lock (data) if (dirty && !TrySync() && !retryPending) _ = RetryAsync();
+    }
 }
 
 

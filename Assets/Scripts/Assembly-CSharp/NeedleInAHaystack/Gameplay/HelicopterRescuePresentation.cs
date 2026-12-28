@@ -164,7 +164,6 @@ namespace NeedleInAHaystack.Gameplay
 				tensionMusic.loop = true;
 				tensionMusic.spatialBlend = 0f;
 				tensionMusic.ignoreListenerPause = true;
-				tensionMusic.ignoreListenerVolume = true;
 				tensionMusic.priority = 0;
 				tensionMusic.volume = 0f;
 				tensionStartedAt = Time.unscaledTime;

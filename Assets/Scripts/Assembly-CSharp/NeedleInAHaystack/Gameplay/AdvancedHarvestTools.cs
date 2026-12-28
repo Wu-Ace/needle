@@ -5,12 +5,12 @@ namespace NeedleInAHaystack.Gameplay
 {
     public sealed partial class HaystackDirector
     {
-        static readonly Texture2D[] harvestIcons=new Texture2D[2];
+        static readonly Texture2D[] harvestIcons=new Texture2D[3];
         static Texture2D HarvestIcon(int tier)
         {
             int index=tier-5;
             if(harvestIcons[index])return harvestIcons[index];
-            string file=System.IO.Path.Combine(Application.streamingAssetsPath,"HarvestTools",index==0?"cyclone.png":"gravity.png");
+            string file=System.IO.Path.Combine(Application.streamingAssetsPath,"HarvestTools",index switch { 0 => "cyclone.png", 1 => "gravity.png", _ => "katana.png" });
             var icon=new Texture2D(2,2,TextureFormat.RGBA32,false);
             icon.LoadImage(System.IO.File.ReadAllBytes(file),true);
             return harvestIcons[index]=icon;
@@ -171,6 +171,7 @@ namespace NeedleInAHaystack.Gameplay
         static Material cycloneGlass;
         const float CycloneCutInterval = .1f;
         const int CycloneMinimumCutBudget = 600;
+        internal bool CycloneWorking => !waitForRelease && (LocalGameSettings.AutoHayClearing || (Mouse.current != null && Mouse.current.leftButton.isPressed));
         bool cycloneTracking;
         float nextCycloneCut;
         Vector3 cyclonePreviousPosition;
@@ -216,9 +217,12 @@ namespace NeedleInAHaystack.Gameplay
             cyclonePreviousContact = contact;
             if (removed <= 0) return;
             RecoveryHayCountHud.RecordPlayerRemoval(this, removed);
-            CreditPlayerClearing(removed);
+            RecordSlingWork(removed); CreditPlayerClearing(removed);
+            // Follow the newly exposed surface, staying inside the actual cutter sweep.
+            Vector3 launch = contact;
+            launch.y = Mathf.Clamp(PhysicsHay.OdditySupport(contact), contact.y - .75f, contact.y);
+            DigOddity.TryShow(launch, player.ViewCamera, heightScale: 2f, tool: HayTool.BaleLauncher);
             TrackDigChest(player.OwnerClientId, contact);
-            HayPullFeel.PlayContinuousDigImpact(player);
             ChestStrawBurst(contact, 8, 1.2f);
         }
 
@@ -257,7 +261,9 @@ namespace NeedleInAHaystack.Gameplay
             bool bale=tool==HayTool.BaleLauncher;
             if (bale)
             {
-                TickCycloneCollector(player, mouse.leftButton.isPressed);
+                bool autoClear = LocalGameSettings.AutoHayClearing;
+                if (autoClear) waitForRelease = false;
+                TickCycloneCollector(player, autoClear || mouse.leftButton.isPressed);
                 return;
             }
             var aim=new Ray(player.ServerEyePosition,player.ServerViewRotation*Vector3.forward);
@@ -300,6 +306,7 @@ namespace NeedleInAHaystack.Gameplay
         System.Collections.IEnumerator FlyHarvestShot(PhysicsPlayerController player, Transform harvestShot, bool bale,
             Vector3 shotDirection, Vector3 lastOrbCut, Transform[] spiralStraws, bool orbReleased)
         {
+            bool countedBale = false;
             Vector3 orbLaunchPoint=harvestShot.position;
             float shotAge=0f, nextCut=0f;
             float verticalVelocity = 0f;
@@ -345,16 +352,24 @@ namespace NeedleInAHaystack.Gameplay
                     if (removed > 0)
                     {
                         RecoveryHayCountHud.RecordPlayerRemoval(this, removed);
-                        CreditPlayerClearing(removed);
+                        RecordSlingWork(removed); CreditPlayerClearing(removed);
+                        if (!bale || !countedBale)
+                        {
+                            DigOddity.TryShow(center, player.ViewCamera, tool: bale ? HayTool.BaleLauncher : HayTool.GravityHarvester);
+                            countedBale = bale;
+                        }
                         TrackDigChest(player.OwnerClientId, center);
-                        HayPullFeel.PlayContinuousDigImpact(player);
                     }
-                    if(removed>0)ChestStrawBurst(center,bale?8:16,bale?2f:3f);
+                    if (removed > 0)
+                    {
+                        if (bale) ChestStrawBurst(center, 8, 2f);
+                        else GravityStrawBurst(center, 16, 3f);
+                    }
                     nextCut=Time.time+.16f;
                 }
                 if(collapsing || shotAge>1.55f && bale){
                     if(collapsing){
-                        ChestStrawBurst(to,64,6f);
+                        GravityStrawBurst(to, 64, 6f);
                         StartCoroutine(CollapseHarvestOrb(harvestShot));
                     } else Destroy(harvestShot.gameObject);
                     flyingHarvestShots.Remove(harvestShot);

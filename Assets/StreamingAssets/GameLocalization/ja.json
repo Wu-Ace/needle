@@ -1,4 +1,8 @@
 {
+  "Gift panel": "ギフトパネル",
+  "Likes / comments progress": "いいね・コメントの進捗",
+  "Audience HUD on": "オン",
+  "Audience HUD off": "オフ",
   "Start a new game? Your current progress will be replaced.": "新しいゲームを始めますか？現在の進行状況は上書きされます。",
   "Could not start a new campaign. Existing progress has been kept.": "新しいキャンペーンを開始できませんでした。これまでの進行状況は保持されています。",
   "{0:0}s": "{0:0}秒",

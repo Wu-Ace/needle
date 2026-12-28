@@ -276,8 +276,15 @@ internal sealed partial class RecoveryHayCourier
         }
     }
 
+    private FarmBroadcastView unloadView;
+
     private void UpdateVehicle()
     {
+        if (unloadView && age >= RunTime)
+        {
+            unloadView.FrameCourierArrival(transform, true);
+            unloadView = null;
+        }
         if (truckModel != null)
         {
             UpdateModelTruck();

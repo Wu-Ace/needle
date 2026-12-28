@@ -874,3 +874,11 @@ https://github.com/lostromb/concentus
 https://github.com/lostromb
 BSD 3-Clause License
 https://opensource.org/license/bsd-3-clause
+
+67 / steal a brainrot
+mimomo
+https://sketchfab.com/3d-models/67-steal-a-brainrot-a7497f5f945646968e6e0584ad29f27b
+https://sketchfab.com/mimomoabdulhamidov
+CC BY 4.0
+https://creativecommons.org/licenses/by/4.0/
+GLB material colors transferred to Unity materials for the OBJ model.

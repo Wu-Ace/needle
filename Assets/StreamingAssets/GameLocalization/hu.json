@@ -1,4 +1,8 @@
 {
+  "Gift panel": "Ajándékpanel",
+  "Likes / comments progress": "Kedvelések és hozzászólások állása",
+  "Audience HUD on": "Be",
+  "Audience HUD off": "Ki",
   "Start a new game? Your current progress will be replaced.": "Új játékot indítasz? A jelenlegi előrehaladásod felülíródik.",
   "Could not start a new campaign. Existing progress has been kept.": "Nem sikerült új kampányt indítani. Az eddigi előrehaladásod megmaradt.",
   "Hay eaten: {0:N0}": "Az elfogyasztott széna mennyisége: {0:N0}",

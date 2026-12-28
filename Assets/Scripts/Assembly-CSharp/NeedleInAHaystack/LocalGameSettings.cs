@@ -17,7 +17,10 @@ namespace NeedleInAHaystack
 
 		public bool languageChosen;
 
-		public bool wheelUsesLikes;
+		public bool manualHayClearing;
+        public static bool AutoHayClearing => LocalPauseSettingsService.Instance?.Settings?.manualHayClearing != true;
+
+        public bool wheelUsesLikes;
         public const int DefaultWheelGifterGoal = 20;
         public int wheelLikeGoal = 2000;
         public int WheelLikes => UnityEngine.Mathf.Clamp(wheelLikeGoal<=0 ? 2000 : wheelLikeGoal,100,10000);
@@ -131,7 +134,7 @@ namespace NeedleInAHaystack
 				schemaVersion = schemaVersion,
 				languageCode = languageCode,
 				languageChosen = languageChosen,
-				wheelLikeGoal = WheelLikes, wheelUsesLikes = wheelUsesLikes, wheelGifterGoal = wheelGifterGoal, wheelRuleRevision = wheelRuleRevision,
+				manualHayClearing = manualHayClearing, wheelLikeGoal = WheelLikes, wheelUsesLikes = wheelUsesLikes, wheelGifterGoal = wheelGifterGoal, wheelRuleRevision = wheelRuleRevision,
                 hideNametags = hideNametags,
 				screenShake = screenShake,
 				playerOutlines = playerOutlines,

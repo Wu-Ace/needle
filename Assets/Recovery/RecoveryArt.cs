@@ -13,6 +13,10 @@ public sealed class RecoveryArt:MonoBehaviour
 {
  public static AssetBundle Bundle {get;private set;}
  public static bool Ready=>Bundle!=null;
+ static Shader toonSurfaceShader;
+ static readonly Dictionary<Material,Material> buildingToonMaterials=new Dictionary<Material,Material>();
+ internal static Shader ToonSurfaceShader => toonSurfaceShader ? toonSurfaceShader :
+     (toonSurfaceShader = Resources.Load<Shader>("NeedleCharacterToon") ?? Shader.Find("Universal Render Pipeline/Lit") ?? Shader.Find("Standard"));
  public static string RuntimeFolder=>Path.GetDirectoryName(Application.dataPath);
  public static string EvidencePath => RecoveryIsolation.IsReleasePlay
      ? Path.Combine(RecoveryIsolation.PersistentDataPath, "Diagnostics")
@@ -48,12 +52,23 @@ public sealed class RecoveryArt:MonoBehaviour
  {
   string key=slot+"/"+tint.ToString();if(machineMaterials.TryGetValue(key,out var material))return material;
   Color color=slot=="Working"?new Color(.09f,.11f,.10f):slot=="Trim"?new Color(.84f,.76f,.54f):slot=="Accent"?new Color(.83f,.37f,.09f):new Color(.045f,.25f,.27f);
-  material=new Material(RecoveryShaderMigration.SurfaceShader);material.name="Original factory "+slot;material.color=color*tint;material.SetFloat("_Smoothness",.32f);material.SetFloat("_Metallic",slot=="Working"?.25f:.08f);machineMaterials[key]=material;return material;
+  material=new Material(ToonSurfaceShader);material.name="Original factory "+slot;material.color=color*tint;material.SetFloat("_Smoothness",.32f);material.SetFloat("_Metallic",slot=="Working"?.25f:.08f);machineMaterials[key]=material;return material;
  }
  public static string PayloadPath=>Path.Combine(RuntimeFolder,"ReplacementPayload");
  readonly HashSet<int> seen=new HashSet<int>();
  readonly List<string> inventory=new List<string>{"scene\tobject_path\trenderer\tmesh\tmaterials\tstatus"};
  int savedRows;
+#if UNITY_EDITOR
+ readonly Dictionary<Shader,bool> placeholderShaders = new Dictionary<Shader,bool>();
+ bool IsPlaceholderShader(Shader shader)
+ {
+  if (placeholderShaders.TryGetValue(shader,out bool placeholder)) return placeholder;
+  string path = UnityEditor.AssetDatabase.GetAssetPath(shader);
+  placeholder = File.Exists(path) && File.ReadAllText(path).Contains("DummyShaderTextExporter");
+  placeholderShaders[shader] = placeholder;
+  return placeholder;
+ }
+#endif
  Material sky;
  Material previewSky;
  internal bool IsActiveWinterSky(Material material) => previewSky && material == previewSky;
@@ -78,7 +93,11 @@ public sealed class RecoveryArt:MonoBehaviour
 
  static void RefreshLobbyBackdrop(Scene scene, LoadSceneMode mode)
  {
-  if (scene.name == "Lobby" && Ready) RecoveryMenuBackdrop.Refresh();
+  if (scene.name != MenuCameraDrift.MenuSceneName || !Ready) return;
+  // Complete the lobby terrain before the camera renders the scene.
+  RecoveryLandscape.Refresh(scene).MoveNext();
+  RecoveryMenuBackdrop.PrepareTerrainScenery(scene);
+  RecoveryMenuBackdrop.Refresh();
  }
 
  IEnumerator Start()
@@ -107,6 +126,7 @@ public sealed class RecoveryArt:MonoBehaviour
     }
    }
   }
+  RefreshLobbyBackdrop(SceneManager.GetActiveScene(), LoadSceneMode.Single);
   StartCoroutine(PrepareLandscapes());
   while(true)
   {
@@ -124,6 +144,10 @@ public sealed class RecoveryArt:MonoBehaviour
   while (true)
   {
    var scene = SceneManager.GetActiveScene();
+   // The periodic scenery pass scans every Transform. Let the live sweep finish first.
+   while (RecoveryMeteorLasso.Active && scene == SceneManager.GetActiveScene())
+    yield return null;
+   if (scene != SceneManager.GetActiveScene()) continue;
    yield return RecoveryLandscape.Refresh();
    float next = Time.realtimeSinceStartup + (RecoveryIsolation.IsReleasePlay ? 3f : .5f);
    while (scene == SceneManager.GetActiveScene() && Time.realtimeSinceStartup < next)
@@ -151,6 +175,18 @@ public sealed class RecoveryArt:MonoBehaviour
   }
  }
  static string ObjectPath(Transform t){var path=t.name;while(t.parent!=null){t=t.parent;path=t.name+"/"+path;}return path.Replace('\t',' ');}
+ static bool IsFarmBuilding(Renderer renderer)
+ {
+  if(!(renderer is MeshRenderer)||renderer.gameObject.scene.name!="NeedleInAHaystack")return false;
+  for(var ancestor=renderer.transform;ancestor;ancestor=ancestor.parent)
+   if(ancestor.name is "Farm Building Set" or "Barn and Silos Model" or "Raised Water Tank Model" or "Chicken Coop Model" or "Hay Store Model" or "Covered Livestock Pen Model")return true;
+  return false;
+ }
+ static readonly Unity.Profiling.ProfilerMarker InventoryNature = new Unity.Profiling.ProfilerMarker("Inventory.Nature");
+ static readonly Unity.Profiling.ProfilerMarker InventoryShaderMigration = new Unity.Profiling.ProfilerMarker("Inventory.ShaderMigration");
+ static readonly Unity.Profiling.ProfilerMarker InventoryCharacter = new Unity.Profiling.ProfilerMarker("Inventory.Character");
+ static readonly Unity.Profiling.ProfilerMarker InventoryWeather = new Unity.Profiling.ProfilerMarker("Inventory.Weather");
+ static readonly Unity.Profiling.ProfilerMarker InventoryWriteInventory = new Unity.Profiling.ProfilerMarker("Inventory.WriteInventory");
  IEnumerator Inventory()
  {
   yield return RecoveryUnclearedProps.RefreshOverFrames();
@@ -159,26 +195,61 @@ public sealed class RecoveryArt:MonoBehaviour
   foreach(var renderer in FindObjectsByType<Renderer>(FindObjectsInactive.Include,FindObjectsSortMode.None))
   {
    if(Time.realtimeSinceStartup - slice > .003f){yield return null;slice=Time.realtimeSinceStartup;}
+   // Defer optional skin conversion until the sweep ends. Leave it unseen so the next pass retries it.
+   if(RecoveryMeteorLasso.Active && renderer is SkinnedMeshRenderer)continue;
    if(!renderer || !seen.Add(renderer.GetInstanceID()))continue;
-   RecoveryShaderMigration.Replace(renderer);
+   using (InventoryShaderMigration.Auto()) RecoveryShaderMigration.Replace(renderer);
    string mesh="";if(renderer is SkinnedMeshRenderer skinned)mesh=skinned.sharedMesh?skinned.sharedMesh.name:"";else {var filter=renderer.GetComponent<MeshFilter>();if(filter&&filter.sharedMesh)mesh=filter.sharedMesh.name;}
    string path=(diagnostics || renderer is ParticleSystemRenderer) ? ObjectPath(renderer.transform) : null;
    if(mesh=="Skydome"||mesh=="Cloud Coverage"){renderer.enabled=false;retiredSky.Add(renderer);}
    if(mesh=="Runtime Thin Hay Straw"){var filter=renderer.GetComponent<MeshFilter>();if(filter)filter.sharedMesh=RecoveryGrass.PickupMesh;}
    if(mesh=="Needle Gameplay Mesh (needle.glb)"){var filter=renderer.GetComponent<MeshFilter>();if(filter)filter.sharedMesh=HayStrandVisualResources.NeedlePlaceholder;}
-   if(renderer is SkinnedMeshRenderer skin)RecoveryCharacterArt.Replace(skin);
-   RecoverySuppliers.ReplaceNature(renderer);
-   RecoveryShaderMigration.Replace(renderer);
+   if (renderer is SkinnedMeshRenderer skin)
+   {
+    if (Ready && mesh.StartsWith("CrewMember_Arms"))
+    {
+     using var build = RecoveryToonHands.BuildHands(skin);
+     bool installed = false;
+     while (skin)
+     {
+      while (RecoveryMeteorLasso.Active && skin) yield return null;
+      if (!skin) break;
+      using (InventoryCharacter.Auto())
+      {
+       if (!build.MoveNext()) break;
+       installed = build.Current;
+      }
+      if (installed) break;
+      yield return null;
+     }
+     if (!skin) continue;
+     if (!installed) RecoveryCharacterArt.ReplaceArms(skin);
+    }
+    else using (InventoryCharacter.Auto()) RecoveryCharacterArt.Replace(skin);
+   }
+   using (InventoryNature.Auto()) RecoverySuppliers.ReplaceNature(renderer);
+   using (InventoryShaderMigration.Auto()) RecoveryShaderMigration.Replace(renderer);
    // Exported ShaderLab contains white placeholder passes rather than original code.
    var materials=renderer.sharedMaterials;bool repaired=false;
+   bool farmBuilding=IsFarmBuilding(renderer);
    for(int i=0;i<materials.Length;i++)
    {
     var old=materials[i];if(!old||!old.shader)continue;
     var treeSurface=RecoveryWinterTrees.NatureMaterial(old);
     if(treeSurface!=old){materials[i]=treeSurface;repaired=true;continue;}
+    if(farmBuilding && old.shader.name=="Universal Render Pipeline/Lit" &&
+       old.GetTag("RenderType",false)=="Opaque" && !old.IsKeywordEnabled("_ALPHATEST_ON"))
+    {
+     var toon=ToonSurfaceShader;
+     if(toon && toon.isSupported && toon!=old.shader)
+     {
+      if(!buildingToonMaterials.TryGetValue(old,out var buildingSurface)||!buildingSurface)
+       buildingToonMaterials[old]=buildingSurface=new Material(old){shader=toon,name=old.name+" (building toon)"};
+      materials[i]=buildingSurface;repaired=true;continue;
+     }
+    }
 #if UNITY_EDITOR
-    var source=UnityEditor.AssetDatabase.GetAssetPath(old.shader);
-    if(!File.Exists(source)||!File.ReadAllText(source).Contains("DummyShaderTextExporter"))continue;
+    if(!IsPlaceholderShader(old.shader))continue;
     var shader=RecoveryShaderMigration.SurfaceShader;if(!shader)continue;
     var copy=new Material(old){shader=shader,name=old.name+" (editor surface)"};
     if(old.HasProperty("_Color"))copy.SetColor("_BaseColor",old.GetColor("_Color"));
@@ -187,10 +258,13 @@ public sealed class RecoveryArt:MonoBehaviour
 #endif
    }
    if(repaired)renderer.sharedMaterials=materials;
-   if(renderer is ParticleSystemRenderer weather)RecoveryWeatherArt.Replace(weather,path);
+   if(renderer is ParticleSystemRenderer weather)using (InventoryWeather.Auto()) RecoveryWeatherArt.Replace(weather,path);
    if(diagnostics) inventory.Add(SceneManager.GetActiveScene().name+"\t"+path+"\t"+renderer.GetType().Name+"\t"+mesh+"\t"+string.Join("|",renderer.sharedMaterials.Select(m=>m?m.name:"null"))+"\tIDENTITY_REVIEW_REQUIRED");
   }
-  if(diagnostics && savedRows!=inventory.Count){File.WriteAllLines(Path.Combine(EvidencePath,"runtime-renderers.tsv"),inventory);savedRows=inventory.Count;}
+  if(diagnostics && savedRows!=inventory.Count){using (InventoryWriteInventory.Auto())
+   using (var writer=new StreamWriter(Path.Combine(EvidencePath,"runtime-renderers.tsv"),savedRows>0))
+    for(int row=savedRows;row<inventory.Count;row++) writer.WriteLine(inventory[row]);
+   savedRows=inventory.Count;}
  }
  public static string AssetSummary()=>"bundle="+Ready+"; scene="+SceneManager.GetActiveScene().name+"; grass="+FindObjectsByType<RecoveryGrass>(FindObjectsSortMode.None).Length;
  public static Sprite LoadSprite(string path)

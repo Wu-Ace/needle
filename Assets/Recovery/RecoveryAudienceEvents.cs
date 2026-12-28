@@ -31,7 +31,7 @@ internal sealed class RecoveryAudienceEvents
         new Effect("Airdrop", 299, 1.25), new Effect("HarvestFlamethrower", 299, 1.25),
         new Effect("TralaleroTralala", 399, 1.25), new Effect("StreamerClones", 399),
         new Effect("HayRain", 500, 1.25), new Effect("HayEngraving", 500),
-        new Effect("Tornado", 1000), new Effect("MeteorLasso", 2999), new Effect("Airstrike", 3000)
+        new Effect("Tornado", 1000), new Effect("StrawAscension", 1000), new Effect("Airstrike", 3000)
     };
 
     private sealed class Reward
@@ -56,11 +56,12 @@ internal sealed class RecoveryAudienceEvents
         int index = Array.FindIndex(Pool, effect => effect.Name == reward.Name);
         int price = Pool[index].Price;
         if (reward.Featured)
-            return price == 3000 ? "MeteorLasso" : "Airstrike";
+            return price == 3000 ? "StrawAscension" : "Airstrike";
         return price < 100 ? "Yeet" : "HotPotato";
     }
 
     private readonly Queue<Reward> pending = new Queue<Reward>();
+    private Reward pendingLike;
     private int likes, comments, draws;
     private string session;
     private string lastResult;
@@ -142,6 +143,7 @@ internal sealed class RecoveryAudienceEvents
         {
             session = play;
             pending.Clear();
+            pendingLike = null;
             likes = comments = draws = 0;
             lastResult = null;
             resultUntil = 0;
@@ -150,25 +152,19 @@ internal sealed class RecoveryAudienceEvents
         {
             var director = HaystackDirector.ActiveLocalDirector;
             if (!director || !director.ClearingFarm || count < 1) return false;
-            pending.Enqueue(new Reward { Likes = count });
+            // Likes are fungible: keep a single queued like reward instead of one per like.
+            if (pendingLike == null)
+            {
+                pendingLike = new Reward();
+                pending.Enqueue(pendingLike);
+            }
+            pendingLike.Likes += count;
             return true;
 
         }
 
         if (!IsCommentCommand(instruction) || count < 1) return false;
-        // TT sends the matched rule as instruction + count. Some adapters also include the raw chat.
-        if (comment != null)
-        {
-            string message = comment.Trim();
-            if (message.EndsWith("!", StringComparison.Ordinal)) message = message.Substring(0, message.Length - 1).TrimEnd();
-            if (!message.Equals(CommentKeyword, StringComparison.OrdinalIgnoreCase)) return true;
-        }
-        long total = (long)comments + count;
-        long earned = total / 5;
-        comments = (int)(total % 5);
-        if (earned > 0)
-            pending.Enqueue(new Reward { Id = "audience-comment:" + Guid.NewGuid().ToString("N"), Comment = true, Name = "HayCourier", Sender = sender, Avatar = avatar, Remaining = earned });
-        return true;
+        return true; // Comment rewards retired.
     }
 
     private static string Draw(bool featured)
@@ -191,19 +187,22 @@ internal sealed class RecoveryAudienceEvents
     {
         if (pending.Count == 0) return;
         Reward reward = pending.Peek();
-        if (Time.unscaledTime < resultUntil) return;
+        if (Time.time < resultUntil) return;
         if (!ready(reward.Name)) return;
         if (reward.Likes > 0) {
-            if (HaystackDirector.ActiveLocalDirector.AddEquipmentLikes(reward.Likes)) pending.Dequeue();
+            if (HaystackDirector.ActiveLocalDirector.AddEquipmentLikes(reward.Likes)) {
+                if (ReferenceEquals(reward, pendingLike)) pendingLike = null;
+                pending.Dequeue();
+            }
             return;
         }
         if (!reward.Comment && reward.RevealAt == 0)
         {
             reward.Neighbour = AdjacentEffect(reward);
-            reward.RevealAt = Time.unscaledTime + ReelSeconds(reward.Featured);
+            reward.RevealAt = Time.time + ReelSeconds(reward.Featured);
             return;
         }
-        if (Time.unscaledTime < reward.RevealAt) return;
+        if (Time.time < reward.RevealAt) return;
         var payload = new JObject
         {
             ["event_id"] = reward.Id,
@@ -216,7 +215,7 @@ internal sealed class RecoveryAudienceEvents
             }
         };
         bool accepted = panel.QueueCopies(reward.Name, payload.ToString(Newtonsoft.Json.Formatting.None), 1, true);
-        if (!accepted) { resultUntil = Time.unscaledTime + 1f; return; }
+        if (!accepted) { resultUntil = Time.time + 1f; return; }
         if (reward.Comment && accepted && --reward.Remaining > 0) reward.Id = "audience-comment:" + Guid.NewGuid().ToString("N"); else pending.Dequeue();
         if (accepted && reward.Comment) return;
         resultEffect = accepted ? reward.Name : null;
@@ -225,7 +224,7 @@ internal sealed class RecoveryAudienceEvents
         lastResult = accepted
             ? (reward.Comment ? "Hay Courier summoned" : RecoveryGiftCatalog.CommandName(reward.Name) ?? reward.Name)
             : "Effect unavailable";
-        resultUntil = Time.unscaledTime + 2f;
+        resultUntil = Time.time + 2f;
     }
 
     internal void ReportCourier(string eventId, bool started)
@@ -235,7 +234,7 @@ internal sealed class RecoveryAudienceEvents
         resultFeatured = false;
         resultComment = true;
         lastResult = started ? Local("Hay Courier summoned", "送草小人已出发", "送草小人已出發", "تم استدعاء ناقل القش", "שליח החציר הוזעק") : Local("Effect unavailable", "效果暂不可用", "效果暫不可用", "التأثير غير متاح", "האפקט אינו זמין");
-        resultUntil = Time.unscaledTime + 2f;
+        resultUntil = Time.time + 2f;
     }
 
     internal static string Local(string english, string simplified, string traditional, string arabic, string hebrew)
@@ -304,41 +303,67 @@ internal sealed class RecoveryAudienceEvents
         GUI.matrix = previous;
     }
 
-    private void DrawAudienceCards(RecoveryViewerGifts viewers, HaystackDirector director)
+    private const string GiftGuidePreference = "Needle.ShowGiftGuide";
+
+    internal static bool GiftGuideVisible
+    {
+        get => PlayerPrefs.GetInt(GiftGuidePreference, 1) != 0;
+        set
+        {
+            PlayerPrefs.SetInt(GiftGuidePreference, value ? 1 : 0);
+            PlayerPrefs.Save();
+        }
+    }
+
+    private const string EngagementProgressPreference = "Needle.ShowEngagementProgress";
+
+    internal static bool EngagementProgressVisible
+    {
+        get => PlayerPrefs.GetInt(EngagementProgressPreference, 1) != 0;
+        set
+        {
+            PlayerPrefs.SetInt(EngagementProgressPreference, value ? 1 : 0);
+            PlayerPrefs.Save();
+        }
+    }
+
+    internal void DrawAudienceCards(RecoveryViewerGifts viewers, HaystackDirector director, string film = null)
     {
         float scale = HudScale;
         var cardLayout = Matrix4x4.TRS(new Vector3(24 * scale, 110 * scale), Quaternion.identity, new Vector3(HudCardScale, HudCardScale, 1));
         GUI.matrix = cardLayout;
 
-        Rounded(new Rect(0, -76, 396, 57), new Color(.13f,.09f,.05f,.96f), 9);
-        DrawBouncingTitle();
         const float guideTop = -10f;
         const float guideHeight = 260f;
-        GUI.matrix = cardLayout;
-        DrawGiftGuide(guideTop, guideHeight);
+        if (film == null && GiftGuideVisible)
+        {
+            Rounded(new Rect(0, -76, 396, 57), new Color(.13f,.09f,.05f,.96f), 9);
+            DrawBouncingTitle();
+            GUI.matrix = cardLayout;
+            DrawGiftGuide(guideTop, guideHeight);
+        }
         GUI.matrix = cardLayout;
         // The existing engagement cards start at local y=-40.
         GUI.matrix *= Matrix4x4.Translate(new Vector3(0, guideTop + guideHeight + 8f + 40f, 0));
-        int target = HaystackDirector.ChestLikeGoal;
-        int earned = director ? director.ChestLikeProgress : 0;
-        Panel(-40, 0, 76, Pink);
-        string titleText = Local("Like Chest", "点赞宝箱", "點讚寶箱", "صندوق الإعجابات", "תיבת לייקים");
-        TextAt(15,-37,190,28,titleText,Ink,23,true);
-        TextAt(194,-37,116,28,$"{earned} / {target}",Ink,23,true,true);
-        Progress(15,-5,295,(float)earned/target,Pink);
-        TextAt(15,5,295,24,Local("A chest drops every 300 likes", "每满300赞空降一个宝箱", "每滿300讚空降一個寶箱", "يسقط صندوق كل 300 إعجابًا", "תיבה נוחתת בכל 300 לייקים"),Muted,17);
+        if (film == null && EngagementProgressVisible)
+        {
+            int target = HaystackDirector.ChestLikeGoal;
+            int earned = director ? director.ChestLikeProgress : 0;
+            Panel(-40, 0, 76, Pink);
+            string titleText = Local("Like Chest", "点赞宝箱", "點讚寶箱", "صندوق الإعجابات", "תיבת לייקים");
+            TextAt(15,-37,190,28,titleText,Ink,23,true);
+            TextAt(194,-37,116,28,$"{earned} / {target}",Ink,23,true,true);
+            Progress(15,-5,295,(float)earned/target,Pink);
+            TextAt(15,5,295,24,Local("A chest drops every 300 likes", "每满300赞空降一个宝箱", "每滿300讚空降一個寶箱", "يسقط صندوق كل 300 إعجابًا", "תיבה נוחתת בכל 300 לייקים"),Muted,17);
+        }
         GUI.matrix *= Matrix4x4.Translate(new Vector3(0, -34, 0));
-        Panel(78, 0, 78, Mint);
-        TextAt(15, 85, 204, 29, FarmHudCopy.Label(FarmHudCopy.Field.Comments), Ink, 23, true);
-        TextAt(216, 85, 94, 29, $"{comments} / 5", Ink, 23, true, true);
-        Progress(15, 116, 295, comments / 5f, Mint);
-        TextAt(15, 126, 295, 24, FarmHudCopy.Label(FarmHudCopy.Field.Courier), Muted, 17);
+
 
         Reward next = pending.Count > 0 ? pending.Peek() : null;
-        bool revealing = next != null && Time.unscaledTime < next.RevealAt;
-        if (revealing) DrawReel(next);
-        else if (Time.unscaledTime < resultUntil && lastResult != null) DrawResult();
-        else if (next != null)
+        bool revealing = next != null && Time.time < next.RevealAt;
+        if (film == null && revealing) DrawReel(next);
+        else if (film == null && Time.time < resultUntil && lastResult != null) DrawResult();
+        else if (film == null && next != null)
         {
             Panel(164, 0, 39, next.Comment ? Mint : next.Featured ? Gold : Pink);
             TextAt(15, 164, 295, 39, string.Format(Local("Waiting to trigger · {0}", "已达标，等待触发 · {0}", "已達標，等待觸發 · {0}", "بانتظار التنفيذ · {0}", "ממתין להפעלה · {0}"), pending.Count), Ink, 18, true);
@@ -347,8 +372,8 @@ internal sealed class RecoveryAudienceEvents
 
         if (viewers)
         {
-            float senderY = revealing ? 280 : Time.unscaledTime < resultUntil && lastResult != null ? 258 : next != null ? 211 : 164;
-            viewers.DrawCommentSenders(senderY);
+            float senderY = revealing ? 280 : Time.time < resultUntil && lastResult != null ? 258 : next != null ? 211 : 164;
+            viewers.DrawCommentSenders(senderY,film);
         }
     }
 
@@ -361,7 +386,7 @@ internal sealed class RecoveryAudienceEvents
             wheelNoticeStartedAt = float.NegativeInfinity;
         }
         bool visible = director && !director.IsVictory && director.ShowWheelDashNotice;
-        float now = Time.unscaledTime;
+        float now = Time.time;
         if (visible && !wheelNoticeWasVisible) wheelNoticeStartedAt = now;
         wheelNoticeWasVisible = visible;
 
@@ -441,7 +466,7 @@ internal sealed class RecoveryAudienceEvents
         TextAt(15, 169, 295, 28, next.Featured ? Local("High-tier draw", "高阶抽奖", "高階抽獎", "سحب الجوائز الكبرى", "הגרלת פרסים גדולים") :
             Local("Drawing…", "正在抽奖…", "正在抽獎…", "جارٍ السحب…", "ההגרלה בעיצומה…"), accent, 20, true);
         float seconds = ReelSeconds(next.Featured);
-        float elapsed = Mathf.Clamp(seconds - (next.RevealAt - Time.unscaledTime), 0f, seconds);
+        float elapsed = Mathf.Clamp(seconds - (next.RevealAt - Time.time), 0f, seconds);
         float approach = seconds - 1.25f;
         float tension = Mathf.Clamp01((elapsed - approach) / 1.25f);
         float travel = ReelTravel(elapsed, seconds);
@@ -509,8 +534,9 @@ internal sealed class RecoveryAudienceEvents
         ("HarvestFlamethrower", 299),
         ("StreamerClones", 399),
         ("HayEngraving", 500),
-        ("MeteorLasso", 2999),
-        ("StrawAscension", 3000),
+    };
+    private static readonly (string key, int coins)[] HonorGifts = {
+        ("StrawAscension", 1000),
     };
     private static readonly (string key, int coins)[] MischiefGifts = {
         ("StrawSahur", 1),
@@ -528,8 +554,10 @@ internal sealed class RecoveryAudienceEvents
     };
     internal static int UnitPrice(string key)
     {
+        if (key == RecoveryMeteorLasso.GiftName) return 3000;
         if (key == "HaystackDrop") key = "StrawSahur";
         if (key == "PigParade") key = "TralaleroTralala";
+        foreach (var item in HonorGifts) if (item.key == key) return item.coins;
         foreach (var item in HelpGifts) if (item.key == key) return item.coins;
         foreach (var item in MischiefGifts) if (item.key == key) return item.coins;
         return 0;
@@ -598,7 +626,7 @@ internal sealed class RecoveryAudienceEvents
             if (locale == "ar" || locale == "he") letterSpans.Sort((a,b) => b.x.CompareTo(a.x));
         }
         float step = Mathf.Min(.19f, 3f / Mathf.Max(1, letterSpans.Count));
-        float position = Mathf.Repeat(Time.unscaledTime, GiftPageSeconds) / step;
+        float position = Mathf.Repeat(Time.time, GiftPageSeconds) / step;
         int index = Mathf.FloorToInt(position);
         bannerStyle.normal.textColor = Color.white;
         if (index >= letterSpans.Count)
@@ -628,17 +656,18 @@ internal sealed class RecoveryAudienceEvents
         const int rows = 3;
         int helpPages = (HelpGifts.Length + rows - 1) / rows;
         int mischiefPages = (MischiefGifts.Length + rows - 1) / rows;
-        int turn = Mathf.FloorToInt(Time.unscaledTime / GiftPageSeconds) % (helpPages + mischiefPages);
+        int turn = Mathf.FloorToInt(Time.time / GiftPageSeconds) % (helpPages + mischiefPages + 1);
         bool help = turn < helpPages;
-        var group = help ? HelpGifts : MischiefGifts;
-        int page = help ? turn : turn - helpPages;
+        bool honor = turn == helpPages + mischiefPages;
+        var group = honor ? HonorGifts : help ? HelpGifts : MischiefGifts;
+        int page = honor ? 0 : help ? turn : turn - helpPages;
         int start = page * rows;
         int count = Mathf.Min(rows, group.Length - start);
-        var accent = help ? Mint : Pink;
+        var accent = honor ? Gold : help ? Mint : Pink;
         Panel(top, 0, height, accent);
-        string category = help ? Local("Send gifts to help the player", "送礼帮助玩家", "送禮幫助玩家", "أرسل هدايا لمساعدة اللاعب", "שלחו מתנות כדי לעזור לשחקן") : Local("Send gifts to slow the player down", "送礼干扰玩家", "送禮干擾玩家", "أرسل هدايا لإبطاء اللاعب", "שלחו מתנות כדי להאט את השחקן");
+        string category = honor ? Local("Honor gift","荣誉礼物","榮譽禮物","هدية تكريم","מתנת כבוד") : help ? Local("Send gifts to help the player", "送礼帮助玩家", "送禮幫助玩家", "أرسل هدايا لمساعدة اللاعب", "שלחו מתנות כדי לעזור לשחקן") : Local("Send gifts to slow the player down", "送礼干扰玩家", "送禮干擾玩家", "أرسل هدايا لإبطاء اللاعب", "שלחו מתנות כדי להאט את השחקן");
         TextAt(15,top + 5,235,27,category,Ink,24,true);
-        TextAt(257,top + 5,53,27,$"{page + 1}/{(help ? helpPages : mischiefPages)}",Muted,16,false,true);
+        TextAt(257,top + 5,53,27,$"{page + 1}/{(honor ? 1 : help ? helpPages : mischiefPages)}",Muted,16,false,true);
         for (int i = 0; i < count; i++)
         {
             var item = group[start + i];
@@ -647,7 +676,7 @@ internal sealed class RecoveryAudienceEvents
             if (icon) GUI.DrawTexture(new Rect(13,y,68,68),icon,ScaleMode.ScaleToFit);
             TextAt(92,y+1,221,33,RecoveryGiftCatalog.LocalizedName(item.key) ?? item.key,Ink,26,true);
             DrawPriceCoin(94, y + 39);
-            TextAt(121,y+34,192,34,item.coins.ToString(),Ink,28,true);
+            TextAt(121,y+34,192,34,(honor ? item.coins + (GameLocalization.CurrentCode.StartsWith("zh") ? "  能量 +1000" : "  +1000 energy") : item.coins.ToString()),Ink,28,true);
         }
     }
     private static void DrawPriceCoin(float x, float y)

@@ -1078,8 +1078,6 @@ namespace NeedleInAHaystack
 
 		private bool listenerWasPausedBeforeCredits;
 
-		private float listenerVolumeBeforeCredits = 1f;
-
 		internal static string VideoTempFolder => Path.Combine(Application.temporaryCachePath, "RecapVideo");
 
 		public static bool IsPlaying
@@ -1926,7 +1924,7 @@ namespace NeedleInAHaystack
 				AudioClip audioClip = ((snapClips != null && snapClips.Length != 0) ? snapClips[current % snapClips.Length] : null);
 				if (audioClip != null)
 				{
-					printAudio.PlayOneShot(global::RecoveryAudio.Resolve(audioClip), creditsVolume);
+					printAudio.PlayOneShot(global::RecoveryAudio.Resolve(audioClip), exportView ? creditsVolume : GameplaySfxPlayback.ResolveSfxVolume(creditsVolume));
 				}
 			}
 			float num2 = 0.72f;
@@ -1935,7 +1933,7 @@ namespace NeedleInAHaystack
 				lastPlaceCard = current;
 				if (placeClip != null)
 				{
-					printAudio.PlayOneShot(global::RecoveryAudio.Resolve(placeClip), creditsVolume);
+					printAudio.PlayOneShot(global::RecoveryAudio.Resolve(placeClip), exportView ? creditsVolume : GameplaySfxPlayback.ResolveSfxVolume(creditsVolume));
 				}
 			}
 		}
@@ -2159,7 +2157,7 @@ namespace NeedleInAHaystack
 			musicMuted = creditsVolume <= 0f;
 			if (music != null)
 			{
-				music.volume = Mathf.Clamp01(creditsVolume);
+				music.volume = exportView ? Mathf.Clamp01(creditsVolume) : MusicVolumePlayback.ResolveSourceVolume(creditsVolume);
 			}
 			if (creditsVolumeSlider != null)
 			{
@@ -2588,8 +2586,6 @@ namespace NeedleInAHaystack
 			{
 				listenerWasPausedBeforeCredits = AudioListener.pause;
 				AudioListener.pause = true;
-				listenerVolumeBeforeCredits = AudioListener.volume;
-				AudioListener.volume = 1f;
 				creditsAudioIsolationActive = true;
 				MaintainCreditsAudioIsolation();
 			}
@@ -2623,7 +2619,6 @@ namespace NeedleInAHaystack
 			if (creditsAudioIsolationActive)
 			{
 				AudioListener.pause = listenerWasPausedBeforeCredits;
-				AudioListener.volume = listenerVolumeBeforeCredits;
 				creditsAudioIsolationActive = false;
 			}
 		}
@@ -2682,11 +2677,7 @@ namespace NeedleInAHaystack
 			int num7 = ((cards == null || cards.Count == 0 || elapsed < 6.25f) ? (-1) : Mathf.Min(cards.Count - 1, Mathf.FloorToInt((elapsed - 6.25f) / (70.5f / (float)cards.Count))));
 			RenderPrints(elapsed, transitionOnly ? (-1) : num7, (cards != null && cards.Count > 0) ? (70.5f / (float)cards.Count) : 1f);
 			thanksGroup.alpha = Envelope(elapsed, 77.25f, 83f, 0.65f);
-			if (creditsAudioIsolationActive)
-			{
-				AudioListener.volume = 1f;
-			}
-			music.volume = Mathf.Clamp01(creditsVolume) * Mathf.Clamp01((83f - elapsed) / 0.75f);
+			music.volume = (exportView ? Mathf.Clamp01(creditsVolume) : MusicVolumePlayback.ResolveSourceVolume(creditsVolume)) * Mathf.Clamp01((83f - elapsed) / 0.75f);
 			titleGroup.alpha *= skipOpacity;
 			cardGroup.alpha *= skipOpacity;
 			thanksGroup.alpha *= skipOpacity;

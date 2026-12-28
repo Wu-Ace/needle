@@ -21,8 +21,22 @@ public sealed class RecoveryEngravingGameAcceptance : MonoBehaviour
     }
     IEnumerator Start()
     {
-        if (!RecoveryIsolation.PersistentDataPath.EndsWith("EngravingGameAcceptance")) yield break;
+
+        bool blindboxCheck = Array.IndexOf(Environment.GetCommandLineArgs(), "-blindbox-acceptance") >= 0;
+        if (blindboxCheck)
+        {
+            if (Application.productName != "Needle Blindbox QA 20261204") yield break;
+            var expected = Path.GetFullPath(Path.Combine(Path.GetDirectoryName(Application.dataPath), "ClearingPlaytestSave"));
+            if (!string.Equals(Path.GetFullPath(RecoveryIsolation.PersistentDataPath), expected, StringComparison.OrdinalIgnoreCase))
+            {
+                Debug.LogError("Blindbox acceptance did not open its portable test save.");
+                Application.Quit(2);
+                yield break;
+            }
+        }
+        else if (!RecoveryIsolation.PersistentDataPath.EndsWith("EngravingGameAcceptance")) yield break;
         output = Path.GetFullPath(Path.Combine(Application.dataPath, "../../../../Evidence/HayEngraving-20261120/GameAcceptance"));
+        if (blindboxCheck) output = Path.Combine(Path.GetDirectoryName(Application.dataPath), "Acceptance");
         Directory.CreateDirectory(output);
         report = Path.Combine(output, "runtime.txt");
         File.WriteAllText(report, "Save=" + RecoveryIsolation.PersistentDataPath + "\nMVID=" + GetType().Assembly.ManifestModule.ModuleVersionId + "\n");
@@ -41,7 +55,7 @@ public sealed class RecoveryEngravingGameAcceptance : MonoBehaviour
                    Time.realtimeSinceStartup < deadline) yield return null;
             var hud = FindFirstObjectByType<ProductionCanvasHud>();
             if (!HaystackDirector.ActiveLocalDirector && hud)
-                typeof(ProductionCanvasHud).GetMethod("ContinueDefaultCampaign", BindingFlags.Instance | BindingFlags.NonPublic).Invoke(hud, null);
+                typeof(ProductionCanvasHud).GetMethod(blindboxCheck ? "StartDefaultCampaignConfirmed" : "ContinueDefaultCampaign", BindingFlags.Instance | BindingFlags.NonPublic).Invoke(hud, null);
         }
         while ((!HaystackDirector.ActiveLocalDirector || !FindFirstObjectByType<PhysicsPlayerController>()) && Time.realtimeSinceStartup < deadline) yield return null;
         yield return new WaitForSecondsRealtime(20);
@@ -50,6 +64,60 @@ public sealed class RecoveryEngravingGameAcceptance : MonoBehaviour
         if (renderCheck)
         {
             var pile = HaystackDirector.ActiveLocalDirector;
+            if (Array.IndexOf(Environment.GetCommandLineArgs(), "-blindbox-acceptance") >= 0)
+            {
+
+                var mouseInput = InputSystem.AddDevice<Mouse>();
+                mouseInput.MakeCurrent();
+                var buttonField = typeof(HaystackDirector).GetField("farmOpeningButton", BindingFlags.Instance | BindingFlags.NonPublic);
+                for (int page = 0; page < 3 && pile.IsFarmOpeningPlaying; ++page)
+                {
+                    yield return new WaitForEndOfFrame();
+                    var button = (Rect)buttonField.GetValue(pile);
+                    var position = new Vector2(button.center.x, Screen.height - button.center.y);
+                    InputSystem.QueueStateEvent(mouseInput, new MouseState { position = position }.WithButton(MouseButton.Left));
+                    yield return null;
+                    InputSystem.QueueStateEvent(mouseInput, new MouseState { position = position });
+                    yield return null;
+                }
+                Check("opening tutorial dismissed", !pile.IsFarmOpeningPlaying);
+                InputSystem.RemoveDevice(mouseInput);
+                var blindbox = pile.GetComponent<RecoveryBlindbox>();
+                Check("round blindbox exists", blindbox);
+                if (blindbox)
+                {
+                    var keys = InputSystem.AddDevice<Keyboard>();
+                    keys.MakeCurrent();
+                    InputSystem.QueueStateEvent(keys, new KeyboardState(Key.F7));
+                    yield return null;
+                    InputSystem.QueueStateEvent(keys, new KeyboardState());
+                    yield return null;
+                    var flags = BindingFlags.Instance | BindingFlags.NonPublic;
+                    var panelField = typeof(RecoveryBlindbox).GetField("panel", flags);
+                    Check("F7 opens blindbox panel", (bool)panelField.GetValue(blindbox));
+                    ScreenCapture.CaptureScreenshot(Path.Combine(output, "blindbox-f7.png"));
+                    yield return new WaitForEndOfFrame();
+                    InputSystem.QueueStateEvent(keys, new KeyboardState(Key.F7));
+                    yield return null;
+                    InputSystem.QueueStateEvent(keys, new KeyboardState());
+                    yield return null;
+                    Check("F7 closes blindbox panel", !(bool)panelField.GetValue(blindbox));
+                    var catalog = (string[])typeof(RecoveryBlindbox).GetField("models", flags).GetValue(blindbox);
+                    var show = typeof(RecoveryBlindbox).GetMethod("Show", flags);
+                    foreach (var entry in catalog)
+                    {
+                        show.Invoke(blindbox, new object[] { entry });
+                        var display = (GameObject)typeof(RecoveryBlindbox).GetField("display", flags).GetValue(blindbox);
+                        Check("runtime model " + entry, display && display.name == "Blindbox " + entry && blindbox.TryBounds(out _));
+
+                        yield return new WaitForEndOfFrame();
+                        ScreenCapture.CaptureScreenshot(Path.Combine(output, "model-" + entry + ".png"));
+                        yield return null;
+                    }
+                    show.Invoke(blindbox, new object[] { "deal-with-it-doge" });
+                    InputSystem.RemoveDevice(keys);
+                }
+            }
             var camera = new GameObject("Engraving inspection camera").AddComponent<Camera>();
             camera.CopyFrom(player.ViewCamera);
             camera.depth = 100;
@@ -70,6 +138,7 @@ public sealed class RecoveryEngravingGameAcceptance : MonoBehaviour
             if (multilingual)
             {
                 File.WriteAllBytes(Path.Combine(output, "multilingual-mask.png"), multilingual.Mask.EncodeToPNG());
+                if (blindboxCheck) yield return new WaitForSecondsRealtime(1.35f);
                 ScreenCapture.CaptureScreenshot(Path.Combine(output, "multilingual-complete.png"));
                 yield return new WaitForEndOfFrame();
             }

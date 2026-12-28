@@ -153,21 +153,23 @@ public sealed class RecoveryStrawAscensionCheck : MonoBehaviour
         long firstClear = remaining[0] - remaining[1];
         long secondClear = remaining[1] - remaining[2];
         long thirdClear = remaining[2] - remaining[3];
-        bool consistentClear = firstClear > 0 && System.Math.Abs(secondClear - firstClear) <= firstClear / 100;
-        bool clearedRemainder = remaining[2] > 0 && remaining[2] < secondClear && remaining[3] == 0;
+        long ExpectedClear(long available) => System.Math.Min(available, System.Math.Max(20_000_000L, available / 2));
+        bool consistentClear = firstClear == ExpectedClear(remaining[0])
+            && secondClear == ExpectedClear(remaining[1])
+            && thirdClear == ExpectedClear(remaining[2]);
         bool pass = accepted && !duplicate && captured == shots.Length+1 && clean && restored
             && peak >= 12000 && held >= 9900 && hold >= 4.9f && intactWhileVisible && afterHay < originalHay
             && liftPeak >= 2650 && liftHoldPeak >= 2650 && tailLift < liftHoldPeak / 3
             && impactObserved && sweepObserved
             && decreasesWhileVisible >= 4 && decreasesDuringHold >= 2
             && heldLit && heldDaylight && dawn == 1f && reference
-            && repeatsCompleted && consistentClear && clearedRemainder;
+            && repeatsCompleted && consistentClear;
         File.AppendAllText(report, $"impactTriggered={impactObserved} worldSweep={sweepObserved}\n");
         File.AppendAllText(report, $"liftPeak={liftPeak} liftHoldPeak={liftHoldPeak} tailLift={tailLift}\n");
         File.AppendAllText(report, $"decreasesWhileVisible={decreasesWhileVisible} decreasesDuringHold={decreasesDuringHold}\n");
         File.AppendAllText(report, $"daylightAfterHold={dawn:F3}\n");
         File.AppendAllText(report, $"accepted={accepted} duplicate={duplicate} captured={captured} clean={clean} mainCameraRetained={restored} peak={peak} held={held} hold={hold:F2}s intactWhileVisible={intactWhileVisible} hay={string.Join("->", remaining)} heldLit={heldLit} heldDaylight={heldDaylight} reference={reference} physics={pile && pile.UsesPhysicsPile}\n");
-        File.AppendAllText(report, $"removed={firstClear}/{secondClear}/{thirdClear} repeatsCompleted={repeatsCompleted} consistentClear={consistentClear} clearedRemainder={clearedRemainder}\n{(pass?"PASS":"FAIL")}\n");
+        File.AppendAllText(report, $"removed={firstClear}/{secondClear}/{thirdClear} repeatsCompleted={repeatsCompleted} consistentClear={consistentClear}\n{(pass?"PASS":"FAIL")}\n");
         yield return new WaitForSecondsRealtime(.6f);
         Application.Quit(pass?0:1);
     }

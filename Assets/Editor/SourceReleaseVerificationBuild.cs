@@ -34,7 +34,7 @@ internal static class SourceReleaseVerificationBuild
                 target = BuildTarget.StandaloneWindows64,
                 options = BuildOptions.None
             };
-            var report = BuildPipeline.BuildPlayer(options);
+            var report = NeedlePreviewBuild.Run(() => BuildPipeline.BuildPlayer(options));
             File.WriteAllText(Path.Combine(dir,"title-result.txt"),report.summary.result+" options="+report.summary.options+" size="+report.summary.totalSize+" errors="+report.summary.totalErrors);
         } catch(Exception ex) { File.WriteAllText(Path.Combine(dir,"title-result.txt"),ex.ToString()); }
     }

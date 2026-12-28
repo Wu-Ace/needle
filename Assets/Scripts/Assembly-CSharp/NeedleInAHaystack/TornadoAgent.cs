@@ -2026,14 +2026,19 @@ namespace NeedleInAHaystack
 			crewGroundedSince.Remove(playerId);
 		}
 
-		internal void ProtectRespawnedCrewServer(PhysicsPlayerController player)
+		internal void ProtectRespawnedCrewServer(PhysicsPlayerController player, bool returningToSpawn = false)
 		{
 			if (!IsServer || player == null) return;
 			ulong id = player.NetworkObjectId;
 			ClearCrewCapture(id);
 			crewNextTossAt.Remove(id);
 			crewNextBoundaryRecoveryAt.Remove(id);
-			crewReleaseImmunityUntil[id] = NetworkManager.ServerTime.Time + CrewReleaseImmunitySeconds;
+			if (returningToSpawn && followsGiftPlayer && !IsFinalStorm)
+			{
+				crewReleaseImmunityUntil.Remove(id);
+				if (giftFilm) giftFilm.ResetLift(player);
+			}
+			else crewReleaseImmunityUntil[id] = NetworkManager.ServerTime.Time + CrewReleaseImmunitySeconds;
 			player.ServerClearWindDrift();
 			player.ServerCommandTornadoRagdollView(enabled: false);
 		}

@@ -27,7 +27,7 @@ internal static class RecoverySnowValley
 
     internal static void Add(Terrain farm)
     {
-        var shader = Shader.Find("Universal Render Pipeline/Lit");
+        var shader = RecoveryArt.ToonSurfaceShader;
         if (!shader) return;
 
         // The authored winter farm uses clear air around the distant ridges.
@@ -55,6 +55,8 @@ internal static class RecoverySnowValley
                 foot.y = ground - .12f;
                 float height = 5f + (float)random.NextDouble() * 6f;
                 float rotation = (float)random.NextDouble() * Mathf.PI;
+                if (PlaceWinterModel(valley.transform, true, i % 5 + 1, foot, rotation * Mathf.Rad2Deg, height))
+                    continue;
                 for (int tier = 0; tier < 3; tier++)
                 {
                     float baseHeight = height * (.12f + tier * .23f);
@@ -110,10 +112,17 @@ internal static class RecoverySnowValley
             Quaternion spread = Quaternion.Euler(0f, heading, 0f);
             for (int i = 0; i < variants.Length; i++)
             {
-                if (!variants[i] || (i == 3 && group < 2)) continue;
+                if (i == 3 && group < 2) continue;
                 Vector3 point = groups[group] + spread * offsets[i];
                 if (!NeedleInAHaystack.TerrainSandService.TryGetTerrainHeight(point, out float height)) continue;
                 point.y = height;
+                if (PlaceWinterModel(parent, false, (group + i) % 5 + 1, point - Vector3.up * .10f,
+                    heading + i * 48f, widths[i] * (1f + group * .12f)))
+                {
+                    placed++;
+                    continue;
+                }
+                if (!variants[i]) continue;
                 var model = Object.Instantiate(variants[i], point, Quaternion.Euler(0f, heading + i * 48f, 0f), parent);
                 model.name = $"Snow valley rock {group + 1}-{i + 1}";
                 var renderers = model.GetComponentsInChildren<MeshRenderer>();
@@ -140,6 +149,25 @@ internal static class RecoverySnowValley
         }
         Debug.Log($"[SnowValley] Placed {placed} valley rocks.");
     }
+    private static bool PlaceWinterModel(Transform parent, bool tree, int variant, Vector3 foot, float heading, float size)
+    {
+        var model = RecoveryWinterNature.Load(tree, variant);
+        if (!model.Mesh) return false;
+        var item = new GameObject(tree ? "Valley winter pine" : "Valley winter rock");
+        item.transform.SetParent(parent, false);
+        var bounds = model.Mesh.bounds;
+        var rotation = Quaternion.Euler(0f, heading, 0f);
+        float scale = size / Mathf.Max(.001f, tree ? bounds.size.y : Mathf.Max(bounds.size.x, bounds.size.z));
+        var origin = new Vector3(bounds.center.x, bounds.min.y, bounds.center.z);
+        item.transform.SetPositionAndRotation(foot - rotation * (origin * scale), rotation);
+        item.transform.localScale = Vector3.one * scale;
+        item.AddComponent<MeshFilter>().sharedMesh = model.Mesh;
+        var renderer = item.AddComponent<MeshRenderer>();
+        renderer.sharedMaterials = model.Materials;
+        renderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+        return true;
+    }
+
     private static void ShapeWoodland(Terrain farm)
     {
         var movedByOpening = new int[WoodlandOpenings.Length + 1];
@@ -301,7 +329,7 @@ internal static class RecoverySnowValley
     {
         const string folder = "SnowValley/WinterMountains/";
         var palette = Resources.Load<Texture2D>(folder + "T_Mountains_winter_32");
-        var shader = Shader.Find("Universal Render Pipeline/Lit");
+        var shader = RecoveryArt.ToonSurfaceShader;
         if (!palette || !shader) return;
 
         palette.filterMode = FilterMode.Point;

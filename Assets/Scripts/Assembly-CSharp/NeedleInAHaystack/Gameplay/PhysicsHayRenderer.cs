@@ -162,8 +162,9 @@ namespace NeedleInAHaystack.Gameplay
 		private readonly Plane[] frustum = new Plane[6];
 
 		private Material surfaceMaterial;
+        private Material aerialSurface;
 
-		private Material nearStrawMaterial;
+		private Material boreSurface,boreStraws; private Material nearStrawMaterial;
 
 		private Material midStrawMaterial;
 
@@ -255,7 +256,29 @@ namespace NeedleInAHaystack.Gameplay
 			return shown[(z / num * field.ChunksPerSide + x / num) * 1024 + z % num * num + x % num].x;
 		}
 
-		public void UploadChunks(List<int> dirtyChunks)
+		readonly HashSet<int> exposedChunks=new HashSet<int>();
+        internal void ShowExposedCuts(HayHeightfield source)
+        {
+            if(field!=source || heights==null || source.exposedCuts.Count==0)return;
+            exposedChunks.Clear();
+            foreach(int cell in source.exposedCuts){
+                int x=cell%field.Width,z=cell/field.Width;
+                int chunk=(z/32)*field.ChunksPerSide+x/32;
+                int index=chunk*1024+(z%32)*32+x%32;
+                target[index]=field.FloorDepth(cell);
+                shown[index]=new Vector2(target[index],0);
+                exposedChunks.Add(chunk);
+            }
+            foreach(int chunk in exposedChunks){
+                int offset=chunk*1024;
+                heights.SetData(shown,offset,offset,1024);
+                broadcastHeights?.SetData(shown,offset,offset,1024);
+                RefreshChunkBounds(chunk);
+            }
+            displayRevision++;
+        }
+
+        public void UploadChunks(List<int> dirtyChunks)
 		{
             displayRevision++;
 			if (field == null || heights == null)
@@ -415,6 +438,8 @@ namespace NeedleInAHaystack.Gameplay
 				return;
 			}
 			float num = 1f - Mathf.Exp((0f - deltaTime) / 0.08f);
+            var shot = global::RecoveryMeteorLasso.Active;
+            bool sweeping = shot && shot.Sweeping(HaystackDirector.ActiveLocalDirector);
             PrepareAnimationViews();
             displayRevision++;
 			float num2 = 1f - Mathf.Exp((0f - deltaTime) / 0.22f);
@@ -425,7 +450,7 @@ namespace NeedleInAHaystack.Gameplay
 			{
 				int num5 = movingChunks[num4];
 				int num6 = num5 * 1024;
-				if ((animationEyeKnown && ChunkDistanceSqr(num5, animationEye) > 1600f) || CanFinishHiddenAnimation(num5))
+				if ((!sweeping && animationEyeKnown && ChunkDistanceSqr(num5, animationEye) > 1600f) || CanFinishHiddenAnimation(num5))
 				{
 					for (int i = num6; i < num6 + 1024; i++)
 					{
@@ -446,6 +471,18 @@ namespace NeedleInAHaystack.Gameplay
                     {
                         ushort offset = movingCellOffsets[num6 + n];
                         int j = num6 + offset;
+                        // Smooth the falling surface even when the decorative motion
+                        // budget is full. No particles or extra draw calls are needed.
+                        if (sweeping && shown[j].x > target[j])
+                        {
+                            float height = Mathf.Lerp(shown[j].x, target[j], Mathf.Min(1f, deltaTime / .065f));
+                            if (height - target[j] < .01f) height = target[j];
+                            shown[j] = new Vector2(height, 0f);
+                            if (height > target[j]) movingCellOffsets[num6 + survivors++] = offset;
+                            else settledCellTop[num5] = Mathf.Max(settledCellTop[num5], height);
+                            num7 = Mathf.Max(num7, height);
+                            continue;
+                        }
                         if (!visualMotion.Show(j, local: nearPlayer))
                         {
                             shown[j] = new Vector2(target[j], 0f);
@@ -559,6 +596,7 @@ namespace NeedleInAHaystack.Gameplay
 			}
 			GeometryUtility.CalculateFrustumPlanes(camera, frustum);
 			surfaceList.Clear();
+            float lowestGround = float.PositiveInfinity, highestHay = float.NegativeInfinity;
 			nearList.Clear();
 			midList.Clear();
 			farList.Clear();
@@ -571,6 +609,8 @@ namespace NeedleInAHaystack.Gameplay
 					continue;
 				}
 				surfaceList.Add((uint)i);
+                lowestGround = Mathf.Min(lowestGround, chunkGroundLow[i]);
+                highestHay = Mathf.Max(highestHay, chunkGroundHigh[i] + chunkTop[i]);
 				if (chunkHasHay[i])
 				{
 					Vector3 vector = field.Origin + new Vector3((float)(i % chunksPerSide) * num, chunkGroundLow[i], (float)(i / chunksPerSide) * num);
@@ -587,7 +627,11 @@ namespace NeedleInAHaystack.Gameplay
 			}
 			if (surfaceList.Count != 0)
 			{
-                Bounds bounds2 = new Bounds(field.Center + Vector3.up * colourHeight * 0.6f, new Vector3((float)field.Width * 0.2f, colourHeight * 1.6f + 4f, (float)field.Width * 0.2f));
+                // Camera culling must include raised terrain, animated piles and projecting straw tips.
+                float margin = Mathf.Max(1f, Mathf.Abs(PhysicsHayStraws.StrawParameters(strandScale, seed).y) + .35f);
+                float span = field.Width * .2f + 2f * margin;
+                Bounds bounds2 = new Bounds(field.Center + Vector3.up * ((lowestGround + highestHay) * .5f),
+                    new Vector3(span, highestHay - lowestGround + 2f * margin, span));
                 Draw(camera, surfaceMaterial, surfaceChunks, surfaceList, 0, ShadowCastingMode.On, bounds2, fade);
                 Draw(camera, nearStrawMaterial, nearChunks, nearList, NearStrawsPerCell, ShadowCastingMode.Off, bounds2, fade);
                 Draw(camera, midStrawMaterial, midChunks, midList, MidStrawsPerCell, ShadowCastingMode.Off, bounds2, fade);
@@ -649,7 +693,20 @@ namespace NeedleInAHaystack.Gameplay
 			properties.SetColor(TipColorId, tipColor + new Color(2.25f,1.28f,.30f,0)*firelight);
 			properties.SetColor(DarkColorId, darkColor + new Color(.98f,.36f,.055f,0)*firelight);
 			properties.SetFloat(NeedlesId, NeedleStackLook.Active ? 1f : 0f);
-			RenderParams renderParams = new RenderParams(material);
+			if(RecoverySling.TunnelVisible && !menuHay){
+                // Copy the already converted shader values without another colour-space conversion.
+                // Use the same interpolated surface as the pile, including during settlement.
+                Shader.SetGlobalBuffer("_BoreHeights",cameraHeights);
+                Shader.SetGlobalBuffer("_BoreGround",groundHeights);
+                Shader.SetGlobalVector("_BoreOrigin",properties.GetVector(OriginId));
+                Shader.SetGlobalVector("_BoreGrid",properties.GetVector(GridId));
+                Shader.SetGlobalFloat("_TunnelColourHeight",colourHeight);
+                Shader.SetGlobalVector("_TunnelStraw",properties.GetVector(StrawId));
+                Shader.SetGlobalVector("_TunnelBase",properties.GetVector(BaseColorId));
+                Shader.SetGlobalVector("_TunnelTip",properties.GetVector(TipColorId));
+                Shader.SetGlobalVector("_TunnelDark",properties.GetVector(DarkColorId));
+            }
+            if((RecoverySling.GateVisible || RecoverySling.TunnelVisible) && !menuHay){if(!boreSurface){var sh=Resources.Load<Shader>("physicshay");boreSurface=new Material(sh);boreStraws=new Material(sh);boreStraws.EnableKeyword("_PHYS_HAY_STRAWS");}material=strawsPerCell==0?boreSurface:boreStraws;} RenderParams renderParams = new RenderParams(material);
 			renderParams.worldBounds = bounds;
 			renderParams.camera = camera;
 			renderParams.matProps = properties;
@@ -664,7 +721,20 @@ namespace NeedleInAHaystack.Gameplay
 			RenderParams rparams = renderParams;
 			Graphics.RenderPrimitives(in rparams, MeshTopology.Triangles, vertices, chunks.Count);
 
-			var letters = GetComponent<RecoveryHayLetterDraw>();
+			// Back the bundled surface with the live heightfield at altitude.
+            // Reuse camera-specific heights so excavated cells and camera openings stay clear.
+            if (strawsPerCell == 0 && aerialSurface && camera.transform.position.y > field.Origin.y + 6f)
+            {
+                var underlay = rparams;
+                underlay.material = aerialSurface;
+                underlay.shadowCastingMode = ShadowCastingMode.Off;
+                var origin = field.Origin;
+                properties.SetVector(OriginId, new Vector4(origin.x, origin.y - .015f, origin.z, .2f));
+                Graphics.RenderPrimitives(in underlay, MeshTopology.Triangles, vertices, chunks.Count);
+                properties.SetVector(OriginId, new Vector4(origin.x, origin.y, origin.z, .2f));
+            }
+
+            var letters = GetComponent<RecoveryHayLetterDraw>();
 			if (!letters && RecoveryEngravingMark.Active.Count > 0) letters = gameObject.AddComponent<RecoveryHayLetterDraw>();
 			if (letters) letters.Draw(field, camera, material, properties, chunkList, strawsPerCell,
 				chunks, bounds);
@@ -716,7 +786,10 @@ namespace NeedleInAHaystack.Gameplay
 			{
 				return false;
 			}
-			surfaceMaterial = new Material(shader)
+			var solid = Resources.Load<Shader>("physicshay");
+            if (solid && solid.isSupported && solid != shader)
+                aerialSurface = new Material(solid) { hideFlags = HideFlags.HideAndDontSave };
+            surfaceMaterial = new Material(shader)
 			{
 				name = "Physics Hay Surface",
 				hideFlags = HideFlags.HideAndDontSave
@@ -772,7 +845,8 @@ namespace NeedleInAHaystack.Gameplay
 			Release();
 			if (surfaceMaterial != null)
 			{
-				Object.Destroy(surfaceMaterial);
+				Object.Destroy(surfaceMaterial);if(boreSurface)Object.Destroy(boreSurface);if(boreStraws)Object.Destroy(boreStraws);
+                if (aerialSurface) Object.Destroy(aerialSurface);
 			}
 			if (nearStrawMaterial != null)
 			{

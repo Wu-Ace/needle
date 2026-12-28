@@ -1,4 +1,8 @@
 {
+  "Gift panel": "Panel dárků",
+  "Likes / comments progress": "Průběh lajků a komentářů",
+  "Audience HUD on": "Zapnuto",
+  "Audience HUD off": "Vypnuto",
   "Hay eaten: {0:N0}": "Množství snědeného sena: {0:N0}",
   "Wheel cooldown {0:00}:{1:00}": "Další roztočení kola v {0:00}:{1:00}",
   "Likes to unlock: {0} / {1}": "K odemknutí cenového kola jsou potřeba lajky: {0} / {1}",

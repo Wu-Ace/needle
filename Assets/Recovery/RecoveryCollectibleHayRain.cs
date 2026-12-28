@@ -4,7 +4,7 @@ using UnityEngine;
 
 public sealed class RecoveryCollectibleHayRain : MonoBehaviour
 {
-    const int SummitGrowthMultiplier = 8;
+    const int SummitGrowthMultiplier = 12;
     const float PreviousGrowthSeconds = (12f - .3f) / 3f;
     readonly System.Random random = new System.Random();
     internal int SummitTarget { get; private set; }
@@ -42,12 +42,12 @@ public sealed class RecoveryCollectibleHayRain : MonoBehaviour
         int waves = Mathf.CeilToInt(duration * 17f);
         float growthWindow = duration * .84f;
         float growthInterval = growthWindow / waves;
-        float started = Time.unscaledTime;
+        float started = Time.time;
         yield return null;
         int completedWave = 0;
         while (completedWave < waves && pile.CanDepositHayRain && ReferenceEquals(heap, pile.PhysicsHay))
         {
-            float elapsed = Time.unscaledTime - started;
+            float elapsed = Time.time - started;
             int dueWave = elapsed >= growthWindow ? waves : Mathf.Min(waves - 1, Mathf.FloorToInt(elapsed / growthInterval));
             if (dueWave > completedWave)
             {
@@ -59,7 +59,7 @@ public sealed class RecoveryCollectibleHayRain : MonoBehaviour
             }
             if (completedWave < waves) yield return null;
         }
-        GrowthElapsed = Time.unscaledTime - started;
+        GrowthElapsed = Time.time - started;
         Debug.Log($"[CollectibleHayRain] summit={SummitPieces}");
         enabled = false;
     }

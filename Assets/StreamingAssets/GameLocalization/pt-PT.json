@@ -1,4 +1,8 @@
 {
+  "Gift panel": "Painel de presentes",
+  "Likes / comments progress": "Progresso de gostos e comentários",
+  "Audience HUD on": "Ativado",
+  "Audience HUD off": "Desativado",
   "Dev / admin": "Programador / administrador",
   "Hay eaten: {0:N0}": "Feno comido: {0:N0}",
   "Wheel cooldown {0:00}:{1:00}": "Roleta disponível em {0:00}:{1:00}",

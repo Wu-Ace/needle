@@ -20,7 +20,7 @@ public sealed class RecoveryHayWaterfall : MonoBehaviour
     RecoveryWorldHayRain worldRain;
     public float Duration {get;private set;}
     public Vector3 Focus {get;private set;}
-    internal bool FinishedPresentation => !gathering && Time.unscaledTime - started >= Duration + 1f &&
+    internal bool FinishedPresentation => !gathering && Time.time - started >= Duration + 1f &&
         (!worldRain || worldRain.FinishedLanding) && !RiftMouth.Current;
     public int LiveParticles => system?system.particleCount:0;
     internal static void CancelRain(HaystackDirector pile)
@@ -38,6 +38,7 @@ public sealed class RecoveryHayWaterfall : MonoBehaviour
     static Material RainInk => rainInk?rainInk:rainInk=new Material(Shader.Find("Universal Render Pipeline/Particles/Unlit")??Shader.Find("Sprites/Default")){enableInstancing=true};
     static Mesh RainBlades => rainBlades?rainBlades:rainBlades=RecoveryDroneSuction.BuildScatteredBundle(tuftCount: 6);
     internal static void WarmGraphics(Vector3 eye,Vector3 targetPoint){
+        if (NeedleInAHaystack.LiveStartupPolicy.LowMemory) return;
         // Exercise the actual mesh-particle variant while the level cover is still up.
         // Only the off-screen camera can see this isolated preview.
         var preview=new GameObject("Hay Rain GPU warmup");preview.transform.position=eye;preview.transform.LookAt(targetPoint);
@@ -198,27 +199,27 @@ public sealed class RecoveryHayWaterfall : MonoBehaviour
     }
     void StartParticles()
     {
-        started=Time.unscaledTime;system.Play();system.Pause();
+        started=Time.time;system.Play();system.Pause();
         Debug.Log("[HayWaterfall] duration="+Duration);
         UpdateParticles();
     }
     internal static float NextRainRefresh(float scheduled)
     {
         const float interval = 1f / 30f;
-        float now = Time.unscaledTime;
+        float now = Time.time;
         // Keep a steady cadence without replaying missed snapshots after a slow frame.
         return Mathf.Max(scheduled + interval, now + interval * .5f);
     }
 
     void LateUpdate()
     {
-        if (gathering || Time.unscaledTime >= nextRefresh) UpdateParticles();
+        if (gathering || Time.time >= nextRefresh) UpdateParticles();
     }
     void UpdateParticles()
     {
         if(!system)return;
         if (!gathering) nextRefresh = NextRainRefresh(nextRefresh);
-        float elapsed=Time.unscaledTime-started;if(elapsed>Duration+4.6f && (!worldRain || worldRain.FinishedLanding)){Destroy(gameObject);return;}
+        float elapsed=Time.time-started;if(elapsed>Duration+4.6f && (!worldRain || worldRain.FinishedLanding)){Destroy(gameObject);return;}
         int live=0;
         var lift=(!gathering && RiftMouth.Current)?RiftMouth.Current.Lift:Vector3.zero;
         int refreshSlice=surfaceSlice;
@@ -341,7 +342,7 @@ internal sealed class HayRainIntro : MonoBehaviour
         player.skipOnDrop=true;player.waitForFirstFrame=true;player.url=new Uri(path).AbsoluteUri;
     }
     static HayRainIntro visibleIntro;
-    internal static bool CoversHud => visibleIntro && visibleIntro.hadFrame && (!visibleIntro.finished || Time.unscaledTime-visibleIntro.fadeStart<.8f);
+    internal static bool CoversHud => visibleIntro && visibleIntro.hadFrame && (!visibleIntro.finished || Time.time-visibleIntro.fadeStart<.8f);
     static Texture2D ReadStill(string name){
         string path=System.IO.Path.Combine(Application.streamingAssetsPath,"HayRain",name);
         if(!System.IO.File.Exists(path))return null;
@@ -355,9 +356,9 @@ internal sealed class HayRainIntro : MonoBehaviour
     bool decayStarted;
     const float SoundOverlap = .72f;
     internal static System.Collections.IEnumerator FadeInRain(AudioSource source){
-        float volume=source.volume, start=Time.unscaledTime;
-        while(source && Time.unscaledTime-start < SoundOverlap){
-            source.volume=volume*Mathf.SmoothStep(0f,1f,(Time.unscaledTime-start)/SoundOverlap);
+        float volume=source.volume, start=Time.time;
+        while(source && Time.time-start < SoundOverlap){
+            source.volume=volume*Mathf.SmoothStep(0f,1f,(Time.time-start)/SoundOverlap);
             yield return null;
         }
         if(source)source.volume=volume;
@@ -434,14 +435,14 @@ internal sealed class HayRainIntro : MonoBehaviour
     }
     void Ready(UnityEngine.Video.VideoPlayer video){
         if(finished)return;started=true;deadline=Time.realtimeSinceStartup+10;
-        video.SetDirectAudioVolume(0,.85f);video.Play();Debug.Log("[HayRainIntro] playing");
+        video.SetDirectAudioVolume(0,.85f);GameplayBackgroundMusic.PlayVideo(video);Debug.Log("[HayRainIntro] playing");
     }
     void Ended(UnityEngine.Video.VideoPlayer video){if(!finished && !decayStarted){PlayDecay(0);decay.volume=.85f;}Finish("ended");}
     void Failed(UnityEngine.Video.VideoPlayer video,string error){Finish(error);}
     void Finish(string reason){
         if(finished)return;
         if (!readyForGameplay()) { pendingFinish=reason; return; }
-        pendingFinish=null; finished=true;fadeStart=Time.unscaledTime;
+        pendingFinish=null; finished=true;fadeStart=Time.time;
         Debug.Log($"[HayRainIntro] handoff={reason} frame={lastFrame}");
         var next=dispatch;dispatch=null;Matching=hadFrame;
         double begin=Time.realtimeSinceStartupAsDouble;
@@ -452,7 +453,7 @@ internal sealed class HayRainIntro : MonoBehaviour
         if(!pile || pile!=HaystackDirector.ActiveLocalDirector || pile.IsVictory){dispatch=null;Destroy(gameObject);return;}
         if(!finished && stagedRain && !stagedRain.PrepareStep())stagedRain.PrepareWeather();
         if(pendingFinish!=null){Finish(pendingFinish);return;}
-        if(finished){if(Time.unscaledTime-fadeStart>1.2f && !decay.isPlaying){ReleaseDecoder(true);Destroy(gameObject);}return;}
+        if(finished){if(Time.time-fadeStart>1.2f && !decay.isPlaying){ReleaseDecoder(true);Destroy(gameObject);}return;}
         if(started && movie && movie.isPlaying && movie.time>=5.8)
             RiftMouth.SprayBehindFilm(transform,pile);
         if(started && movie && movie.frame>=0 && lastFrame!=movie.frame){
@@ -463,7 +464,7 @@ internal sealed class HayRainIntro : MonoBehaviour
     }
     void LateUpdate(){
         if(!image || !hadFrame)return;
-        float t=Time.unscaledTime-fadeStart;
+        float t=Time.time-fadeStart;
         if(finished && tail)image.texture=tail;
         foreground.enabled=finished && stream && t<1.2f;
         if(foreground.enabled){
@@ -471,7 +472,7 @@ internal sealed class HayRainIntro : MonoBehaviour
             foreground.rectTransform.localScale=Vector3.one*Mathf.Lerp(1,1.08f,ease);
             foreground.color=new Color(1,1,1,1-ease);
         }
-        image.enabled=true;float alpha=finished?1-Mathf.SmoothStep(0,1,(Time.unscaledTime-fadeStart)/.4f):1;
+        image.enabled=true;float alpha=finished?1-Mathf.SmoothStep(0,1,(Time.time-fadeStart)/.4f):1;
         image.color=new Color(1,1,1,alpha);
         float ratio=Screen.width/(float)Mathf.Max(1,Screen.height)/(16f/9f);
         float w=Mathf.Min(1,ratio),h=Mathf.Min(1,1/ratio);
@@ -482,7 +483,7 @@ internal sealed class HayRainIntro : MonoBehaviour
         ReleaseDecoder(false);
     }
     void ReleaseDecoder(bool recycle){
-        if(movie){movie.prepareCompleted-=Ready;movie.loopPointReached-=Ended;movie.errorReceived-=Failed;movie.Stop();
+        if(movie){movie.prepareCompleted-=Ready;movie.loopPointReached-=Ended;movie.errorReceived-=Failed;GameplayBackgroundMusic.StopVideo(movie);
             if(recycle && decoderOwner && !preparedMovie){
                 movie.transform.SetParent(decoderOwner,false);
                 preparedMovie=movie;preparedScreen=screen;screen=null;

@@ -81,6 +81,14 @@ namespace NeedleInAHaystack
 				yield break;
 			}
 			BeginBarrier();
+			if (LiveStartupPolicy.LowMemory)
+			{
+				// Leave shader creation to the renderer as each variant is first used.
+				IsReady = true;
+				UnityEngine.Debug.Log("[ShaderWarmupGate] Low memory mode: using on-demand shaders.");
+				StateChanged?.Invoke();
+				yield break;
+			}
 			IsWarming = true;
 			HasFailed = false;
 			FailureReason = string.Empty;
@@ -114,6 +122,11 @@ namespace NeedleInAHaystack
 					{
 						try
 						{
+							if (LiveStartupPolicy.LiveLaunch && timer.ElapsedMilliseconds >= 8000)
+							{
+								failure = new TimeoutException("Shader warmup exceeded the live startup budget.");
+								break;
+							}
 							collection.WarmUpProgressively(32);
 						}
 						catch (Exception ex2)
@@ -156,7 +169,17 @@ namespace NeedleInAHaystack
 			{
 				HasFailed = true;
 				FailureReason = failure.Message;
-				UnityEngine.Debug.LogError("[ShaderWarmupGate] Startup shader preparation failed; the loading cover " + $"will remain active. {FailureReason}\n{failure}");
+				if (LiveStartupPolicy.LiveLaunch)
+				{
+					loadedCollections = Array.Empty<ShaderVariantCollection>();
+					IsReady = true;
+					UnityEngine.Debug.LogWarning($"[ShaderWarmupGate] Using low quality and on-demand shaders: {FailureReason}");
+					LiveStartupPolicy.UseFallback();
+				}
+				else
+				{
+					UnityEngine.Debug.LogError($"[ShaderWarmupGate] Startup shader preparation failed. {FailureReason}\n{failure}");
+				}
 			}
 			StateChanged?.Invoke();
 		}

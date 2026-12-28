@@ -69,11 +69,12 @@ public sealed class TornadoGiftFilm : MonoBehaviour
         audioTrack=gameObject.AddComponent<AudioSource>();audioTrack.spatialBlend=0;
         movie.SetTargetAudioSource(0,audioTrack);
         movie.url=Path.Combine(directory,"intro.mp4");
-        movie.loopPointReached+=Ended;movie.errorReceived+=Failed;movie.Play();
+        movie.loopPointReached+=Ended;movie.errorReceived+=Failed;GameplayBackgroundMusic.PlayVideo(movie);
     }
     AudioSource audioTrack;
+    internal void ResetLift(PhysicsPlayerController player){if(player==actor)lifted=-1;}
     void Lift(){
-        if(lifted>=0 || !actor || !vitals || !rig)return;
+        if(lifted>=0 || !actor || !vitals || vitals.IsDead || vitals.IsDowned || !rig)return;
         var p=actor.transform.position;
         transform.position=new Vector3(p.x+2,p.y,p.z);
         cameraSide=Vector3.ProjectOnPlane(-actor.ViewCamera.transform.forward,Vector3.up).normalized;
@@ -92,6 +93,7 @@ public sealed class TornadoGiftFilm : MonoBehaviour
         if(reveal>=0 && Time.unscaledTime-reveal>5.8f){finished=true;Destroy(this);}
     }
     void FixedUpdate(){
+        if(!vitals || vitals.IsDead || vitals.IsDowned){lifted=-1;return;}
         if(lifted<0 || !rig || !rig.HipsBody || rig.HipsBody.isKinematic)return;
         float t=Time.time-lifted, a=t*4.9f;
         var radial=new Vector3(-Mathf.Cos(a),0,Mathf.Sin(a));
@@ -119,7 +121,7 @@ public sealed class TornadoGiftFilm : MonoBehaviour
     }
     void OnDestroy(){
         if(current==this)current=null;
-        if(movie){movie.loopPointReached-=Ended;movie.errorReceived-=Failed;movie.Stop();Destroy(movie);}
+        if(movie){movie.loopPointReached-=Ended;movie.errorReceived-=Failed;GameplayBackgroundMusic.StopVideo(movie);Destroy(movie);}
         if(audioTrack)Destroy(audioTrack);
         if(last)Destroy(last);
         if(first)Destroy(first);

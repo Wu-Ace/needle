@@ -28,6 +28,12 @@ namespace NeedleInAHaystack
 		{
 			effectiveVSyncCount = vSyncCount;
 			effectiveTargetFrameRate = targetFrameRate;
+			if (LiveStartupPolicy.LiveLaunch || LiveStartupPolicy.LowMemory)
+			{
+				effectiveVSyncCount = 0;
+				effectiveTargetFrameRate = targetFrameRate > 0 ? Math.Min(targetFrameRate, MenuFrameRate) : MenuFrameRate;
+				return;
+			}
 			if (menuActive)
 			{
 				if (vSyncCount > 0)

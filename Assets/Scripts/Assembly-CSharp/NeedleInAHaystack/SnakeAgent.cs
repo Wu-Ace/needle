@@ -190,7 +190,9 @@ namespace NeedleInAHaystack
 
 		private readonly NetworkVariable<bool> networkActive = new NetworkVariable<bool>(value: false);
 
-		private readonly NetworkVariable<byte> networkHealth = new NetworkVariable<byte>(10);
+		private const byte MaxHealth = SnakeDamageRules.MaximumHealth;
+
+		private readonly NetworkVariable<byte> networkHealth = new NetworkVariable<byte>(MaxHealth);
 
 		private readonly NetworkVariable<bool> networkDead = new NetworkVariable<bool>(value: false);
 
@@ -291,6 +293,8 @@ namespace NeedleInAHaystack
 		public bool IsDead => networkDead.Value;
 
 		public byte Health => networkHealth.Value;
+
+		public float HealthFraction => Mathf.Clamp01((float)Health / MaxHealth);
 
 		public ushort AttackSequence => networkAttackSequence.Value;
 
@@ -425,7 +429,7 @@ namespace NeedleInAHaystack
 				{
 					serverHomePosition = base.transform.position;
 				}
-				networkHealth.Value = 10;
+				networkHealth.Value = MaxHealth;
 				networkDeathStartedAt.Value = -1.0;
 				networkDead.Value = false;
 				networkActive.Value = serverStartActive;
@@ -1119,7 +1123,13 @@ namespace NeedleInAHaystack
 					{
 						return;
 					}
-					num = playerVitals.ApplyDamageServer(biteDamage, vector2) > 0;
+					int damage = biteDamage;
+					if ((target.TryGetComponent<RecoveryRapidSweep>(out var sweep) && sweep.isActiveAndEnabled && sweep.Playing) ||
+						(target.TryGetComponent<RecoveryRapidSweepGorilla>(out var gorilla) && gorilla.isActiveAndEnabled && gorilla.Playing))
+					{
+						damage = Mathf.Min(damage, Mathf.Max(0, playerVitals.Health - 1));
+					}
+					num = playerVitals.ApplyDamageServer(damage, vector2) > 0;
 				}
 				else
 				{
@@ -1243,7 +1253,7 @@ namespace NeedleInAHaystack
 
 		bool IAnimalToolTarget.ReceiveToolStrikeServer(HayTool tool, Vector3 point, Vector3 direction, Vector3 origin)
 		{
-			if (!base.IsSpawned || !base.IsServer || networkDead.Value || !AnimalToolCombat.IsWeapon(tool))
+			if (!base.IsSpawned || !base.IsServer || networkDead.Value || (!AnimalToolCombat.IsWeapon(tool) && tool != HayTool.Hands && tool != HayTool.Katana))
 			{
 				return false;
 			}

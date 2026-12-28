@@ -503,15 +503,7 @@ namespace NeedleInAHaystack
 			if (!(library == null) && (!(locomotion != null) || !locomotion.isActiveAndEnabled))
 			{
 				FootstepSurface surface2 = (FootstepSurface)surface;
-				AudioClip clip = ((!base.IsOwner && IsBeyondFarFootstepDistance()) ? library.GetRemoteFootstep(surface2, crouched, variant) : library.GetLocalFootstep(surface2, crouched, variant));
 				Vector3 vector = ResolveFallbackFootPosition();
-				EnsureFootstepSource();
-				PositionFootstepSource(footstepSource, vector);
-				if (footstepSource != null)
-				{
-					footstepSource.pitch = OilFootstepPitch(surface2, vector);
-				}
-				GameplaySfxPlayback.PlayOneShot((footstepSource != null) ? footstepSource : spatialSource, clip, ResolveFootstepVolume(surface2));
 				FootstepDust.Emit(vector, Vector3.up, surface2, crouched);
 			}
 		}
@@ -543,7 +535,6 @@ namespace NeedleInAHaystack
 				Vector3 vector = ResolveFootstepContact(animatedFootPosition, out var surfaceCollider, out var surfaceNormal);
 				FootstepSurface surface = ClassifyFootstepAt(vector, surfaceCollider);
 				bool isCrouched = player.IsCrouched;
-				PlayProceduralFootstepAudio(side, vector, surface, isCrouched);
 				FootstepDust.Emit(vector, surfaceNormal, surface, isCrouched);
 			}
 		}

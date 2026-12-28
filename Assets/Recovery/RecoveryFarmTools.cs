@@ -172,7 +172,7 @@ internal static class RecoveryFarmTools
     {
         if(!chaff){
             var obj=new GameObject("Workshop harvest flecks");chaff=obj.AddComponent<ParticleSystem>();chaff.Stop();
-            var main=chaff.main;main.simulationSpace=ParticleSystemSimulationSpace.World;main.maxParticles=240;main.gravityModifier=.75f;
+            var main=chaff.main;main.simulationSpace=ParticleSystemSimulationSpace.World;main.maxParticles=1800;main.gravityModifier=.75f;
             var emission=chaff.emission;emission.enabled=false;
             var renderer=obj.GetComponent<ParticleSystemRenderer>();renderer.renderMode=ParticleSystemRenderMode.Stretch;renderer.lengthScale=2;renderer.velocityScale=.035f;
             var shader=Shader.Find("Sprites/Default");if(shader)renderer.sharedMaterial=new Material(shader);
@@ -187,20 +187,14 @@ internal static class RecoveryFarmTools
             for(int i=0;i<9;i++){
                 Vector3 spread=UnityEngine.Random.insideUnitSphere*.48f;
                 Vector3 size=new Vector3(.40f,1.15f,.40f)*UnityEngine.Random.Range(.7f,1.3f);
-                laserFlames.EmitHarvest(surface+spread+Vector3.up*.3f,Vector3.up*2f+spread,size,.62f);
+                laserFlames.EmitHarvest(surface+spread+Vector3.up*.3f,Vector3.up*2f+spread,size*1.5f,.62f);
             }
         }
-        int amount = tool switch { HayTool.Bucket => 14, HayTool.Shovel => 22, HayTool.Blower => 32, HayTool.Laser => 40, _ => 6 };
+        int amount = tool switch { HayTool.Bucket => 9, HayTool.Shovel => 22, HayTool.Laser => 40, _ => 6 };
         for(int i=0;i<amount;i++){
             var drift=UnityEngine.Random.insideUnitSphere;
             bool beam=tool==HayTool.Laser;
-            var particle=new ParticleSystem.EmitParams{position=point+drift*.09f,velocity=direction*(tool==HayTool.Blower?7f:beam?4.5f:tool==HayTool.Bucket?-1.9f:1f)+Vector3.up*(tool==HayTool.Shovel?4.1f:1.4f)+drift*(beam?.45f:1.5f),startLifetime=beam?.21f:.36f,startSize=beam?.048f:tool==HayTool.Shovel?.085f:.043f,startColor=beam?new Color32(255,121,28,255):new Color32(246,196,88,255)};
-            if(tool==HayTool.Blower){
-                particle.position=point+Vector3.up*.24f+drift*.3f;
-                particle.velocity=direction*UnityEngine.Random.Range(8f,14f)+Vector3.up*UnityEngine.Random.Range(3f,6f)+drift*2.5f;
-                particle.startSize=UnityEngine.Random.Range(.07f,.14f);
-                particle.startLifetime=.68f;
-            }
+            var particle=new ParticleSystem.EmitParams{position=point+drift*.09f,velocity=direction*(beam?4.5f:tool==HayTool.Bucket?-.35f:1f)+Vector3.up*(tool==HayTool.Shovel?4.1f:1.4f)+drift*(beam?.45f:1.5f),startLifetime=beam?.21f:.36f,startSize=beam?.048f:tool==HayTool.Shovel?.085f:.043f,startColor=beam?new Color32(255,121,28,255):new Color32(246,196,88,255)};
             HayVisualBudget.Emit(chaff, particle, 1, true);
         }
     }

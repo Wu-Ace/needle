@@ -243,4 +243,3 @@ MonoBehaviour:
     customChanceEffector: {fileID: 0}
   FX:
   - {fileID: 11400000, guid: 616d52702a6dc7442bececb062cceee1, type: 2}
-  - {fileID: 11400000, guid: 9ccb80f8e88e7db41888b1f374864d7c, type: 2}

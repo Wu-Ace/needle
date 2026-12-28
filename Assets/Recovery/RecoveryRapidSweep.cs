@@ -22,7 +22,7 @@ internal sealed class RecoveryRapidSweep : MonoBehaviour
         Vector3 forward = PileForward;
         return new Ray(origin, forward + Vector3.Cross(Vector3.up, forward) * lateral + Vector3.up * pitch);
     }
-    internal float ActiveDuration => ComboTier switch { 100 => 12f, 50 => 10f, 10 => 5f, _ => Duration };
+    internal float ActiveDuration => ComboTier switch { 50 => 10f, 10 => 5f, _ => Duration };
     private RapidSweepAura aura;
     private const float Beat = 0.20f;
     private PhysicsPlayerController player;
@@ -90,7 +90,7 @@ internal sealed class RecoveryRapidSweep : MonoBehaviour
         pileGeneration = director.GiftPileGeneration;
         pile = director;
         started = Time.time;
-        ComboTier = count >= 100 ? 100 : count >= 50 ? 50 : count >= 10 ? 10 : 0;
+        ComboTier = count >= 50 ? 50 : count >= 10 ? 10 : 0;
         if (aura) Destroy(aura.gameObject);
         if (ComboTier >= 10) aura = RapidSweepAura.Spawn(owner.transform, owner.ViewCamera, ComboTier >= 50);
         lastSprayBeat = -1;
@@ -419,47 +419,11 @@ internal sealed class RecoveryRapidSweep : MonoBehaviour
         return point;
     }
 
-    private Texture2D speedSlash;
-    private void DrawSpeedLines()
-    {
-        if (!speedSlash)
-        {
-            speedSlash = new Texture2D(96,16,TextureFormat.RGBA32,false);
-            speedSlash.wrapMode = TextureWrapMode.Clamp;
-            for(int x=0;x<96;x++)
-                for(int y=0;y<16;y++)
-                    speedSlash.SetPixel(x,y,new Color(1,1,1,Mathf.Clamp01((x+1)*.08f-Mathf.Abs(y-7.5f))));
-            speedSlash.Apply(false,true);
-        }
-        var matrix=GUI.matrix;
-        var tint=GUI.color;
-        var center=new Vector2(Screen.width,Screen.height)*.5f;
-        int lineCount = ComboTier switch { >= 50 => 160, 10 => 120, _ => 72 };
-        float lengthScale = ComboTier switch { >= 50 => 1.85f, 10 => 1.52f, _ => 1f };
-        float angularSpacing = 360f / lineCount;
-        for(int i=0;i<lineCount;i++)
-        {
-            float angle=(i+.29f*Mathf.Sin(i*13.7f))*angularSpacing;
-            var ray=new Vector2(Mathf.Cos(angle*Mathf.Deg2Rad),Mathf.Sin(angle*Mathf.Deg2Rad));
-            float edge=1f/Mathf.Max(Mathf.Abs(ray.x)/center.x,Mathf.Abs(ray.y)/center.y);
-            float wave=.5f+.5f*Mathf.Sin(Age*(12+i%6)+i*7.91f);
-            float length=edge*(.09f+.22f*wave)*lengthScale;
-            float width=Screen.height*(.004f+.006f*wave);
-            GUI.matrix=matrix;
-            GUIUtility.RotateAroundPivot(angle,center);
-            GUI.color=i%4==0?new Color(.16f,.10f,.08f,.48f):new Color(1,1,1,.75f);
-            GUI.DrawTexture(new Rect(center.x+edge-length,center.y-width*.5f,length+2,width),speedSlash);
-        }
-        GUI.matrix=matrix;
-        GUI.color=tint;
-    }
-
     private void OnGUI()
     {
         using var sahurUi = SahurImpactFeedback.OffsetGui();
         if (Event.current.type != EventType.Repaint || !Playing)
             return;
-        DrawSpeedLines();
         if (pile.FarmTasksActive) return;
         Matrix4x4 matrix = GUI.matrix;
         Color color = GUI.color;
@@ -648,7 +612,6 @@ internal sealed class RecoveryRapidSweep : MonoBehaviour
 
     private void OnDestroy()
     {
-        Destroy(speedSlash);
         Destroy(smoke);
         Destroy(trailMaterial);
         Destroy(ghostMaterial);

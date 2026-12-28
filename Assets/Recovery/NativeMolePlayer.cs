@@ -61,7 +61,7 @@ public sealed class NativeMolePlayer : MonoBehaviour
         }
         var mesh=new Mesh{name="Original replacement streamer Grabby Mole",vertices=verts,normals=normals,boneWeights=weights,bindposes=bind};
         int groups=r.ReadInt32();mesh.subMeshCount=groups;materials=new Material[groups];
-        Shader shader=Shader.Find("Universal Render Pipeline/Lit")??Shader.Find("Standard");
+        Shader shader=RecoveryArt.ToonSurfaceShader;
         for(int i=0;i<groups;i++){
             var color=new Color(r.ReadSingle(),r.ReadSingle(),r.ReadSingle(),r.ReadSingle()).gamma;
             materials[i]=new Material(shader){color=color};materials[i].SetFloat("_Smoothness",.15f);
@@ -119,19 +119,72 @@ public sealed class NativeMolePlayer : MonoBehaviour
     PhysicsPlayerController player;
     SkinnedMeshRenderer skin;
     Transform anchor;
+#if UNITY_EDITOR
+    Transform[] elbows, originalSkinBones; Mesh gunMesh;
+    void PrepareElbows(){
+        if(!gunMesh){
+            originalSkinBones=skin.bones;
+            gunMesh=Instantiate(body);gunMesh.name="Mole shooting skin";
+            elbows=new Transform[2];var bind=gunMesh.bindposes;var weights=gunMesh.boneWeights;var verts=gunMesh.vertices;int count=bind.Length;
+            Array.Resize(ref bind,count+2);
+            for(int i=0;i<2;i++){
+                int arm=i==0?leftArm:rightArm, paw=i==0?leftPaw:rightPaw;
+                Vector3 half=rest[paw]*.5f;
+                var e=elbows[i]=new GameObject("Mole elbow "+i).transform;e.SetParent(bones[arm],false);e.localPosition=half;
+                bind[count+i]=Matrix4x4.Translate(-half)*bind[arm];
+                for(int k=0;k<weights.Length;k++){
+                    var w=weights[k];
+                    if(w.boneIndex0!=arm || w.weight1>.0001f)continue;
+                    float along=Vector3.Dot(bind[arm].MultiplyPoint3x4(verts[k]),rest[paw])/rest[paw].sqrMagnitude;
+                    float lower=Mathf.SmoothStep(0,1,Mathf.InverseLerp(.36f,.64f,along));
+                    if(lower<=0)continue;w.boneIndex1=count+i;w.weight1=w.weight0*lower;w.weight0-=w.weight1;weights[k]=w;
+                }
+            }
+            gunMesh.bindposes=bind;gunMesh.boneWeights=weights;
+        }
+        if(skin.sharedMesh!=gunMesh){var mapped=new Transform[originalSkinBones.Length+2];originalSkinBones.CopyTo(mapped,0);elbows.CopyTo(mapped,originalSkinBones.Length);skin.bones=mapped;skin.sharedMesh=gunMesh;}
+    }
+    void SolveGunArm(int i,int arm,int paw,Vector3 goal,Vector3 pole){
+        var a=bones[arm];var e=elbows[i];var h=bones[paw];var start=a.position;var v=goal-start;float d=v.magnitude;
+        if(d<.001f)return;
+        var axis=v/d;var bend=Vector3.ProjectOnPlane(pole,axis).normalized;
+        float seg=Mathf.Max(a.TransformVector(rest[paw]).magnitude*.56f,d*.515f);
+        var elbow=start+v*.5f+bend*Mathf.Sqrt(Mathf.Max(0,seg*seg-d*d*.25f));
+        a.rotation=Quaternion.FromToRotation(a.TransformVector(rest[paw]),elbow-start)*a.rotation;
+        e.position=elbow;e.rotation=Quaternion.FromToRotation(a.TransformVector(rest[paw]),goal-elbow)*a.rotation;
+        h.position=goal;
+    }
+    Pose[] beforeGun; bool gunPoseApplied;
+    void RestoreGunPose(){
+        if(!gunPoseApplied)return;
+        for(int i=0;i<bones.Length;i++)bones[i].SetLocalPositionAndRotation(beforeGun[i].position,beforeGun[i].rotation);
+        if(skin && skin.sharedMesh==gunMesh){skin.sharedMesh=body;skin.bones=originalSkinBones;}
+        gunPoseApplied=false;
+    }
+    internal Transform TrialPaw => bones != null ? bones[rightPaw] : null;
+#endif
     internal Transform Skeleton => anchor;
     internal Vector3 HipCenter => (bones[leftLeg].position + bones[rightLeg].position) * .5f;
     Vector3 previous;
     string state;
     float clock,runUntil;
+    Vector2 strideDirection=Vector2.up, strideTarget=Vector2.up;
+    Vector2 strideVelocity;
+    Pose[] lastWalkPose, fadeFrom;
+    string lastWalkState;
+    float fadeAge;
+    const float WalkFadeSeconds=.22f;
     internal Transform BeeShakePivot { get; private set; }
     internal float BeeHeadSize=1;
+    internal float SamuraiHeadSwell;
     internal float BeeBodyGrowth = 1f;
     internal Transform CreateDetachedBeeHead(Transform parent, out Mesh mesh)
     {
         mesh = null;
-        if (!skin || !skin.sharedMesh || bones == null || headIndex < 0) return null;
-        Transform headBone = BeeHead;
+        if (!this.skin || !this.skin.sharedMesh || this.bones == null || headIndex < 0) return null;
+        var skin = WearingSamurai ? heroSkin : this.skin;
+        var bones = WearingSamurai ? heroSkin.bones : this.bones;
+        Transform headBone = WearingSamurai && heroHead ? heroHead : this.bones[headIndex];
         var source = skin.sharedMesh;
         var weights = source.boneWeights;
         var headBones = Array.ConvertAll(bones, bone => bone == headBone || bone.IsChildOf(headBone));
@@ -166,7 +219,9 @@ public sealed class NativeMolePlayer : MonoBehaviour
         bool firstVertex = true;
         foreach (int index in headVertices)
         {
-            vertices[index] = inverseHead * (skin.transform.TransformPoint(vertices[index]) - position);
+            var world = WearingSamurai ? skin.transform.position + skin.transform.rotation * vertices[index]
+                : skin.transform.TransformPoint(vertices[index]);
+            vertices[index] = inverseHead * (world - position);
             normals[index] = inverseHead * skin.transform.TransformDirection(normals[index]);
             if (firstVertex) bounds = new Bounds(vertices[index], Vector3.zero);
             else bounds.Encapsulate(vertices[index]);
@@ -195,7 +250,7 @@ public sealed class NativeMolePlayer : MonoBehaviour
     }
 
     int headIndex;
-    internal Transform BeeHead => bones[headIndex];
+    internal Transform BeeHead => WearingSamurai && heroHead ? heroHead : bones[headIndex];
     Vector3 headRestScale,headRestPosition;
     bool headAdjusted;
     int muscleShape,leftArm,rightArm;
@@ -223,12 +278,6 @@ public sealed class NativeMolePlayer : MonoBehaviour
     {
         blowerRollAxis = Vector3.Cross(Vector3.up, direction).normalized;
         blowerRollEnds = Time.time + .85f;
-    }
-
-    void OnGUI()
-    {
-        if (player && player.IsOwner && Time.time < blowerRollEnds && Event.current.type == EventType.Repaint)
-            RecoveryYeetCannon.DrawSpeedLines();
     }
 
     bool impactTumble;
@@ -362,7 +411,7 @@ public sealed class NativeMolePlayer : MonoBehaviour
         Debug.Log("[NativeMole] skeleton="+names.Length+" clips="+motions.Count+" body="+body.vertexCount);
         return true;
     }
-    void OnDestroy(){if(blowerPivot)Destroy(blowerPivot.gameObject);else if(anchor)Destroy(anchor.gameObject);}
+    void OnDestroy(){if(cycloneOutfit)Destroy(cycloneOutfit);if(blowerPivot)Destroy(blowerPivot.gameObject);else if(anchor)Destroy(anchor.gameObject);}
     float sweepRestoreAt;
     bool sweepForm;
     bool sweepGold;
@@ -409,6 +458,9 @@ public sealed class NativeMolePlayer : MonoBehaviour
             }
         }
         if(!player || !skin)return;
+#if UNITY_EDITOR
+        RestoreGunPose();
+#endif
         if (toolPoseApplied) {
             bones[rightArm].localRotation = rightArmBeforeTool;
             bones[leftArm].localRotation = leftArmBeforeTool;
@@ -426,16 +478,29 @@ public sealed class NativeMolePlayer : MonoBehaviour
         float dt=Time.deltaTime;
         bool pauseMenuOpen = LocalPauseSettingsService.Instance?.IsPauseMenuOpen == true;
         if (dt <= 0f) {
-            if (pauseMenuOpen && state != null && motions.ContainsKey(state)) Apply(state, Mathf.Min(clock, motions[state].duration));
+            if (pauseMenuOpen && lastWalkState!=null)
+            {
+                for(int i=0;i<bones.Length;i++)
+                    bones[i].SetLocalPositionAndRotation(lastWalkPose[i].position,lastWalkPose[i].rotation);
+            }
+            else if (pauseMenuOpen && state != null && motions.ContainsKey(state)) Apply(state, Mathf.Min(clock, motions[state].duration));
             if (pauseMenuOpen && headAdjusted) {
-                BeeHead.localScale = headRestScale;
-                BeeHead.localPosition = headRestPosition;
+                bones[headIndex].localScale = headRestScale;
+                bones[headIndex].localPosition = headRestPosition;
                 headAdjusted = false;
             }
             return;
         }
-        float distance=Vector3.ProjectOnPlane(position-previous,Vector3.up).magnitude;previous=position;
-        if(distance>.23f*dt && distance<2f)runUntil=Time.time+.09f;
+        Vector3 travel=Vector3.ProjectOnPlane(position-previous,Vector3.up);
+        previous=position;
+        float distance=travel.magnitude;
+        if(distance>.23f*dt && distance<2f){
+            Vector3 local=player.transform.InverseTransformDirection(travel);
+            strideTarget=new Vector2(local.x,local.z).normalized;
+            if(lastWalkState!="Run"){strideDirection=strideTarget;strideVelocity=Vector2.zero;}
+            runUntil=Time.time+.09f;
+        }
+        strideDirection=Vector2.SmoothDamp(strideDirection,strideTarget,ref strideVelocity,.14f,Mathf.Infinity,dt);
         float age=0;int side=-1;
         bool dig=player.IsOwner && player.ViewCamera && HayPullFeel.MoleRake(player.ViewCamera,out age,out side);
         var sweep=RecoveryRapidSweep.Powered;
@@ -505,9 +570,13 @@ public sealed class NativeMolePlayer : MonoBehaviour
             time = Mathf.Min(motion.duration, sampleTime);
         }
         if(strikingArm){strikingArm.localRotation=restingArm;strikingArm=null;}
-        if(headAdjusted){BeeHead.localScale=headRestScale;BeeHead.localPosition=headRestPosition;}
+        if(headAdjusted){bones[headIndex].localScale=headRestScale;bones[headIndex].localPosition=headRestPosition;}
         if(riding || wasRiding){bones[leftLeg].localRotation=Quaternion.identity;bones[rightLeg].localRotation=Quaternion.identity;}
         Apply(state,time,state=="Steal" && side>0);
+        if(state=="Run")DirectStride(time/motion.duration);
+        string poseState = state == "Steal" && tool == HayTool.Hands && !powered
+            ? (side < 0 ? "Left rake" : "Right rake") : state;
+        BlendWalkPose(dt, poseState);
         var legion=player.GetComponent<RecoveryStreamerClones>();
         float show=legion ? legion.ShowAge : -1f;
         if(show>=0 && show<1.2f){
@@ -545,9 +614,9 @@ public sealed class NativeMolePlayer : MonoBehaviour
         }
         headAdjusted=!pauseMenuOpen && BeeHeadSize!=1;
         if(headAdjusted){
-            headRestScale=BeeHead.localScale;headRestPosition=BeeHead.localPosition;
-            BeeHead.localScale=headRestScale*Mathf.Max(.0001f,BeeHeadSize);
-            BeeHead.localPosition=headRestPosition-Vector3.up*(.055f*(1-BeeHeadSize));
+            headRestScale=bones[headIndex].localScale;headRestPosition=bones[headIndex].localPosition;
+            bones[headIndex].localScale=headRestScale*Mathf.Max(.0001f,BeeHeadSize);
+            bones[headIndex].localPosition=headRestPosition-Vector3.up*(.055f*(1-BeeHeadSize));
         }
         skin.SetBlendShapeWeight(muscleShape, (powered && sweep.ComboTier >= 10 ? 160f : 100f) * power);
         if (powered && sweep.ComboTier >= 10)
@@ -574,19 +643,39 @@ public sealed class NativeMolePlayer : MonoBehaviour
             }
         }
         ApplyYeetDescent();
-        ShowHeldTool(pile,tool,workshopTool);
+        ShowHeldTool(pile,tool,workshopTool,powered);
         ApplyBombThrowPose();
-        if (powered && !sweepArms)
+        if (powered && !hidingMole && !sweepArms)
             sweepArms = SweepArmDisplay.Create(anchor, bones, body, materials, muscleShape, leftArm, rightArm, leftPaw, rightPaw);
         if (heldModel && heldModel.gameObject.activeSelf == powered)
             heldModel.gameObject.SetActive(!powered);
-        if (sweepArms) sweepArms.Show(powered, powered ? sweep.StrokeTime : 0f, heldModel, tool, player.transform, pile, gold);
-        UpdateSweepLightning(powered && tool == HayTool.Hands, powered ? sweep.StrokeTime : 0f);
+        if (sweepArms) sweepArms.Show(powered && !hidingMole, powered ? sweep.StrokeTime : 0f, heldModel, tool, player.transform, pile, gold);
+        UpdateSweepLightning(powered && (tool == HayTool.Hands || (workshopTool && tool == HayTool.BaleLauncher)), powered ? sweep.StrokeTime : 0f);
         if (beeStingTintApplied)
         {
             SetSweepFur(sweepForm, sweepGold);
             beeStingTintApplied = Time.time < beeStingTintEnds;
         }
+    }
+
+    // Applied after the normal animation sample, on the local launcher's visual rig only.
+    internal void SlingImpactPose(int kind,float t,float side){
+        if(!anchor||bones==null)return;
+        float w=Mathf.Clamp01(t*10+.35f)*(1-Mathf.SmoothStep(0,1,Mathf.InverseLerp(.55f,1,t)));
+        float kick=Mathf.Sin(t*Mathf.PI*2);
+        float la,ra,ll,rl,tilt;
+        switch(kind){
+            case 0: la=ra=-115;ll=rl=48;tilt=10;break; // dive head first
+            case 1: la=-120;ra=55;ll=80;rl=-35;tilt=42;break; // shoulder catches
+            case 2: la=ra=-85;ll=rl=-110;tilt=-22;break; // folded seat bounce
+            case 3: la=56;ra=-100;ll=-85;rl=65;tilt=-42;break; // sideways cartwheel
+            case 4: la=-100;ra=-80;ll=55+30*kick;rl=55-30*kick;tilt=12;break; // belly flop
+            default: la=ra=45;ll=rl=-105;tilt=27;break; // tucked knees
+        }
+        void Pose(int i,float x,float z){if(i>=0&&i<bones.Length&&bones[i])bones[i].localRotation=Quaternion.Slerp(bones[i].localRotation,Quaternion.Euler(x,0,z),w);}
+        Pose(leftArm,side>0?la:ra,-32-16*kick);Pose(rightArm,side>0?ra:la,32+16*kick);
+        Pose(leftLeg,side>0?ll:rl,-14);Pose(rightLeg,side>0?rl:ll,14);
+        Pose(headIndex,-tilt*.45f,side*tilt);anchor.localRotation=Quaternion.Euler(0,0,tilt*side*w);
     }
 
     SweepArmDisplay sweepArms;
@@ -693,6 +782,60 @@ public sealed class NativeMolePlayer : MonoBehaviour
     internal Transform RightGrip => bones[rightPaw];
     Transform heldModel;
     LineRenderer laserBeam;
+    SpriteRenderer blowerGust, blowerImpact;
+    Transform blowerOutlet;
+
+    void ShowBlowerWind(Transform visible, HaystackDirector pile)
+    {
+        bool running = pile.BlowerClient == player.OwnerClientId && Time.time < pile.BlowerUntil;
+        if (!running)
+        {
+            if (blowerGust) blowerGust.enabled = false;
+            if (blowerImpact) blowerImpact.enabled = false;
+            return;
+        }
+
+        if (!blowerGust)
+        {
+            SpriteRenderer MakeLayer(string name)
+            {
+                var layer = new GameObject(name).AddComponent<SpriteRenderer>();
+                layer.transform.SetParent(visible, false);
+                layer.sharedMaterial = GiftCastArt.Ink;
+                return layer;
+            }
+
+            blowerOutlet = visible.Find("Workshop model/Outlet");
+            blowerGust = MakeLayer("Blower nozzle airflow");
+            blowerImpact = MakeLayer("Blower hay impact wave");
+        }
+
+        float age = Time.time - pile.BlowerStarted;
+        var origin = blowerOutlet.TransformPoint(Vector3.up * .69f);
+        var along = pile.BlowerEnd - origin;
+        float scale = visible.lossyScale.x;
+        blowerGust.enabled = along.sqrMagnitude > .001f;
+        if (blowerGust.enabled)
+        {
+            var eye = player.ViewCamera ? player.ViewCamera.transform.position - origin : Vector3.up;
+            var normal = Vector3.ProjectOnPlane(eye, along);
+            if (normal.sqrMagnitude < .001f) normal = Vector3.ProjectOnPlane(Vector3.up, along);
+            if (normal.sqrMagnitude < .001f) normal = Vector3.ProjectOnPlane(Vector3.right, along);
+            blowerGust.transform.SetPositionAndRotation(origin + along * .5f,
+                Quaternion.LookRotation(normal, Vector3.Cross(normal, along)));
+            blowerGust.transform.localScale = new Vector3(along.magnitude, Mathf.Min(along.magnitude, 1.7f), 1f) / scale;
+            blowerGust.sprite = RecoveryHayBlower.ToolGustFrame(age);
+        }
+
+        blowerImpact.enabled = pile.BlowerContact;
+        if (blowerImpact.enabled)
+        {
+            blowerImpact.transform.SetPositionAndRotation(pile.BlowerEnd + Vector3.up * .12f,
+                Quaternion.FromToRotation(Vector3.back, Vector3.up));
+            blowerImpact.transform.localScale = Vector3.one * (3.4f / scale);
+            blowerImpact.sprite = RecoveryHayBlower.ToolImpactFrame(age);
+        }
+    }
     bool toolPoseApplied;
     Quaternion rightArmBeforeTool, leftArmBeforeTool;
     void PointArm(int arm, int paw, Vector3 direction)
@@ -714,17 +857,296 @@ public sealed class NativeMolePlayer : MonoBehaviour
         Vector3 direction = Vector3.Slerp(
             anchor.TransformDirection(new Vector3(.7f, .9f, -.55f)),
             anchor.TransformDirection(new Vector3(.32f, .42f, 1f)), swing);
+        // Restore the underlying pose next frame, including the last throw.
+        if (!toolPoseApplied)
+        {
+            rightArmBeforeTool = arm.localRotation;
+            leftArmBeforeTool = bones[leftArm].localRotation;
+            toolPoseApplied = true;
+        }
         Quaternion locomotion = arm.rotation;
         PointArm(rightArm, rightPaw, direction);
         arm.rotation = Quaternion.Slerp(locomotion, arm.rotation, weight);
     }
 
-    void ShowHeldTool(HaystackDirector pile, HayTool tool, bool workshopTool)
+    Animation cycloneHero;
+    Material cycloneOutfit;
+    Texture2D samuraiRed, samuraiOrange;
+    bool katanaGroundTracked, katanaWasGrounded;
+    float katanaFallSpeed, katanaJumpPoseUntil;
+    string katanaJumpPose;
+    string cycloneMotion;
+    bool hidingMole, cycloneTinted;
+    float courierCutUntil;
+    int giftBodyDepth;
+    bool hiddenBeforeGift;
+
+    // Two overlapping costumes must both finish before the player returns.
+    internal void BeginGiftBody()
+    {
+        if (giftBodyDepth++ != 0) return;
+        bool changed = hidingMole;
+        HideCycloneHero();
+        hiddenBeforeGift = skin.forceRenderingOff;
+        skin.forceRenderingOff = true;
+        if (changed) RecoveryGiftSpawnSmoke.TransformSmoke(player.transform);
+    }
+
+    internal void EndGiftBody()
+    {
+        if (giftBodyDepth == 0 || --giftBodyDepth != 0) return;
+        if (skin) skin.forceRenderingOff = hiddenBeforeGift;
+    }
+
+    internal bool CycloneStage { get; private set; }
+    internal bool WearingSamurai => hidingMole && cycloneHero;
+    internal SkinnedMeshRenderer GiftSkin => WearingSamurai ? heroSkin : skin;
+    SkinnedMeshRenderer heroSkin;
+    Transform heroHead, heroLeft;
+    Transform heroRight, heroSword, heroTip, moleKatana;
+    Renderer[] heroRenderers;
+    Vector3 heroHeadScale;
+    internal Transform GiftHand => WearingSamurai && heroLeft ? heroLeft : null;
+
+    internal Animation SamuraiDouble(Transform parent)
+    {
+        if (!CycloneStage || !cycloneOutfit) return null;
+        var copy = Instantiate(Resources.Load<GameObject>("CycloneHero/Hero"),parent,false);
+        var anim = copy.GetComponent<Animation>();
+        anim.cullingType = AnimationCullingType.AlwaysAnimate;
+        var bodyPart = copy.GetComponentInChildren<SkinnedMeshRenderer>();
+        bodyPart.sharedMaterial = cycloneOutfit;
+        bodyPart.updateWhenOffscreen = true;
+        return anim;
+    }
+
+    string UpdateKatanaJumpPose(bool katana)
+    {
+        if (!katana || riding || player.IsCollapsed || player.IsRagdollActive)
+        {
+            katanaGroundTracked = false;
+            return null;
+        }
+
+        bool grounded = player.IsGrounded;
+        Vector3 velocity = player.TryGetComponent<Rigidbody>(out var movementBody) ? movementBody.linearVelocity : Vector3.zero;
+        if (!katanaGroundTracked)
+        {
+            katanaGroundTracked = true;
+            katanaWasGrounded = grounded;
+            katanaJumpPose = null;
+            katanaFallSpeed = 0f;
+        }
+        if (grounded != katanaWasGrounded)
+        {
+            katanaJumpPose = grounded ? (katanaFallSpeed >= 8f ? "KatanaHardLand" : "KatanaLand") :
+                velocity.y > .5f ? (Vector3.ProjectOnPlane(velocity, Vector3.up).sqrMagnitude >= 4.84f
+                    ? "KatanaRunJump" : "KatanaJump") : null;
+            var transition = katanaJumpPose == null ? null : cycloneHero.GetClip(katanaJumpPose);
+            katanaJumpPoseUntil = Time.time + (transition ? transition.length : 0f);
+            katanaFallSpeed = 0f;
+            katanaWasGrounded = grounded;
+        }
+        if (!grounded) katanaFallSpeed = Mathf.Max(katanaFallSpeed, -velocity.y);
+        return Time.time < katanaJumpPoseUntil ? katanaJumpPose : null;
+    }
+
+    bool ShowCycloneHero(HaystackDirector pile,bool powered,bool katana)
+    {
+        if (!cycloneHero)
+        {
+            var prefab = Resources.Load<GameObject>("CycloneHero/Hero");
+            samuraiRed = Resources.Load<Texture2D>("CycloneHero/Red");
+            samuraiOrange = Resources.Load<Texture2D>("CycloneHero/Orange");
+            var shader = Shader.Find("Universal Render Pipeline/Lit");
+            if (!prefab || !samuraiRed || !shader) return false;
+            cycloneHero = Instantiate(prefab,anchor,false).GetComponent<Animation>();
+            cycloneHero.transform.localScale = Vector3.one / 2.15f;
+            cycloneHero.transform.localRotation = Quaternion.identity;
+            cycloneHero.playAutomatically = false;
+            cycloneHero.cullingType = AnimationCullingType.AlwaysAnimate;
+            cycloneOutfit = new Material(shader);
+            foreach (var part in cycloneHero.GetComponentsInChildren<SkinnedMeshRenderer>())
+            {
+                part.gameObject.layer = skin.gameObject.layer;
+                part.sharedMaterial = cycloneOutfit;
+                part.updateWhenOffscreen = true;
+            }
+            heroSkin = cycloneHero.GetComponentInChildren<SkinnedMeshRenderer>();
+            foreach (var joint in cycloneHero.GetComponentsInChildren<Transform>())
+            {
+                if (joint.name == "DEF-head") heroHead = joint;
+                if (joint.name == "DEF-hand.L") heroLeft = joint;
+                if (joint.name == "DEF-hand.R") heroRight = joint;
+                if (joint.name == "sword") heroSword = joint;
+                if (joint.name == "sword_end") heroTip = joint;
+            }
+            if (heroHead) heroHeadScale = heroHead.localScale;
+            cycloneHero["Run"].speed = 2f;
+            cycloneHero["Cut"].speed = 1.45f;
+        }
+        var outfitTexture = katana && samuraiOrange ? samuraiOrange : samuraiRed;
+        if (cycloneOutfit.mainTexture != outfitTexture) cycloneOutfit.mainTexture = outfitTexture;
+        if (!cycloneHero.gameObject.activeSelf) cycloneHero.gameObject.SetActive(true);
+        if (RecoveryHayCourier.StrikePose(player,HandSide.Left)>0f ||
+            RecoveryHayCourier.StrikePose(player,HandSide.Right)>0f)
+            courierCutUntil = Time.time + .22f;
+        bool striking = Time.time < courierCutUntil;
+        if (heroHead) heroHead.localScale = heroHeadScale * (1f + SamuraiHeadSwell * 1.4f) * Mathf.Max(.0001f,BeeHeadSize);
+        cycloneHero["Cut"].speed = powered ? (sweepGold ? 4.5f : 3.4f) : striking ? 2.3f : 1.45f;
+        Color outfit = powered && sweepGold ? new Color(1.65f,1.15f,.42f) : Color.white;
+        cycloneOutfit.SetColor("_BaseColor",outfit);
+        if (beeStingTintApplied || cycloneTinted)
+        {
+            cycloneTinted = Time.time < beeStingTintEnds;
+            cycloneOutfit.SetColor("_BaseColor",Color.Lerp(outfit,BeeStingRed,
+                Mathf.Clamp01((beeStingTintEnds-Time.time)/.055f)));
+        }
+        float katanaPhase = katana ? pile.KatanaComboPhase : -1f;
+        string katanaAttack = katanaPhase >= 0f ? pile.KatanaAttackMotion : null;
+        string katanaJump = UpdateKatanaJumpPose(katana);
+        string motion = riding || player.IsCollapsed ? "Idle" : player.IsRagdollActive ? "Air" :
+            katanaAttack != null ? katanaAttack :
+            katanaJump != null ? katanaJump :
+            !katana && (powered || striking || (player.IsOwner && pile && !pile.CyclonePrizeActive && pile.CycloneWorking)) ? "Cut" :
+            !player.IsGrounded ? "Air" : Time.time < runUntil ? "Run" : "Idle";
+        if (motion != cycloneMotion)
+        {
+            if (cycloneMotion == null) cycloneHero.Play(motion);
+            else cycloneHero.CrossFade(motion,.1f);
+            cycloneMotion = motion;
+        }
+        if (katanaAttack != null && motion == katanaAttack)
+        {
+            var cut = cycloneHero[motion];
+            cut.speed = 0f;
+            cut.normalizedTime = katanaPhase;
+            cycloneHero.Sample();
+        }
+        skin.forceRenderingOff = hidingMole = true;
+        if (heroRenderers == null) heroRenderers = cycloneHero.GetComponentsInChildren<Renderer>(true);
+        foreach (var part in heroRenderers) if (part) part.forceRenderingOff = false;
+        return true;
+    }
+
+    void PoseMoleKatana()
+    {
+        if (!heroRight || !bones[rightPaw]) return;
+        if (!toolPoseApplied)
+        {
+            rightArmBeforeTool = bones[rightArm].localRotation;
+            leftArmBeforeTool = bones[leftArm].localRotation;
+            toolPoseApplied = true;
+        }
+        Vector3 outward = (bones[rightArm].position - bones[leftArm].position).normalized;
+        if (heroRight.parent && heroRight.parent.parent)
+        {
+            Vector3 reach = heroRight.position - heroRight.parent.parent.position;
+            PointArm(rightArm, rightPaw, KatanaOutside(reach, outward, .52f));
+        }
+        if (heroLeft && heroLeft.parent && heroLeft.parent.parent)
+            PointArm(leftArm, leftPaw, heroLeft.position - heroLeft.parent.parent.position);
+        if (!moleKatana)
+        {
+            moleKatana = new GameObject("Mole Katana").transform;
+            moleKatana.SetParent(player.transform, false);
+            moleKatana.localScale=Vector3.one*2f;
+            AddKatanaPart("Grip", 0f, new Vector3(.06f,.32f,.06f), new Color(.18f,.09f,.25f));
+            AddKatanaPart("Guard", .16f, new Vector3(.23f,.045f,.16f), new Color(1f,.64f,.12f));
+            AddKatanaPart("Blade", .76f, new Vector3(.09f,1.16f,.04f), new Color(.78f,.94f,1f));
+        }
+        moleKatana.gameObject.SetActive(true);
+        Vector3 direction = heroTip && heroSword ? heroTip.position - heroSword.position : heroRight.up;
+        direction = KatanaOutside(direction, outward, .08f);
+        Vector3 hand = bones[rightPaw].position;
+        Vector3 palm = (hand - bones[rightArm].position) * .15f;
+        moleKatana.SetPositionAndRotation(hand + palm, Quaternion.FromToRotation(Vector3.up, direction));
+    }
+
+    Vector3 KatanaOutside(Vector3 motion, Vector3 outward, float minimum)
+    {
+        Vector3 n = motion.normalized;
+        if (Vector3.Dot(n, outward) >= minimum) return n;
+        Vector3 tangent = Vector3.ProjectOnPlane(n, outward);
+        if (tangent.sqrMagnitude < .0001f)
+            tangent = Vector3.ProjectOnPlane(player.transform.forward, outward);
+        return tangent.normalized * Mathf.Sqrt(1f - minimum * minimum) + outward * minimum;
+    }
+
+    void AddKatanaPart(string label, float offset, Vector3 size, Color tint)
+    {
+        var part = GameObject.CreatePrimitive(PrimitiveType.Cube);
+        part.name = label;
+        part.GetComponent<Collider>().enabled = false;
+        part.transform.SetParent(moleKatana, false);
+        part.transform.localPosition = Vector3.up * offset;
+        part.transform.localScale = size;
+        var colors = new MaterialPropertyBlock();
+        colors.SetColor("_Color", tint);
+        colors.SetColor("_BaseColor", tint);
+        part.GetComponent<Renderer>().SetPropertyBlock(colors);
+    }
+
+    void HideCycloneHero()
+    {
+        if (moleKatana) moleKatana.gameObject.SetActive(false);
+        if (hidingMole && skin) skin.forceRenderingOff = false;
+        hidingMole = false;
+        cycloneMotion = null;
+        if (cycloneHero && cycloneHero.gameObject.activeSelf) cycloneHero.gameObject.SetActive(false);
+    }
+
+    void OnDisable() { CycloneStage = false; HideCycloneHero(); }
+
+    void ShowHeldTool(HaystackDirector pile, HayTool tool, bool workshopTool, bool powered)
     {
         Transform visible = null;
-        if (workshopTool && !RecoveryDrawPrize.HoldingBomb(player) && !riding && !player.IsCollapsed && !player.IsRagdollActive &&
-            !RecoveryMeteorLasso.Active && !RecoveryStrawAscension.HideHud &&
-            !RecoveryHayVacuum.CameraTarget && skin.enabled && !skin.forceRenderingOff)
+        if (hidingMole && skin) skin.forceRenderingOff = false;
+#if UNITY_EDITOR
+        if (KayKnightTrial.Visible(player)){
+            HideCycloneHero();skin.forceRenderingOff=true;
+            foreach(var item in heldModels.Values) if(item)item.gameObject.SetActive(false);
+            return;
+        }
+        if (EquipmentFieldTrial.Armed(player))
+        {
+            HideCycloneHero();
+            foreach (var item in heldModels.Values) if (item) item.gameObject.SetActive(false);
+            rightArmBeforeTool = bones[rightArm].localRotation;
+            leftArmBeforeTool = bones[leftArm].localRotation;
+            toolPoseApplied = true;
+            var aim = player.ViewCamera.transform.rotation;
+            beforeGun ??= new Pose[bones.Length];
+            for(int i=0;i<bones.Length;i++) beforeGun[i]=new Pose(bones[i].localPosition,bones[i].localRotation);
+            gunPoseApplied=true;
+            bool sampled = EquipmentFieldTrial.KayPose(out var r, out var l);
+            if(sampled)EquipmentFieldTrial.DriveBody(anchor,bones,rest,state=="Run");
+            PrepareElbows();
+            bones[1].position-=aim*Vector3.forward*EquipmentFieldTrial.Recoil*.65f;
+            EquipmentFieldTrial.PlaceAtShoulder(bones[rightArm].position,bones[leftArm].position,aim);
+            SolveGunArm(1,rightArm,rightPaw,EquipmentFieldTrial.GripPoint,aim*(Vector3.right+Vector3.down+(sampled?r*.25f:Vector3.zero)));
+            SolveGunArm(0,leftArm,leftPaw,EquipmentFieldTrial.SupportPoint,aim*(Vector3.left+Vector3.down+(sampled?l*.25f:Vector3.zero)));
+            if(sampled)EquipmentFieldTrial.DriveWrists(anchor,bones);
+            EquipmentFieldTrial.LeftError=Vector3.Distance(bones[leftPaw].position,EquipmentFieldTrial.SupportPoint);
+            return;
+        }
+#endif
+        bool canShow = workshopTool && !RecoveryDrawPrize.HoldingBomb(player) && !riding && !player.IsCollapsed && !player.IsRagdollActive &&
+            !RecoveryMeteorLasso.SuppressesSceneRendering && !RecoveryStrawAscension.HideHud &&
+            !RecoveryHayVacuum.CameraTarget && skin.enabled && !skin.forceRenderingOff;
+        bool wasSamurai = hidingMole;
+        bool katana = workshopTool && tool == HayTool.Katana && !(pile && pile.GiftPausedKatana);
+        bool cyclone = katana || (workshopTool && tool == HayTool.BaleLauncher) ||
+            (player.IsOwner && pile && pile.CyclonePrizeActive);
+        // Camera-only gifts can hide tools without changing the player body.
+        CycloneStage = cyclone;
+        bool specialPose = giftBodyDepth > 0;
+        bool samurai = cyclone && !specialPose && skin.enabled && !skin.forceRenderingOff && ShowCycloneHero(pile,powered,katana);
+        if (!samurai) { katanaGroundTracked = false; HideCycloneHero(); }
+        // Hero.fbx contains the original sword and its animated hand attachment.
+        if (moleKatana) moleKatana.gameObject.SetActive(false);
+        if (wasSamurai != hidingMole) RecoveryGiftSpawnSmoke.TransformSmoke(player.transform);
+        if (canShow && !cyclone)
         {
             if (!heldModels.TryGetValue(tool,out visible))
             {
@@ -833,6 +1255,7 @@ public sealed class NativeMolePlayer : MonoBehaviour
                 }
                 if(phase>=1f)carryingStroke=false;
             }
+            if(tool==HayTool.Blower) ShowBlowerWind(visible, pile);
             if(tool==HayTool.Laser){
                 if(!laserBeam){laserBeam=GiftCastArt.Line(visible,new Color(.08f,.90f,1f),.14f,2);laserBeam.useWorldSpace=true;}
                 laserBeam.enabled=Time.time<pile.LaserUntil;
@@ -852,6 +1275,63 @@ public sealed class NativeMolePlayer : MonoBehaviour
             if (heldModel) heldModel.gameObject.SetActive(true);
         }
     }
+    // Run keys both legs around local X. Redirect the sampled swing without
+    // rotating the player or restarting the gait when movement changes.
+    void DirectStride(float cycle)
+    {
+        float side=strideDirection.x, forward=strideDirection.y;
+        float blend=Mathf.Clamp01(1f-forward);
+        if(blend<.0001f)return;
+        Transform torso=bones[leftLeg].parent;
+        torso.localRotation=Quaternion.Euler(-22f*blend,0f,-8f*side)*torso.localRotation;
+        float lift=Mathf.Sin(cycle*2f*Mathf.PI)*.035f*blend;
+        DirectLeg(bones[leftLeg],forward,side,-lift);
+        DirectLeg(bones[rightLeg],forward,side,lift);
+    }
+
+    static void DirectLeg(Transform leg,float forward,float side,float lift)
+    {
+        float swing=Mathf.DeltaAngle(0f,leg.localEulerAngles.x);
+        // Limit sideways swing to keep the short legs apart.
+        leg.localRotation=Quaternion.Euler(swing*forward,0f,-swing*side*.42f);
+        leg.localPosition+=Vector3.up*Mathf.Max(0f,lift);
+    }
+
+    // Cache before tools and gifts modify the skeleton. Interrupted fades start
+    // from the last blended pose, even if the player taps movement repeatedly.
+    float poseFadeSeconds = WalkFadeSeconds;
+    void BlendWalkPose(float dt, string poseState)
+    {
+        bool raking = poseState == "Left rake" || poseState == "Right rake";
+        if(riding || (!raking && state!="Idle" && state!="Run")){
+            lastWalkState=null;
+            return;
+        }
+        if(lastWalkPose==null){
+            lastWalkPose=new Pose[bones.Length];
+            fadeFrom=new Pose[bones.Length];
+        }
+        if(lastWalkState==null)fadeAge=WalkFadeSeconds;
+        else if(lastWalkState!=poseState){
+            poseFadeSeconds = raking ? .07f : (lastWalkState == "Left rake" || lastWalkState == "Right rake") ? .11f : WalkFadeSeconds;
+            Array.Copy(lastWalkPose,fadeFrom,bones.Length);
+            fadeAge=0f;
+        }
+        lastWalkState=poseState;
+        float weight=Mathf.SmoothStep(0f,1f,fadeAge/poseFadeSeconds);
+        for(int i=0;i<bones.Length;i++){
+            Transform joint=bones[i];
+            Pose pose=new Pose(joint.localPosition,joint.localRotation);
+            if(weight<1f){
+                pose.position=Vector3.Lerp(fadeFrom[i].position,pose.position,weight);
+                pose.rotation=Quaternion.Slerp(fadeFrom[i].rotation,pose.rotation,weight);
+                joint.SetLocalPositionAndRotation(pose.position,pose.rotation);
+            }
+            lastWalkPose[i]=pose;
+        }
+        fadeAge=Mathf.Min(poseFadeSeconds,fadeAge+dt);
+    }
+
     int rightPaw,leftPaw;
     void Apply(string clip,float time,bool mirrored=false){
         // Clips only key translations on Root and Body. Restore the model's joint spacing

@@ -328,7 +328,18 @@ namespace NeedleInAHaystack.Gameplay
 			base.UpdateItemPresentation();
             if (hotPotatoAccent && networkLit.Value && VisualRoot && NetworkManager != null) {
                 if (!potatoWarning) potatoWarning = gameObject.AddComponent<PotatoWarning>();
-                potatoWarning.Draw(VisualRoot, Mathf.Clamp01(1f-(float)(networkDetonateAt.Value-NetworkManager.ServerTime.Time)/3f), Mathf.Max(EffectiveLethalRadius,EffectiveHayRemovalRadius));
+                float maxGrowth = 1.48f;
+                if (SourceDirector && SourceDirector.TryGetComponent<RecoveryBlindbox>(out var blindbox) &&
+                    blindbox.TryChestExclusion(out var bounds) && TryGetComponent<SphereCollider>(out var sphere))
+                {
+                    Vector3 center = transform.TransformPoint(sphere.center);
+                    Vector3 scale = transform.lossyScale;
+                    float radius = sphere.radius * Mathf.Max(Mathf.Abs(scale.x), Mathf.Abs(scale.y), Mathf.Abs(scale.z));
+                    if (radius > .001f)
+                        maxGrowth = Mathf.Clamp((Vector3.Distance(center, bounds.ClosestPoint(center)) - .04f) / radius, 1f, maxGrowth);
+                }
+                potatoWarning.Draw(VisualRoot, Mathf.Clamp01(1f-(float)(networkDetonateAt.Value-NetworkManager.ServerTime.Time)/3f),
+                    Mathf.Max(EffectiveLethalRadius,EffectiveHayRemovalRadius), maxGrowth);
             }
 			if (networkLit.Value)
 			{
@@ -581,7 +592,7 @@ namespace NeedleInAHaystack.Gameplay
 			if (giftBlast)
             {
                 var director = base.SourceDirector;
-                int removed = director ? director.RemoveGiftAirstrikeHayServer(vector, competitiveIgniter) : 0;
+                int removed = director ? director.RemoveGiftAirstrikeHayServer(vector, competitiveIgniter, HayRemovalRadius * AdminExplosionSizeMultiplier) : 0;
                 if (GiftSender != null) GiftSender.Removed += removed;
                 PlayerVitals.ApplyGiftAirstrikeServer(gameObject.scene, vector);
                 UnityEngine.Debug.Log($"[GiftAirstrike] bomb={base.FindId} removed={removed} sender={GiftSender?.Id}");
@@ -592,6 +603,7 @@ namespace NeedleInAHaystack.Gameplay
                     ? base.SourceDirector.RemoveGiftBombHayServer(vector, effectiveHayRemovalRadius, competitiveIgniter)
                     : base.SourceDirector?.RemoveHaySphereServer(vector, effectiveHayRemovalRadius, competitiveIgniter) ?? 0;
                 if(GiftSender!=null)GiftSender.Removed+=removed;
+                if (hotPotatoAccent && removed > 0) DigOddity.OnBlastClear(vector);
 			}
 			SpendBlastBudget(Time.frameCount, (double)(Stopwatch.GetTimestamp() - timestamp) * 1000.0 / (double)Stopwatch.Frequency);
 			PrimeNearbyExplosivesServer(vector, num);
@@ -730,21 +742,27 @@ namespace NeedleInAHaystack.Gameplay
 				GameplayCameraShake.Impulse(center, Mathf.Max(80f, radius * 20f), potatoWave ? 1.65f : .85f, potatoWave ? .65f : .55f);
 				if (this is BombFindItem { IsHayAirstrike: true })
 				{
+					PlayBombSmokeAndDebris(center, AdminExplosionSizeMultiplier);
 					ExplosionFlashPresentation.PlayAirstrikeAccent(center, Mathf.Clamp(radius * 1.6f, 2.8f, 8f), giantBlast: true);
 					return;
 				}
 				if(potatoWave) {
-                    PotatoWarning.PlayDetonation(center, radius, visualSizeMultiplier, onGround: true);
+                    PotatoWarning.PlayDetonation(center, radius, visualSizeMultiplier, onGround: false);
                     return;
                 }
-                GameplayVfxRouter.PlayScaled(GameplayVfxEvent.ExplosionSmoke, center, Vector3.up, 1f, visualSizeMultiplier);
-				GameplayVfxRouter.PlayScaled(GameplayVfxEvent.ExplosionDebris, center, Vector3.up, 1f, visualSizeMultiplier);
+                PlayBombSmokeAndDebris(center, visualSizeMultiplier);
 				ExplosionFlashPresentation.Play(center, this is BombFindItem && base.VariantStage == BombFindItem.AirstrikeVariant ? radius * 0.55f : radius);
 				if (this is BombFindItem && base.VariantStage == BombFindItem.AirstrikeVariant)
 				{
 					AirstrikeGiftCamera.AccentExplosion(center, radius);
 				}
 			}
+		}
+
+		private static void PlayBombSmokeAndDebris(Vector3 center, float visualSizeMultiplier)
+		{
+			GameplayVfxRouter.PlayScaled(GameplayVfxEvent.ExplosionSmoke, center, Vector3.up, 1f, visualSizeMultiplier);
+			GameplayVfxRouter.PlayScaled(GameplayVfxEvent.ExplosionDebris, center, Vector3.up, 1f, visualSizeMultiplier);
 		}
 
 		protected override void __initializeVariables()

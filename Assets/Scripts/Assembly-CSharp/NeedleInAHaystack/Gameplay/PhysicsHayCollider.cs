@@ -36,6 +36,7 @@ namespace NeedleInAHaystack.Gameplay
 
 		private const int MaxRebuildsPerFrame = 6;
         private float[] sortDistances;
+        private System.Comparison<int> distanceComparison;
 
 		internal const float FarRebuildDistance = 50f;
 
@@ -43,7 +44,7 @@ namespace NeedleInAHaystack.Gameplay
 
 		private static readonly MeshColliderCookingOptions Cooking = MeshColliderCookingOptions.UseFastMidphase;
 
-		internal const float ImmediateRebuildDistance = 16f;
+		internal const float ImmediateRebuildDistance = 8f;
 
 		private HayHeightfield field;
 
@@ -180,11 +181,17 @@ namespace NeedleInAHaystack.Gameplay
 			FinishBaking();
 			ScanPlayers();
 			bool flag = maximum == 6 && players.Count > 0;
+            var shot = global::RecoveryMeteorLasso.Active;
+            // Keep nearby collision responsive. Distant chunks stay in the
+            // sorted queue and catch up once the beam has passed.
+            float deferDistance = shot && shot.Sweeping(HaystackDirector.ActiveLocalDirector)
+                ? ImmediateRebuildDistance : FarRebuildDistance;
 			if (dirtyList.Count > 1 && players.Count > 0)
 			{
                 if (sortDistances == null || sortDistances.Length != dirty.Length) sortDistances = new float[dirty.Length];
                 foreach (int chunk in dirtyList) sortDistances[chunk] = NearestPlayerSqr(chunk);
-				dirtyList.Sort((int a, int b) => sortDistances[a].CompareTo(sortDistances[b]));
+                if (distanceComparison == null) distanceComparison = (a, b) => sortDistances[a].CompareTo(sortDistances[b]);
+				dirtyList.Sort(distanceComparison);
 			}
 			rebuildNow.Clear();
 			for (int num = 0; num < dirtyList.Count; num++)
@@ -193,7 +200,7 @@ namespace NeedleInAHaystack.Gameplay
 				{
 					break;
 				}
-				if (flag && rebuildNow.Count > 0 && NearestPlayerSqr(dirtyList[num]) > 2500f)
+				if (flag && rebuildNow.Count > 0 && NearestPlayerSqr(dirtyList[num]) > deferDistance * deferDistance)
 				{
 					break;
 				}
@@ -255,7 +262,7 @@ namespace NeedleInAHaystack.Gameplay
 				dirty[item] = false;
 				if (BuildChunk(item))
 				{
-					((deferFar && NearestPlayerSqr(item) > 256f) ? bakeLater : bakeNow).Add(item);
+					((deferFar && NearestPlayerSqr(item) > ImmediateRebuildDistance * ImmediateRebuildDistance) ? bakeLater : bakeNow).Add(item);
 				}
 			}
 			if (bakeNow.Count > 0)
@@ -452,6 +459,9 @@ namespace NeedleInAHaystack.Gameplay
 			int num3 = chunk / chunksPerSide * num;
 			vertices.Clear();
 			triangles.Clear();
+			// FloorDepth falls back to HeightAt when the field has no openings, so skip the
+			// dictionary probe for every sampled cell while the pile is uncut.
+			bool hasOpenings = field.openings.Count > 0;
 			for (int z = num3; z <= num3 + num; z++)
             {
                 for (int x = num2; x <= num2 + num; x++)
@@ -461,7 +471,7 @@ namespace NeedleInAHaystack.Gameplay
                     for (int dx = -1; dx <= 0; dx++)
                     {
                         int cell = field.CellIndex(Mathf.Clamp(x + dx, 0, width - 1), Mathf.Clamp(z + dz, 0, width - 1));
-                        height += field.GroundAt(cell) + field.FloorDepth(cell);
+                        height += field.GroundAt(cell) + (hasOpenings ? field.FloorDepth(cell) : field.HeightAt(cell));
                     }
                     vertices.Add(field.Origin + new Vector3(x * HayHeightfield.CellSize, height * .25f, z * HayHeightfield.CellSize));
                 }
@@ -470,7 +480,8 @@ namespace NeedleInAHaystack.Gameplay
             for (int x = 0; x < num; x++)
             {
                 // Match the rendered cell footprint, diagonal and visibility threshold.
-                if (field.FloorDepth(field.CellIndex(num2 + x, num3 + z)) < .03f) continue;
+                int floorCell = field.CellIndex(num2 + x, num3 + z);
+                if ((hasOpenings ? field.FloorDepth(floorCell) : field.HeightAt(floorCell)) < .03f) continue;
                 int a = z * (num + 1) + x;
                 int b = a + 1;
                 int c = a + num + 1;

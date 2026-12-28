@@ -1819,6 +1819,7 @@ namespace NeedleInAHaystack
 			{
 				return false;
 			}
+			LiveHitchAnalytics.Mark(forceDifferentBiome ? "biome_switch" : "pile_reset", sender != null ? "viewer" : "host");
 			StartCoroutine(DevResetLevelSequenceServer(forceDifferentBiome, showGiftWarning, viewers, sender));
 			return true;
 		}

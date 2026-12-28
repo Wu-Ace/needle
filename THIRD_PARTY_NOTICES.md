@@ -1,5 +1,11 @@
 # Find That Needle! — Third-party asset acknowledgements
 
+## Starship impact animation
+
+`Assets/Resources/StarshipImpact.png` is the unmodified `Explosion02_5x5.png` texture from the Unity Shader Graph common samples. The game plays the opening frames with a short fade.
+
+Copyright © 2020 Unity Technologies ApS. Distributed under the [Unity Companion License](https://www.unity3d.com/legal/licenses/Unity_Companion_License) for Unity-dependent projects. The package notice is in `Packages/com.unity.shadergraph/LICENSE.md`.
+
 This list preserves third-party attribution from the recovered catalogue. It is not proof that every recovered file matches its credited source. Some credited assets have been replaced or are unused. Original adaptation flags and notices are preserved; earlier modification details are not known. Current adaptations can include scale, materials, shader compatibility and scene integration.
 
 ## AH-64 Apache Low poly

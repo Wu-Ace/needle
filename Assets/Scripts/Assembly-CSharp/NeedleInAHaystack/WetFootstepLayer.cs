@@ -67,10 +67,8 @@ namespace NeedleInAHaystack
 			if (flag)
 			{
 				float num2 = Mathf.Clamp01(coordinator.CurrentRainStrength);
-				GameplayEventSfx.PlayWorld(GameplaySfxEvent.RainWetStep, raycastHit.point, UnityEngine.Random.Range(0.95f, 1.05f), 0.2f * num2);
 				if (flag2)
 				{
-					GameplayEventSfx.PlayWorld(GameplaySfxEvent.RainSplash, raycastHit.point, UnityEngine.Random.Range(0.96f, 1.04f), 0.24f * num2);
 					GameplayVfxRouter.Play(GameplayVfxEvent.RainSplash, raycastHit.point + Vector3.up * 0.025f, raycastHit.normal, num2);
 				}
 			}

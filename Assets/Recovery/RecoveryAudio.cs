@@ -175,3 +175,89 @@ public static class RecoveryAudio
         return "impact";
     }
 }
+
+internal sealed class GameplayBackgroundMusic : MonoBehaviour
+{
+    private AudioSource normal, battle, current;
+    private bool normalStarted, battleStarted;
+    private static GameplayBackgroundMusic active;
+    private readonly HashSet<UnityEngine.Video.VideoPlayer> videos = new HashSet<UnityEngine.Video.VideoPlayer>();
+
+    private void Awake() => active = this;
+
+    internal static void PauseCurrent()
+    {
+        if (!active) return;
+        if (active.current) active.current.Pause();
+        active.current = null;
+    }
+
+    public static void PlayVideo(UnityEngine.Video.VideoPlayer video)
+    {
+        if (active)
+        {
+            active.videos.Add(video);
+            PauseCurrent();
+        }
+        video.Play();
+    }
+
+    public static void StopVideo(UnityEngine.Video.VideoPlayer video)
+    {
+        video.Stop();
+        if (active) active.videos.Remove(video);
+    }
+
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
+    private static void Install()
+    {
+        UnityEngine.SceneManagement.SceneManager.sceneLoaded -= OnSceneLoaded;
+        UnityEngine.SceneManagement.SceneManager.sceneLoaded += OnSceneLoaded;
+    }
+
+    private AudioSource AddTrack(AudioClip clip)
+    {
+        if (!clip) return null;
+        RecoveryAudio.RegisterGenerated(clip);
+        var source = gameObject.AddComponent<AudioSource>();
+        source.playOnAwake = false;
+        source.loop = true;
+        source.clip = clip;
+        return source;
+    }
+
+    private static void OnSceneLoaded(UnityEngine.SceneManagement.Scene scene, UnityEngine.SceneManagement.LoadSceneMode mode)
+    {
+        if (scene.name != "NeedleInAHaystack" || Application.isBatchMode) return;
+        var track = Resources.Load<AudioClip>("GameplayMusic/Hyperfun");
+        if (!track) return;
+        var host = new GameObject("Gameplay BGM");
+        UnityEngine.SceneManagement.SceneManager.MoveGameObjectToScene(host, scene);
+        var player = host.AddComponent<GameplayBackgroundMusic>();
+        player.normal = player.AddTrack(track);
+        player.battle = player.AddTrack(Resources.Load<AudioClip>("GameplayMusic/heavy_battle_1_bpm190"));
+        player.Update();
+    }
+
+    private void Update()
+    {
+        if (!normal) return;
+        if (videos.Count > 0) videos.RemoveWhere(v => !v || !v.isActiveAndEnabled);
+        if (videos.Count > 0 || RecoveryMeteorLasso.Active)
+        {
+            if (current) current.Pause();
+            current = null;
+            return;
+        }
+        var farm = NeedleInAHaystack.Gameplay.HaystackDirector.ActiveLocalDirector;
+        var wanted = farm && farm.KatanaBurstActive && battle ? battle : normal;
+        wanted.volume = NeedleInAHaystack.RadioEventDuck.Volume(0.35f);
+        if (current == wanted) return;
+        if (current) current.Pause();
+        current = wanted;
+        if (wanted == battle ? battleStarted : normalStarted) current.UnPause();
+        else current.Play();
+        if (wanted == battle) battleStarted = true;
+        else normalStarted = true;
+    }
+}

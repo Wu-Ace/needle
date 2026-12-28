@@ -1,4 +1,8 @@
 {
+  "Gift panel": "Панель подарунків",
+  "Likes / comments progress": "Прогрес уподобань і коментарів",
+  "Audience HUD on": "Увімкнено",
+  "Audience HUD off": "Вимкнено",
   "Start a new game? Your current progress will be replaced.": "Почати нову гру? Поточний прогрес буде перезаписано.",
   "Could not start a new campaign. Existing progress has been kept.": "Не вдалося почати нову кампанію. Поточний прогрес збережено.",
   "Hay eaten: {0:N0}": "Кількість з'їденого сіна: {0:N0}",

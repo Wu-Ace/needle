@@ -593,6 +593,7 @@ namespace NeedleInAHaystack
 		private float nextReferenceRefresh;
 
 		private static ProductionCanvasHud activeHud;
+        internal static bool FarmMeterVisible => !CoveringFarm && activeHud.isActiveAndEnabled && activeHud.view && activeHud.view.GameplayHudShowing && !CrewUpgradeMenu.IsLocalOpen && !FilmCameraController.IsActive && !DevAdminPanel.HideGameplayHud && !RecoveryStrawAscension.HideHud;
         internal static bool CoveringFarm => RecoveryMeteorLasso.CoversHud || RecoveryStrawAscension.CoversHud || RecoveryHayEngraving.CoversHud || AirstrikeIntro.CoversHud || (TornadoGiftFilm.CoversHud || SharkPaperRelay.CoversHud) || HayRainIntro.CoversHud || (HaystackDirector.ActiveLocalDirector is { } farm && (farm.ShowingClearingResult || farm.ShowingFarmNeedleReveal)) || !activeHud || activeHud.lastScreen != "gameplay" || activeHud.gameplayRevealPending || (activeHud.view != null && activeHud.view.LoadingCoverAlpha > .01f);
         private string lastScreen = string.Empty;
 
@@ -2402,8 +2403,29 @@ namespace NeedleInAHaystack
 			}
 			settingsDraft.streamerEffects = LocalStreamerEffectSettings.CreateDefaults();
 			settingsDraft.streamerKeys = LocalStreamerKeyBindings.CreateDefaults();
+			settingsService?.PreviewAudioSettings(settingsDraft);
 			settingsStatus = "Defaults loaded. Apply to keep them.";
 			RefreshSettings();
+		}
+
+		private static string GiftGuideLabel => GameLocalization.Text("Gift panel");
+
+		private static string EngagementProgressLabel => GameLocalization.Text("Likes / comments progress");
+
+		private static void ToggleEngagementProgress()
+		{
+			RecoveryAudienceEvents.EngagementProgressVisible = !RecoveryAudienceEvents.EngagementProgressVisible;
+		}
+
+		private static void ToggleGiftGuide()
+		{
+			RecoveryAudienceEvents.GiftGuideVisible = !RecoveryAudienceEvents.GiftGuideVisible;
+		}
+
+		private void RefreshAudienceHudPauseActions()
+		{
+			view.SetButton("pause_gift_guide", GiftGuideLabel + " · " + ColoredOnOff(RecoveryAudienceEvents.GiftGuideVisible));
+			view.SetButton("pause_engagement_progress", EngagementProgressLabel + " · " + ColoredOnOff(RecoveryAudienceEvents.EngagementProgressVisible));
 		}
 
 		private void RefreshStreamerPauseAction()
@@ -3444,6 +3466,16 @@ namespace NeedleInAHaystack
 			view.Bind("main_journal", () => view.OpenJournal("main_journal"));
 			view.Bind("pause_journal", () => view.OpenJournal("pause_journal"));
 			view.Bind("pause_resume", ClosePause);
+			view.Bind("pause_engagement_progress", () =>
+			{
+				ToggleEngagementProgress();
+				RefreshAudienceHudPauseActions();
+			});
+			view.Bind("pause_gift_guide", () =>
+			{
+				ToggleGiftGuide();
+				RefreshAudienceHudPauseActions();
+			});
 			view.Bind("pause_reset", () =>
 			{
 				ownerPlayer?.RequestUnstuckOwner();
@@ -5521,6 +5553,16 @@ namespace NeedleInAHaystack
                 lookPromptRows.Add((BindingKey(GameBindingAction.RightGrab), "Throw"));
                 lookPromptRows.Add(("G", "Drop"));
             }
+            else if (handheldItem is HayPiecePickup { UsesChargedThrowInput: true } ||
+                ownerItems?.GetHeldItem(HandSide.Left) is HayPiecePickup { UsesChargedThrowInput: true })
+            {
+                HandheldItem machineHay = handheldItem is HayPiecePickup { UsesChargedThrowInput: true }
+                    ? handheldItem : ownerItems.GetHeldItem(HandSide.Left);
+                bool chinese = GameLocalization.CurrentCode.StartsWith("zh", StringComparison.OrdinalIgnoreCase);
+                text = PropDisplayNames.Simplify(machineHay.DisplayName);
+                lookPromptRows.Add((BindingKey(GameBindingAction.RightGrab), chinese ? "蓄力投掷" : "Charge throw"));
+                lookPromptRows.Add(("G", chinese ? "丢下" : "Drop"));
+            }
             else if (HorseNpcItem.IsPlayerRiding(ownerPlayer))
 			{
 				text = "Horse";
@@ -5689,6 +5731,12 @@ namespace NeedleInAHaystack
 								lookPromptRows.Add((BindingKey(GameBindingAction.Interact), "Put hay in bucket"));
 								statement = EconomyDisplay.HayText("Hay: {0}", hayBucket.ContainedHayPieces);
 								transform = hayBucket.transform;
+							}
+							else if (ownerItems?.HoveredPickupItem is HayPiecePickup { UsesChargedThrowInput: true } machineOutput)
+							{
+								text = PropDisplayNames.Simplify(machineOutput.DisplayName);
+								lookPromptRows.Add((BindingKey(GameBindingAction.Interact), GameLocalization.CurrentCode.StartsWith("zh") ? "拾取" : "Pick up"));
+								transform = machineOutput.transform;
 							}
 							else if (flag2 && ownerItems != null && ownerItems.HoveredPickupItem is HayPiecePickup { IsNeedle: false } hayPiecePickup7)
 							{
@@ -6368,6 +6416,7 @@ namespace NeedleInAHaystack
 			view.SetButton("pause_lobby", string.Empty, interactable: false, visible: false);
 			view.SetButton("pause_leave", "LEAVE", flag ? (campaignDirector != null) : (session != null && session.CanStop));
 			RefreshStreamerPauseAction();
+			RefreshAudienceHudPauseActions();
 			view.LayoutPauseActions();
 		}
 
@@ -6493,9 +6542,20 @@ namespace NeedleInAHaystack
 		private bool moreSettingsOpen, controlSettingsOpen;
 		private void BindSettingsControls()
 		{
-			view.Bind("wheel_rule",()=>MutateDraft(draft=>draft.wheelUsesLikes=!draft.wheelUsesLikes));
+			view.Bind("hay_mode",()=>MutateDraft(draft=>draft.manualHayClearing=!draft.manualHayClearing));
+            view.Bind("wheel_rule",()=>MutateDraft(draft=>draft.wheelUsesLikes=!draft.wheelUsesLikes));
             BindSlider("wheel_likes",1,100,true,(draft,value)=>draft.wheelLikeGoal=100*Mathf.RoundToInt(value));
             BindSlider("wheel_people",1,100,true,(draft,value)=>draft.wheelGifterGoal=Mathf.RoundToInt(value));
+			view.Bind("general_engagement_progress", () =>
+			{
+				ToggleEngagementProgress();
+				RefreshSettings();
+			});
+			view.Bind("general_gift_guide", () =>
+			{
+				ToggleGiftGuide();
+				RefreshSettings();
+			});
 			view.Bind("compact_more", () =>
 			{
 				moreSettingsOpen = !moreSettingsOpen;
@@ -6576,6 +6636,11 @@ namespace NeedleInAHaystack
 				RefreshSettings();
 			});
 			ConfigureLanguageDropdown();
+			view.Bind("general_performance_diagnostics", () =>
+			{
+				LiveHitchAnalytics.SetConsent(!LiveHitchAnalytics.IsAllowed);
+				RefreshSettings();
+			});
 			BindCarousel("gfx_quality", (int direction) =>
 			{
 				MutateDraft((LocalGameSettings draft) =>
@@ -6782,14 +6847,17 @@ namespace NeedleInAHaystack
 			BindPercentSlider("sound_master", (LocalGameSettings draft, float value) =>
 			{
 				draft.masterVolume = Snap(value, 0.01f);
+				settingsService?.PreviewAudioSettings(draft);
 			});
 			BindPercentSlider("sound_music", (LocalGameSettings draft, float value) =>
 			{
 				draft.musicVolume = Snap(value, 0.01f);
+				settingsService?.PreviewAudioSettings(draft);
 			});
 			BindPercentSlider("sound_sfx", (LocalGameSettings draft, float value) =>
 			{
 				draft.sfxVolume = Snap(value, 0.01f);
+				settingsService?.PreviewAudioSettings(draft);
 			});
 			BindPercentSlider("sound_voice", (LocalGameSettings draft, float value) =>
 			{
@@ -6856,7 +6924,8 @@ namespace NeedleInAHaystack
 			bool controller = Gamepad.current != null || (SteamInputRuntime.Instance?.HasController ?? false);
 			if (!controller) controlsTab = ControlsTab.Keyboard;
 			bool chinese = GameLocalization.CurrentCode.StartsWith("zh");
-			view.SetSettingsRow("wheel_rule",chinese ? "转盘抽奖触发条件" : "Prize wheel trigger",settingsDraft.wheelUsesLikes ? (chinese ? "点赞数" : "Likes") : (chinese ? "送礼人数" : "Gift senders"),true,visible);
+			view.SetSettingsRow("hay_mode",GameLocalization.Text("Hay clearing mode"),GameLocalization.Text(settingsDraft.manualHayClearing ? "Manual clearing" : "Automatic clearing"),true,visible);
+            view.SetSettingsRow("wheel_rule",chinese ? "转盘抽奖触发条件" : "Prize wheel trigger",settingsDraft.wheelUsesLikes ? (chinese ? "点赞数" : "Likes") : (chinese ? "送礼人数" : "Gift senders"),true,visible);
             int people=settingsDraft.wheelGifterGoal>0 ? settingsDraft.wheelGifterGoal : LocalGameSettings.DefaultWheelGifterGoal;
             view.SetSettingsRow("wheel_people",chinese ? "所需送礼人数" : "Gift senders needed",people.ToString(),true,visible && !settingsDraft.wheelUsesLikes);
             view.SetSettingsSlider("wheel_people",people,people.ToString());
@@ -6865,6 +6934,8 @@ namespace NeedleInAHaystack
             view.SetSettingsRow("compact_more", string.Empty, more ? (chinese ? "收起更多设置" : "Hide more settings") : (chinese ? "更多设置" : "More settings"), true, visible);
 			view.SetSettingsRow("compact_controls", chinese ? "操作设置" : "Controls", controls ? "−" : "+", true, more);
 			view.SetButton("settings_general", "General", interactable: true, false);
+			view.SetSettingsRow("general_engagement_progress", EngagementProgressLabel, ColoredOnOff(RecoveryAudienceEvents.EngagementProgressVisible), true, visible || gameSettingsMode);
+			view.SetSettingsRow("general_gift_guide", GiftGuideLabel, ColoredOnOff(RecoveryAudienceEvents.GiftGuideVisible), true, visible || gameSettingsMode);
 			view.SetSettingsRow("game_day_night", "Day/night cycle", OnOff(gameSettingsDayNight), interactable: true, gameSettingsMode);
 			RefreshEndlessRegrowRow();
 			view.SetTabActive("settings_general", settingsTab == SettingsTab.General);
@@ -6877,6 +6948,7 @@ namespace NeedleInAHaystack
 			view.SetSettingsRow("general_debug_stats", "Debug stats", OnOff(settingsDraft.debugStats), interactable: true, false);
 			view.SetSettingsRow("general_airstrike_siren", "Airstrike siren", OnOff(settingsDraft.airstrikeSiren), interactable: true, false);
 			view.SetSettingsRow("general_hide_nametags", "Hide nametags", OnOff(settingsDraft.hideNametags), interactable: true, more);
+			view.SetSettingsRow("general_performance_diagnostics", "Share performance diagnostics", OnOff(LiveHitchAnalytics.IsAllowed), interactable: true, more);
 			view.SetSettingsRow("general_language", "Language", GameLocalization.NativeNames[Mathf.Max(0, Array.IndexOf(GameLocalization.Codes, settingsDraft.languageCode))], interactable: true, visible);
 			view.SetButton("settings_graphics", "GRAPHICS", interactable: true, false);
 			view.SetTabActive("settings_graphics", settingsTab == SettingsTab.Graphics);
@@ -7380,6 +7452,7 @@ namespace NeedleInAHaystack
 				break;
 			case SettingsTab.Sound:
 				settingsDraft.masterVolume = Mathf.Clamp01(settingsDraft.masterVolume + (float)direction * 0.05f);
+				settingsService?.PreviewAudioSettings(settingsDraft);
 				break;
 			case SettingsTab.Keybinds:
 				BeginInteractiveRebind(GameBindingAction.Interact);
@@ -7553,6 +7626,7 @@ namespace NeedleInAHaystack
 			{
 				settingsDraft.streamerWebhook.token = token;
 			}
+			settingsService?.PreviewAudioSettings(settingsDraft);
 			settingsStatus = "Defaults loaded. Apply to keep them.";
 			RefreshSettings();
 		}
@@ -8833,6 +8907,14 @@ namespace NeedleInAHaystack
 				return $"{timeSpan.Minutes}m {timeSpan.Seconds:00}s";
 			}
 			return $"{timeSpan.Seconds}s";
+		}
+
+		private static string ColoredOnOff(bool value)
+		{
+			string color = value ? "#72E98C" : "#FF6868";
+			string key = value ? "Audience HUD on" : "Audience HUD off";
+			string label = GameLocalization.Text(key);
+			return $"<color={color}>{(label == key ? OnOff(value) : label)}</color>";
 		}
 
 		private static string OnOff(bool value)

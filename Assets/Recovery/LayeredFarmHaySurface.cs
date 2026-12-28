@@ -21,6 +21,9 @@ internal sealed class LayeredFarmHaySurface : MonoBehaviour
     private ushort[] masks;
     private float[] heights;
     private bool[] dirty;
+    private int nextSector;
+    private uint observedVersion;
+    private bool initialized;
     private Vector3[] corners;
     private readonly List<Vector3> vertices = new List<Vector3>();
     private readonly List<int> triangles = new List<int>();
@@ -56,18 +59,22 @@ internal sealed class LayeredFarmHaySurface : MonoBehaviour
             Configure(current);
         layout = current;
 
-        int width = layout.cellGrid.x;
-        for (int cell = 0; cell < masks.Length; cell++)
+        if (!initialized || observedVersion != dome.MeshPileStateVersion)
         {
-            ushort mask = dome.GetCellVerticalOccupancy(cell);
-            float height = dome.GetCellRemaining01(cell);
-            if (height == heights[cell] && mask == masks[cell]) continue;
-            heights[cell] = height;
-            masks[cell] = mask;
-            int angle = cell % width;
-            dirty[angle / AnglesPerSector] = true;
-            dirty[((angle + width - 1) % width) / AnglesPerSector] = true;
-            dirty[((angle + 1) % width) / AnglesPerSector] = true;
+            observedVersion = dome.MeshPileStateVersion;
+            int width = layout.cellGrid.x;
+            for (int cell = 0; cell < masks.Length; cell++)
+            {
+                ushort mask = dome.GetCellVerticalOccupancy(cell);
+                float height = dome.GetCellRemaining01(cell);
+                if (height == heights[cell] && mask == masks[cell]) continue;
+                heights[cell] = height;
+                masks[cell] = mask;
+                int angle = cell % width;
+                dirty[angle / AnglesPerSector] = true;
+                dirty[((angle + width - 1) % width) / AnglesPerSector] = true;
+                dirty[((angle + 1) % width) / AnglesPerSector] = true;
+            }
         }
 
         material.color = Color.Lerp(dome.DarkColor, dome.BaseColor, .55f);
@@ -79,9 +86,20 @@ internal sealed class LayeredFarmHaySurface : MonoBehaviour
             lightProbeUsage = LightProbeUsage.Off
         };
         var transform = Matrix4x4.TRS(layout.center, Quaternion.identity, Vector3.one);
+        // Keep drawing the previous meshes until their replacements are ready.
+        double deadline = Time.realtimeSinceStartupAsDouble + .0015;
+        for (int checkedCount = 0; checkedCount < surfaces.Length; checkedCount++)
+        {
+            int sector = nextSector;
+            nextSector = (nextSector + 1) % surfaces.Length;
+            if (!dirty[sector]) continue;
+            Rebuild(sector);
+            if (initialized && Time.realtimeSinceStartupAsDouble >= deadline) break;
+        }
+        initialized = true;
         for (int sector = 0; sector < surfaces.Length; sector++)
         {
-            if (dirty[sector]) Rebuild(sector);
+
             if (surfaces[sector].vertexCount > 0)
                 Graphics.RenderMesh(in settings, surfaces[sector], 0, transform);
         }
@@ -137,6 +155,14 @@ internal sealed class LayeredFarmHaySurface : MonoBehaviour
                 int b = ring * width + next;
                 int c = b + width;
                 int d = a + width;
+                // An intact column surrounded by intact columns exposes only its top.
+                // Most cells in a rebuilt sector are still in this state during a sweep.
+                if (Full(cell) && Full(ring * width + previous) && Full(b) &&
+                    Full(cell - width) && Full(cell + width))
+                {
+                    Face(d, c, b, a, 1f);
+                    continue;
+                }
                 for (int slice = 0; slice < SliceCount; slice++)
                 {
                     float bottom = slice / (float)SliceCount;
@@ -174,6 +200,9 @@ internal sealed class LayeredFarmHaySurface : MonoBehaviour
         surface.bounds = bounds;
         dirty[sector] = false;
     }
+
+    private bool Full(int cell) =>
+        (uint)cell < (uint)masks.Length && masks[cell] == ushort.MaxValue && heights[cell] >= 1f;
 
     private float SliceTop(int cell, int slice)
     {

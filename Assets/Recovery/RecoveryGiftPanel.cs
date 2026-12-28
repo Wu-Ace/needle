@@ -93,10 +93,11 @@ public sealed class RecoveryGiftPanel : MonoBehaviour
 
     }
 
-    long queuedCopies, nextArrival;
+    long queuedCopies, nextArrival, queuedSmallCopies;
     readonly Dictionary<long, LinkedListNode<GiftRequest>> lastInsertedByPriority = new();
     void InsertPending(GiftRequest request)
     {
+        if (IsSmallParallelGift(request)) queuedSmallCopies += request.Remaining;
         if (lastInsertedByPriority.TryGetValue(request.Priority, out var hint) &&
             hint.List == giftQueue && hint.Value.Arrival < request.Arrival &&
             (hint.Next == null || hint.Next.Value.Priority < request.Priority))
@@ -114,6 +115,7 @@ public sealed class RecoveryGiftPanel : MonoBehaviour
 
     void RemovePending(LinkedListNode<GiftRequest> node)
     {
+        if (IsSmallParallelGift(node.Value)) queuedSmallCopies -= node.Value.Remaining;
         if (lastInsertedByPriority.TryGetValue(node.Value.Priority, out var hint) && hint == node)
             lastInsertedByPriority.Remove(node.Value.Priority);
         giftQueue.Remove(node);
@@ -144,7 +146,12 @@ public sealed class RecoveryGiftPanel : MonoBehaviour
     RecoveryHaystackDrop haystackDrop;
     readonly List<RunningGift> runningGifts = new List<RunningGift>();
     static RecoveryGiftPanel instance;
-    internal static bool SideHudHidden => false;
+    internal static void DrawFilmSender(RecoveryViewerGifts viewers,string film)
+    {
+        if(instance) instance.audience.DrawAudienceCards(viewers,null,film);
+    }
+    private bool recordingMode;
+    internal static bool SideHudHidden => RecoverySling.Active || (instance && instance.recordingMode);
     GiftRequest currentGift;
     GiftRequest awaitingGameplay;
     GiftRequest fallingDrop;
@@ -218,14 +225,8 @@ public sealed class RecoveryGiftPanel : MonoBehaviour
 
     void UpdateSmallGiftPace()
     {
-        long copies = 0;
-        foreach (var gift in giftQueue)
-        {
-            if (!IsSmallParallelGift(gift)) continue;
-            copies += gift.Remaining;
-            if (copies >= 10) { fastSmallGifts = true; return; }
-        }
-        if (copies <= 4) fastSmallGifts = false;
+        if (queuedSmallCopies >= 10) fastSmallGifts = true;
+        else if (queuedSmallCopies <= 4) fastSmallGifts = false;
     }
     float nextCommentCourierAttempt;
     Transform effectRoot;
@@ -285,9 +286,9 @@ public sealed class RecoveryGiftPanel : MonoBehaviour
         ("HayRain", RecoveryGiftCatalog.CommandName("HayRain") + " · 500 coins"),
         ("HayEngraving", RecoveryGiftCatalog.CommandName("HayEngraving") + " · 500 coins"),
         ("Tornado", RecoveryGiftCatalog.CommandName("Tornado") + " · 1000 coins"),
-        ("MeteorLasso", RecoveryGiftCatalog.CommandName("MeteorLasso") + " · 2999 coins"),
+        ("StrawAscension", RecoveryGiftCatalog.CommandName("StrawAscension") + " · 1000 coins · +1000 energy"),
         ("Airstrike", RecoveryGiftCatalog.CommandName("Airstrike") + " · 3000 coins"),
-        ("StrawAscension", RecoveryGiftCatalog.CommandName("StrawAscension") + " · 3000 coins"),
+        ("MeteorLasso", RecoveryGiftCatalog.CommandName("MeteorLasso") + " · 3000 coins"),
     };
     static readonly string[] Names = PanelGifts.Select(gift => gift.Key).ToArray();
     private readonly RecoveryAudienceEvents audience = new RecoveryAudienceEvents();
@@ -408,6 +409,7 @@ public sealed class RecoveryGiftPanel : MonoBehaviour
         yield return null;
         StartCoroutine(RecoveryAirdropTrail.PreparePlane());
         StartCoroutine(RecoveryGiftSound.PrepareBurstSounds());
+        RecoveryMeteorLasso.PrepareIntro(transform);
         RecoveryHaystackDrop.PrepareGeometry();
         yield return null;
         HayRainIntro.PrepareStills();
@@ -432,6 +434,17 @@ public sealed class RecoveryGiftPanel : MonoBehaviour
 
     }    void Update()
     {
+        if (Application.isFocused && Keyboard.current is { } keyboard &&
+            keyboard.f2Key.wasPressedThisFrame && !keyboard.altKey.isPressed &&
+            !keyboard.ctrlKey.isPressed && !keyboard.shiftKey.isPressed &&
+            !ProductionCanvasHud.CoveringFarm && !ControllerTextEntry.IsOpen &&
+            HaystackDirector.ActiveLocalDirector is { FarmTasksActive: true, IsVictory: false })
+        {
+            recordingMode = !recordingMode;
+            if (recordingMode && open) SetOpen(false);
+        }
+
+        if (LocalPauseSettingsService.Instance?.IsPauseMenuOpen == true) return;
         WarmRainArt();
         if (PanelAvailable) PollGiftHotkeys();
         if (open && giftGrid && !Player()) SetOpen(false);
@@ -450,11 +463,12 @@ public sealed class RecoveryGiftPanel : MonoBehaviour
                     success=(bool?)response["success"]==true;
                     resultMessage=(string)response["message"];
                 }catch{}
-                if (success && running.Request.AwaitingActor) running.Request.BindDeadline = Time.unscaledTime + 10f;
+                if (success && running.Request.AwaitingActor) running.Request.BindDeadline = Time.time + 10f;
                 if(success && running.Name=="RemoveWorker")viewers.ShowWorkerDeparture(resultMessage);
                 if(!success && !running.Request.Started) RetryUnstarted(running.Request);
             }
             catch(Exception e){status=Unwrap(e).Message;if(!running.Request.Started)RetryUnstarted(running.Request);Debug.LogException(Unwrap(e));}
+            LiveHitchAnalytics.Mark("gift_handler_completed", "game", running.Name);
             runningGifts.RemoveAt(i);
         }
         if (eagerCloneTest && HaystackDirector.ActiveLocalDirector)
@@ -473,7 +487,13 @@ public sealed class RecoveryGiftPanel : MonoBehaviour
         }
         else cloneRosterPlayer = null;
         audience.Dispatch(this, AudienceReady);
+        preparingKatanaGift = false;
         StartNextGift();
+        var katanaPile = HaystackDirector.ActiveLocalDirector;
+        if (katanaPile && !preparingKatanaGift) {
+            if (KatanaBlockingEffect) katanaPile.PauseKatanaForGift();
+            else katanaPile.ResumeKatanaAfterGift();
+        }
         if (PanelAvailable &&
             Keyboard.current?.f8Key.wasPressedThisFrame == true) SetOpen(!open);
         if(mod==null||tick==null)return;
@@ -566,6 +586,7 @@ public sealed class RecoveryGiftPanel : MonoBehaviour
     void LateUpdate()
     {
         if (open && giftGrid) ReadGiftPointer();
+        LiveHitchAnalytics.Snapshot(QueuedGiftCount, viewers ? viewers.ActiveActors : 0);
     }
 
     void ReadGiftPointer()
@@ -594,14 +615,13 @@ public sealed class RecoveryGiftPanel : MonoBehaviour
                 ExecuteEvents.Execute(pressed.gameObject, pointer, ExecuteEvents.pointerClickHandler);
         }
     }
-    const int DisabledHotPotatoComboCount = 100;
     static readonly int[] GiftComboChoices = { 1,10,50,100 };
-    static readonly int[] HotPotatoComboChoices = { 1,10,50 };
+    static readonly int[] ThreeTierComboChoices = { 1,10,50 };
 
     static int[] ComboChoices(string name) => name switch
     {
         "BeeSwarm" => BeeComboChoices,
-        "HotPotato" => HotPotatoComboChoices,
+        "HotPotato" or RecoveryRapidSweep.GiftName => ThreeTierComboChoices,
         _ => GiftComboChoices
     };
     static readonly int[] BeeComboChoices = { 1, 10, RecoveryBeeCombo.HiveComboCount };
@@ -678,6 +698,23 @@ public sealed class RecoveryGiftPanel : MonoBehaviour
         var close = Box(card, "Close", .82f,.906f,.977f,.973f, new Color(.29f,.32f,.34f));
         Caption(close, "×   F8");
         Click(close, () => SetOpen(false));
+#if UNITY_EDITOR || NEEDLE_GIFT_PANEL
+        var testPile = HaystackDirector.ActiveLocalDirector;
+        if (testPile && testPile.CanSetTestPileHay)
+        {
+            header.anchorMax = new Vector2(.24f, header.anchorMax.y);
+            AddPilePreset(300_000_000, "300M", .245f);
+            AddPilePreset(10_000, "10K", .385f);
+
+            void AddPilePreset(int target, string label, float left)
+            {
+                var button = Box(card, "SetHay_" + target, left,.906f,left+.135f,.973f,
+                    new Color(.24f,.29f,.32f));
+                Caption(button, label);
+                Click(button, () => heading.text = SetPilePreset(testPile, target));
+            }
+        }
+#endif
         float giftWidth = 1f;
         float giftTop = .885f;
         float giftRowStep = .085f;
@@ -685,8 +722,12 @@ public sealed class RecoveryGiftPanel : MonoBehaviour
         var wheelFarm = HaystackDirector.ActiveLocalDirector;
         if (wheelFarm && wheelFarm.FarmTasksActive && !wheelFarm.IsVictory)
         {
-            Caption(Box(card, "Wheel gifts", .025f,.815f,.245f,.883f, Color.clear),
-                PanelText(GameLocalization.Text("Wheel gifts")), true);
+            if (RecoverySling.FeatureEnabled)
+            {
+                var slingButton=Box(card,"PreviewSlingshot",.025f,.815f,.245f,.883f,new Color(.19f,.39f,.25f));
+                Caption(slingButton, SlingPreviewLabel());
+                Click(slingButton,()=>{if(wheelFarm && wheelFarm==HaystackDirector.ActiveLocalDirector && wheelFarm.PreviewSling())SetOpen(false);});
+            }
             AddWheelGift("Train", 2, .25f);
             AddWheelGift("Bomb", 4, .495f);
             AddWheelGift("Giant hay bale", 5, .74f);
@@ -708,6 +749,22 @@ public sealed class RecoveryGiftPanel : MonoBehaviour
         }
 #endif
 #if UNITY_EDITOR
+        var weaponFarm = HaystackDirector.ActiveLocalDirector;
+        if (weaponFarm && weaponFarm.IsServer && !weaponFarm.IsVictory)
+        {
+            float top = giftTop;
+            Caption(Box(card, "TestWeaponHeading", .025f, top-.063f, .135f, top, Color.clear), "试武器", true);
+            for (int i = 0; i < EquipmentFieldTrial.Names.Length; i++)
+            {
+                int slot = i;
+                float left = .14f + i * .14f;
+                var button = Box(card, "TestWeapon_" + i, left, top-.063f, left+.135f, top, new Color(.19f,.39f,.25f));
+                Caption(button, EquipmentFieldTrial.Names[i]);
+                Click(button, () => { EquipmentFieldTrial.SelectFromGiftPanel(slot); SetOpen(false); });
+            }
+            giftTop -= .073f;
+            giftRowStep *= .90f;
+        }
         var equipmentFarm = HaystackDirector.ActiveLocalDirector;
         if (equipmentFarm && equipmentFarm.FarmTasksActive)
         {
@@ -734,8 +791,9 @@ public sealed class RecoveryGiftPanel : MonoBehaviour
             for (int i = 0; i < buttons.Length; i++)
             {
                 int choice = (i + 1) % buttons.Length;
-                float top = .87f - i * .105f;
-                var row = Box(equipment, "EquipmentButton_" + choice, .06f,top-.092f,.94f,top, normal);
+                float step = .84f / buttons.Length;
+                float top = .87f - i * step;
+                var row = Box(equipment, "EquipmentButton_" + choice, .06f,top-step+.013f,.94f,top, normal);
                 Caption(row, equipmentFarm.PreviewEquipmentName(choice, giftGridLanguage));
                 buttons[choice] = Click(row, () => {
                     if (!equipmentFarm || equipmentFarm != HaystackDirector.ActiveLocalDirector) return;
@@ -807,9 +865,11 @@ public sealed class RecoveryGiftPanel : MonoBehaviour
             });
         }
     }
+    static string SlingPreviewLabel()=>SlingArt.L(0);
     void SetOpen(bool value)
     {
         if (!PanelAvailable) return;
+        if (value != open) LiveHitchAnalytics.Mark(value ? "gift_panel_open" : "gift_panel_close", "host");
         var pause = LocalPauseSettingsService.Instance;
         if (value && Player() && pause != null && pause.IsPauseMenuOpen)
             pause.SetPauseMenuOpen(false);
@@ -868,6 +928,7 @@ public sealed class RecoveryGiftPanel : MonoBehaviour
         var sender = owner != null && owner.Name == name && owner.Sender.Event == parsedSender.Event ? owner.Sender : parsedSender;
         OriginalGift=name;
         OriginalSender=sender;
+        viewers.RememberFilmSender(name,sender);
         try
         {
             bool tracksHay=name is "BlackHole" or "WhiteHole" or "HayRain";
@@ -912,8 +973,12 @@ public sealed class RecoveryGiftPanel : MonoBehaviour
     object NativeHayTarget(string name,IList pending)
     {
         if(pending!=null && pending.Count>0)return pending[pending.Count-1];
+        return NativeHaySlot(name)?.GetValue(mod);
+    }
+    FieldInfo NativeHaySlot(string name)
+    {
         var type=name=="BlackHole"?"c":"D";
-        return Array.Find(mod.GetType().GetFields(NativeFields),f=>f.FieldType.Name==type)?.GetValue(mod);
+        return Array.Find(mod.GetType().GetFields(NativeFields),f=>f.FieldType.Name==type);
     }
     static FieldInfo NativeLong(object job,string name)=>job==null?null:
         Array.Find(job.GetType().GetFields(NativeFields),f=>f.Name==name && f.FieldType==typeof(long));
@@ -926,17 +991,8 @@ public sealed class RecoveryGiftPanel : MonoBehaviour
         int generation = pile.GiftPileGeneration;
         try
         {
-            if (request.Remaining >= 100 && pile.FarmTasksActive && pile.PhysicsHay != null && !player.IsRagdollActive && !player.IsOnRescueRope)
-            {
-                var gorilla = player.GetComponent<RecoveryRapidSweepGorilla>() ?? player.gameObject.AddComponent<RecoveryRapidSweepGorilla>();
-                viewers.Present(RecoveryRapidSweep.GiftName, sender, RecoveryRapidSweepGorilla.Duration, null, $"Rapid Sweep ×{request.Remaining}");
-                applied = true;
-                yield return gorilla.Play(player, pile, sender);
-                yield break;
-            }
-
             const float graceSeconds = 5f;
-            sender.RapidDeadline = Time.unscaledTime + graceSeconds;
+            sender.RapidDeadline = Time.time + graceSeconds;
 
             while (player && player.ViewCamera && pile && pile == HaystackDirector.ActiveLocalDirector &&
                 pile.GiftPileGeneration == generation && !pile.IsPileResetting && !pile.IsVictory)
@@ -967,7 +1023,7 @@ public sealed class RecoveryGiftPanel : MonoBehaviour
                     while (sweep && sweep.Playing && pile && pile.GiftPileGeneration == generation) yield return null;
                     yield break;
                 }
-                if (Time.unscaledTime >= sender.RapidDeadline) yield break;
+                if (Time.time >= sender.RapidDeadline) yield break;
                 yield return null;
             }
         }
@@ -999,8 +1055,13 @@ public sealed class RecoveryGiftPanel : MonoBehaviour
         if(show?.GetType().Name!=expected)yield break;
         if(name!="HayRain")sender.Model=RecoveryHoleSphere.AnchorFor(show);
         sender.JobProgress=()=>Math.Max(0,Math.Min(end,(long)done.GetValue(job))-start);
-        if (end > start)
-            sender.TrackLeaderboardMeasurement(name != "BlackHole", sender.JobProgress, end - start);
+        if (end > start && sender.CountsForLeaderboard)
+        {
+            // A cancelled job may never reach its goal. Read its last delta before retiring it.
+            var slot = NativeHaySlot(name);
+            sender.TrackLeaderboardMeasurement(name != "BlackHole", sender.JobProgress, end - start,
+                () => mod != null && ReferenceEquals(slot?.GetValue(mod), job));
+        }
     }
     Func<string,string> externalAirdrop;
     string QueueExternalGift(string name,string payload)
@@ -1047,8 +1108,8 @@ public sealed class RecoveryGiftPanel : MonoBehaviour
                 json["count"] = 1;
                 payload = json.ToString(Newtonsoft.Json.Formatting.None);
             }
-            float now = Time.unscaledTime;
-            int unitPrice = RecoveryAudienceEvents.UnitPrice(name);
+            float now = Time.time;
+            int unitPrice = RecoveryAudienceEvents.UnitPrice(name); if(!audienceReward)activePile.SamuraiGift(name,copies);
             long totalPrice = (long)unitPrice * Math.Max(copies, liveBatchTotal);
             if (liveBatchTotal > copies) PromoteLiveBatch(liveBatchId, activePile, totalPrice);
             bool collectsCombo = (name == "StrawSahur" || name == "HotPotato" || name == "BeeSwarm" || name == RecoveryHayCourier.GiftName || name == RecoveryRapidSweep.GiftName) && liveGift && !audienceReward &&
@@ -1074,13 +1135,9 @@ public sealed class RecoveryGiftPanel : MonoBehaviour
                     InsertPending(openCombo);
                     queuedCopies += copies;
                     status = "Queued: " + name + " (" + QueuedGiftCount + ")";
+                    LiveHitchAnalytics.Mark("gift_queued", liveGift || audienceReward ? "viewer" : "host", name, copies);
                     return true;
                 }
-            }
-            if (name == "HotPotato" && liveBatchTotal >= DisabledHotPotatoComboCount && liveBatchTotal > copies)
-            {
-                status = "Hot Potato ×100 is disabled";
-                return true;
             }
             InsertPending(new GiftRequest{ComboClosesAt=collectsCombo ? now + 1.5f : 0f, Priority=audienceReward ? -1L : totalPrice, QueuedAt=now, LiveBatchId=liveBatchId, Arrival=nextArrival++, Name=name, Payload=payload, Remaining=copies,
                 Handler=handler, Sender=sender, Pile=activePile, PileGeneration=activePile.GiftPileGeneration});
@@ -1088,20 +1145,25 @@ public sealed class RecoveryGiftPanel : MonoBehaviour
         }
         catch {status="Invalid gift JSON";return false;}
         status="Queued: "+name+" ("+QueuedGiftCount+")";
+        LiveHitchAnalytics.Mark("gift_queued", liveGift || audienceReward ? "viewer" : "host", name, copies);
         return true;
     }
     static bool IsCommentCourier(GiftRequest request) =>
         request.Name == RecoveryHayCourier.GiftName &&
         request.Sender.Event?.StartsWith("audience-comment:", StringComparison.Ordinal) == true;
 
+    bool preparingKatanaGift;
+    static bool InterruptsKatana(GiftRequest g) => g != null && g.Name != RecoveryHayCourier.GiftName && g.Name != "HotPotato" && g.Name != RecoveryHayBlower.GiftName;
+    bool KatanaBlockingEffect => simultaneous.Exists(InterruptsKatana) || (InterruptsKatana(currentGift) && ExclusiveGiftPlaying) || InterruptsKatana(awaitingGameplay) || InterruptsKatana(fallingDrop);
     void StartNextGift()
     {
+        if (approachingWorkPile) return;
         if (LocalPauseSettingsService.Instance?.IsPauseMenuOpen == true) return;
         var pile = HaystackDirector.ActiveLocalDirector;
         for (int i = simultaneous.Count - 1; i >= 0; i--)
         {
             var gift = simultaneous[i];
-            if (gift.AwaitingActor && gift.BindDeadline > 0 && Time.unscaledTime >= gift.BindDeadline)
+            if (gift.AwaitingActor && gift.BindDeadline > 0 && Time.time >= gift.BindDeadline)
             {
                 Debug.LogError($"[NativeGift] receipt without spawn {gift.Name} event={gift.Sender.Event}");
                 simultaneous.RemoveAt(i);
@@ -1139,7 +1201,7 @@ public sealed class RecoveryGiftPanel : MonoBehaviour
         }
         if (!pile || !pile.IsServer || pile.IsVictory || CampaignVanHub.ResettingGiftWorld || giftQueue.Count == 0 ||
             pile.PrizePlaying || pile.IsPileResetting || ProductionCanvasHud.CoveringFarm) return;
-        if (Time.unscaledTime < nextGiftStart) return;
+        if (Time.time < nextGiftStart) return;
         var player=Player();
         if (!player || !player.ViewCamera || player.IsOnRescueRope) return;
         bool exclusivePlaying = ExclusiveGiftPlaying;
@@ -1147,25 +1209,17 @@ public sealed class RecoveryGiftPanel : MonoBehaviour
             RecoveryYeetCannon.IsFlying(player);
         if (exclusivePlaying && !canJoinYeet) return;
         UpdateSmallGiftPace();
+        if (RecoveryBeeCombo.Playing || RecoveryHotPotatoCombo.Flying) { nextGiftStart = Time.time + .1f; return; }
         var readyNode=giftQueue.First;
         while (readyNode != null)
         {
             var candidate = readyNode.Value;
-            bool ready = Mathf.Max(candidate.RetryAt, candidate.ComboClosesAt) <= Time.unscaledTime;
-            if (ready && candidate.Name == "HotPotato" && candidate.Remaining >= DisabledHotPotatoComboCount)
-            {
-                var skippedNode = readyNode;
-                readyNode = readyNode.Next;
-                RemovePending(skippedNode);
-                queuedCopies -= candidate.Remaining;
-                Debug.Log($"[GiftQueue] Skipped disabled Hot Potato combo x{candidate.Remaining}");
-                continue;
-            }
-            if (RecoveryBeeCombo.Playing || RecoveryHotPotatoCombo.Flying || candidate.Name == "HotPotato" && candidate.Remaining >= 50 && simultaneous.Exists(gift => gift.Name == "HotPotato" && (candidate.Remaining >= 100 || gift.Remaining >= 50))) ready = false;
+            bool ready = Mathf.Max(candidate.RetryAt, candidate.ComboClosesAt) <= Time.time;
+            if (candidate.Name == "HotPotato" && candidate.Remaining >= 50 && simultaneous.Exists(gift => gift.Name == "HotPotato" && gift.Remaining >= 50)) ready = false;
             if (ready && ActiveLimit(candidate.Name) == 0 && !CanStartExclusive(candidate.Name) &&
                 !exclusivePlaying && !player.IsRagdollActive)
             {
-                nextGiftStart = Time.unscaledTime + .1f;
+                nextGiftStart = Time.time + .1f;
                 return;
             }
             bool joinsYeetFlight = candidate.Name == "Yeet" && canJoinYeet;
@@ -1175,22 +1229,32 @@ public sealed class RecoveryGiftPanel : MonoBehaviour
                 (candidate.Name != "BeeSwarm" || !RecoveryYeetCannon.IsFlying(player)) &&
                 (joinsYeetFlight || !exclusivePlaying &&
                     (!player.IsRagdollActive || (candidate.Name == RecoveryHayBlower.GiftName && RecoveryHayBlower.CameraTarget))) &&
-                (!IsCommentCourier(candidate) || Time.unscaledTime >= nextCommentCourierAttempt)) break;
+                (!IsCommentCourier(candidate) || Time.time >= nextCommentCourierAttempt)) break;
             readyNode = readyNode.Next;
         }
-        if (readyNode == null) { nextGiftStart = Time.unscaledTime + .1f; return; }
+        if (readyNode == null) { nextGiftStart = Time.time + .1f; return; }
         var request = readyNode.Value;
         float interval = fastSmallGifts && IsSmallParallelGift(request) ? BusyGiftStartInterval : GiftStartInterval;
-        if (Time.unscaledTime < lastGiftStart + interval) return;
+        if (Time.time < lastGiftStart + interval) return;
+        // Let the character finish a visual update as the mole before dispatch.
+        if (InterruptsKatana(request)) {
+            if (pile.PauseKatanaForGift()) {
+                if (request.Name is "HayRain" or "Airstrike" or "HayEngraving" or "Jail" or "MeteorLasso" or "StrawAscension" or "PigParade" or "Tornado") pile.BeginMoleReveal();
+                preparingKatanaGift = true;
+                return;
+            }
+            if (pile.WaitingForMoleReveal) { preparingKatanaGift = true; return; }
+        }
         int groupSize = 1;
-        if (request.Name == "Yeet" ||
-            (request.Name == RecoveryRapidSweep.GiftName && request.Remaining >= 10))
+        if (request.Name == "Yeet")
             groupSize = request.Remaining;
+        else if (request.Name == RecoveryRapidSweep.GiftName && request.Remaining >= 10)
+            groupSize = Math.Min(request.Remaining, 50);
         else if (request.Name == RecoveryHayCourier.GiftName && request.Priority >= 0 && request.Remaining >= 10)
             groupSize = request.Remaining;
         else if (request.Name == "BeeSwarm")
             groupSize = request.Remaining >= RecoveryBeeCombo.HiveComboCount ? RecoveryBeeCombo.HiveComboCount : request.Remaining >= 10 ? 10 : 1;
-        else if (request.Name == "HotPotato") groupSize = RecoveryHotPotatoCombo.Tier(request.Remaining);
+        else if (request.Name == "HotPotato") groupSize = RecoveryHotPotatoCombo.Tier(Math.Min(request.Remaining, 50));
         else if (request.Name == "StrawSahur")
         {
             if (request.Remaining >= 100) groupSize = 100;
@@ -1198,14 +1262,21 @@ public sealed class RecoveryGiftPanel : MonoBehaviour
             else if (request.Remaining >= 10) groupSize = 10;
         }
         // Keep the full batch's priority when dispatching its individual effects.
-        if (request.Remaining > groupSize) request = request.TakeCopies(groupSize);
+        if (request.Remaining > groupSize)
+        {
+            if (IsSmallParallelGift(request)) queuedSmallCopies -= groupSize;
+            request = request.TakeCopies(groupSize);
+        }
         else RemovePending(readyNode);
         request.Started=false;
         request.Pile = pile;
         request.PileGeneration = pile.GiftPileGeneration;
         request.Sender.BindLeaderboard(pile, viewers);
+        viewers.RememberFilmSender(request.Name,request.Sender);
         queuedCopies -= request.Remaining;
-        lastGiftStart = Time.unscaledTime;
+        LiveHitchAnalytics.Mark("gift_dispatch", "game", request.Name, request.Remaining);
+        LiveHitchAnalytics.Snapshot(QueuedGiftCount, viewers ? viewers.ActiveActors : 0);
+        lastGiftStart = Time.time;
         nextGiftStart = lastGiftStart + BusyGiftStartInterval;
         if (fastSmallGifts && IsSmallParallelGift(request)) UpdateSmallGiftPace();
         if (ActiveLimit(request.Name) > 0)
@@ -1218,7 +1289,7 @@ public sealed class RecoveryGiftPanel : MonoBehaviour
         }
         else currentGift = request;
         effectRoot=null;
-        Debug.Log($"[GiftQueue] Starting {request.Name} at {Time.time} priority={request.Priority} copies={request.Remaining} waitMs={(Time.unscaledTime - request.QueuedAt) * 1000f:F0}");
+        Debug.Log($"[GiftQueue] Starting {request.Name} at {Time.time} priority={request.Priority} copies={request.Remaining} waitMs={(Time.time - request.QueuedAt) * 1000f:F0}");
         if (request.Name == "BeeSwarm" && request.Remaining >= 10)
         {
             var combo = new GameObject("Bee Swarm combo").AddComponent<RecoveryBeeCombo>();
@@ -1232,10 +1303,11 @@ public sealed class RecoveryGiftPanel : MonoBehaviour
             var combo = new GameObject("Hot Potato combo").AddComponent<RecoveryHotPotatoCombo>();
             request.Actor = combo.transform;
             request.Started = true;
-            float duration = request.Remaining == 50 ? RecoveryHotPotatoCombo.PursuitDuration : request.Remaining >= 100 ? 10f : 6f;
+            float duration = request.Remaining == 50 ? RecoveryHotPotatoCombo.PursuitDuration : 6f;
             viewers.Present(request.Name, request.Sender, duration, combo.transform, comboCount: request.Remaining);
             combo.Begin(pile, player, request.Sender, request.Remaining);
         }
+        else if (request.Name is RecoveryHayVacuum.GiftName or RecoveryHarvestGift.GiftName or "HayRover") StartCoroutine(ApproachWorkPile(player, request));
         else if(request.Name==RecoveryRapidSweep.GiftName) StartCoroutine(RunRapidSweep(player,pile,request));
         else if(request.Name=="HayRain"){
             var intro=new GameObject("Hay Rain cinematic").AddComponent<HayRainIntro>();
@@ -1257,7 +1329,7 @@ public sealed class RecoveryGiftPanel : MonoBehaviour
         simultaneous.Remove(request);
         request.AwaitingActor = false;
         request.BindDeadline = 0;
-        request.RetryAt=Time.unscaledTime+1f;
+        request.RetryAt=Time.time+1f;
         Debug.Log("[GiftQueue] Retrying "+request.Name+" event="+request.Sender.Event);
         InsertPending(request);
         queuedCopies += request.Remaining;
@@ -1279,8 +1351,82 @@ public sealed class RecoveryGiftPanel : MonoBehaviour
 
     static readonly bool eagerCloneTest = Array.IndexOf(Environment.GetCommandLineArgs(), "-streamer-clones-test") >= 0;
 
+    bool approachingWorkPile;
+
+    IEnumerator ApproachWorkPile(PhysicsPlayerController player, GiftRequest request)
+    {
+        approachingWorkPile = true;
+        bool arrived = false;
+        try
+        {
+            yield return MoveToWorkPile(player, request.Pile,
+                () => request.BelongsTo(HaystackDirector.ActiveLocalDirector), () => arrived = true);
+        }
+        finally { approachingWorkPile = false; }
+        if (arrived) TryDispatchGift(request, player);
+        else RetryUnstarted(request);
+    }
+
+    internal static IEnumerator MoveToWorkPile(PhysicsPlayerController player, HaystackDirector pile,
+        Func<bool> active, Action onArrival, bool targetRemainingHay = false)
+    {
+        if (!player || !pile || !active()) yield break;
+        bool moved = false;
+        bool arrived = false;
+        try
+        {
+            if (!pile.TryGetNearestHayPileServer(player.transform.position, out var center, out var radius))
+            {
+                center = pile.DomeCenterWorld;
+                radius = pile.DomeRadius;
+            }
+            float stoppingDistance = radius * .93f;
+            if (targetRemainingHay && pile.PhysicsHay is {} heap)
+            {
+                Vector3 feet = player.transform.position;
+                float best = float.PositiveInfinity;
+                for (int z = 0; z < heap.Width; z += 2)
+                    for (int x = 0; x < heap.Width; x += 2)
+                    {
+                        Vector3 point = heap.Origin + new Vector3((x + .5f) * HayHeightfield.CellSize, 0f, (z + .5f) * HayHeightfield.CellSize);
+                        float dx = point.x - feet.x, dz = point.z - feet.z;
+                        float d2 = dx * dx + dz * dz;
+                        if (d2 >= best || heap.HayDepth(point) <= .05f) continue;
+                        best = d2;
+                        center = point;
+                    }
+                if (!float.IsPositiveInfinity(best)) stoppingDistance = .9f;
+            }
+            var tick = new WaitForFixedUpdate();
+            float elapsed = 0f;
+            while (player && player.ViewCamera && active()
+                && pile && !pile.IsVictory && !pile.IsPileResetting && !player.IsRagdollActive && !player.IsOnRescueRope)
+            {
+                Vector3 inward = Vector3.ProjectOnPlane(center - player.transform.position, Vector3.up);
+                float remaining = inward.magnitude - stoppingDistance;
+                if (remaining <= .2f) { arrived = true; break; }
+                if (elapsed >= 6f) break;
+                float speed = Mathf.Min(remaining / Time.fixedDeltaTime, Mathf.Clamp(remaining * 3f, 8f, 45f));
+                var velocity = inward.normalized * speed;
+                velocity.y = player.ServerObservedVelocity.y;
+                player.FaceAscensionPortrait(inward);
+                player.ServerCommandVelocity(velocity);
+                moved = true;
+                yield return tick;
+                elapsed += Time.fixedDeltaTime;
+            }
+        }
+        finally
+        {
+            if (moved && player && !player.IsRagdollActive && !player.IsOnRescueRope)
+                player.ServerCommandVelocity(Vector3.up * player.ServerObservedVelocity.y);
+        }
+        if (arrived) onArrival?.Invoke();
+    }
+
     void DispatchGift(GiftRequest request, PhysicsPlayerController player)
     {
+
         if (request.Name == "Yeet")
         {
             status = RecoveryYeetCannon.QueueBatch(request.Sender, request.Remaining);
@@ -1328,13 +1474,14 @@ public sealed class RecoveryGiftPanel : MonoBehaviour
             shot.Begin(player, pile);
             request.Started=true;
             viewers.Present(request.Name, request.Sender, RecoveryMeteorLasso.Duration, shot.Meteor);
-            status = "Playing: Meteor Lasso";
+            status = "Playing: Starship";
             return;
         }
         if (request.Name=="HayRover" && RecoveryViewerGiftActor.DrivenRover) { InsertPending(request); queuedCopies++; return; }
         if (request.Name == RecoveryHayVacuum.GiftName)
         {
             if (hayVacuum) { InsertPending(request); queuedCopies++; return; }
+
             hayVacuum = RecoveryHayVacuum.Spawn(player, HaystackDirector.ActiveLocalDirector);
             status = hayVacuum ? "Playing: Hay Vacuum" : "Hay Vacuum unavailable";
             if (hayVacuum) request.Actor = hayVacuum.transform;
@@ -1433,7 +1580,7 @@ public sealed class RecoveryGiftPanel : MonoBehaviour
                 if (RecoveryHayCourier.HasActiveCouriers)
                 {
                     RetryUnstarted(request);
-                    if (IsCommentCourier(request)) nextCommentCourierAttempt = Time.unscaledTime + 0.5f;
+                    if (IsCommentCourier(request)) nextCommentCourierAttempt = Time.time + 0.5f;
                     return;
                 }
                 audience.ReportCourier(request.Sender.Event, false);
@@ -1476,6 +1623,7 @@ public sealed class RecoveryGiftPanel : MonoBehaviour
         }
         else if(request.Name==RecoveryHarvestGift.GiftName)
         {
+
             var effect=RecoveryHarvestGift.Play(player,HaystackDirector.ActiveLocalDirector);
             if (!effect)
             {
@@ -1498,6 +1646,7 @@ public sealed class RecoveryGiftPanel : MonoBehaviour
         else if(RecoveryViewerGifts.IsEntity(request.Name))
         {
             if(!viewers.HasRoomFor(request.Name)){RetryUnstarted(request);return;}
+
             viewers.Spawn(request.Name,request.Sender,HaystackDirector.ActiveLocalDirector);
         }
         else
@@ -1508,8 +1657,19 @@ public sealed class RecoveryGiftPanel : MonoBehaviour
         }
         Debug.Log("[RecoveryGiftConcurrent] Started "+request.Name);
     }
+#if UNITY_EDITOR || NEEDLE_GIFT_PANEL
+    string SetPilePreset(HaystackDirector pile, int target)
+    {
+        if (!pile || pile != HaystackDirector.ActiveLocalDirector || !pile.CanSetTestPileHay)
+            return status = "Pile unavailable";
+        return status = $"{pile.SetTestPileHay(target):N0}";
+    }
+#endif
+
     void OnGUI()
     {
+        // Sender attribution is drawn separately. Skip the legacy overlay during the sweep.
+        if (RecoveryMeteorLasso.Active && !open) return;
         if (RecoveryMeteorLasso.CoversHud || RecoveryStrawAscension.CoversHud || RecoveryHayEngraving.CoversHud || AirstrikeIntro.CoversHud || (TornadoGiftFilm.CoversHud || SharkPaperRelay.CoversHud)) return;
         using var spotlightFade = new RecoveryStrawAscension.HudFadeScope(GUI.color);
         using var sahurUi = SahurImpactFeedback.OffsetGui();
@@ -1543,9 +1703,25 @@ public sealed class RecoveryGiftPanel : MonoBehaviour
         GUILayout.BeginArea(new Rect(Mathf.Max(10, panelRight - 380), 10, 380, Screen.height - 20), GUI.skin.box);
         if(GUILayout.Button(RecoveryGiftPreviewLabels.Get(0)))SetOpen(false);
         GUILayout.Label(RecoveryGiftPreviewLabels.Get(1));
+#if UNITY_EDITOR
+        if (farm && farm.IsServer && !farm.IsVictory)
+        {
+            GUILayout.Label("试玩武器");
+            int slot = GUILayout.SelectionGrid(-1, EquipmentFieldTrial.Names, 3);
+            if (slot >= 0) { EquipmentFieldTrial.SelectFromGiftPanel(slot); SetOpen(false); }
+        }
+#endif
+#if UNITY_EDITOR || NEEDLE_GIFT_PANEL
+        if (farm && farm.CanSetTestPileHay)
+        {
+            int preset = GUILayout.SelectionGrid(-1, new[] { "Set hay to 300M", "Set hay to 10K" }, 2);
+            if (preset >= 0) SetPilePreset(farm, preset == 0 ? 300_000_000 : 10_000);
+        }
+#endif
 #if UNITY_EDITOR || NEEDLE_GIFT_PANEL
         if(farm && farm.FarmTasksActive && !farm.IsVictory){
             GUILayout.Label("测试转盘奖品 / Wheel prizes");
+            if(RecoverySling.FeatureEnabled && GUILayout.Button(SlingPreviewLabel()) && farm.PreviewSling())SetOpen(false);
             int prize = GUILayout.SelectionGrid(-1,new[]{"火车 / Train","炸弹 / Bomb","巨大草捆 / Bale"},3);
             if (prize >= 0 && farm.TryPreviewWheelPrize(prize == 0 ? 2 : prize == 1 ? 4 : 5))
                 SetOpen(false);
@@ -1630,14 +1806,25 @@ public sealed class RecoveryGiftPanel : MonoBehaviour
     IEnumerator StartTikTokSmokeRun()
     {
         var deadline = Time.realtimeSinceStartup + 90;
-        ProductionCanvasHud hud = null;
-        while (!(hud = FindFirstObjectByType<ProductionCanvasHud>()) && Time.realtimeSinceStartup < deadline)
+        // The HUD exists in Bootstrap. Starting a host there loses its player on the trip to Lobby.
+        while (SceneManager.GetActiveScene().name != "Lobby" || !ShaderWarmupGate.IsReady ||
+               (LiveStartupPolicy.LiveLaunch && FindFirstObjectByType<RecoveryTikTok.TikTokLocalBridge>()?.Authenticated != true))
+        {
+            if (Time.realtimeSinceStartup >= deadline) yield break;
             yield return null;
+        }
+        var hud = FindFirstObjectByType<ProductionCanvasHud>();
         if (hud)
             typeof(ProductionCanvasHud).GetMethod("StartDefaultCampaignConfirmed", BindingFlags.Instance | BindingFlags.NonPublic)?.Invoke(hud, null);
     }
 
-    IEnumerator StartRun()
+    IEnumerator StartRun() => StartTestRun(false);
+
+#if UNITY_EDITOR
+    public IEnumerator StartPhysicsTestRun() => StartTestRun(true);
+#endif
+
+    IEnumerator StartTestRun(bool physicsPile)
     {
         float deadline=Time.realtimeSinceStartup+90;
         while(CampaignProgressService.Instance==null && Time.realtimeSinceStartup<deadline)yield return null;
@@ -1653,8 +1840,8 @@ public sealed class RecoveryGiftPanel : MonoBehaviour
             var activeSlot = typeof(CampaignProgressService).GetProperty("ActiveSlot", BindingFlags.Instance | BindingFlags.NonPublic);
             if (activeSlot?.GetValue(progress) is CampaignSaveData save) save.streamerAvatar = avatar;
         }
-        if (Array.IndexOf(Environment.GetCommandLineArgs(), "-pig-on-heap") >= 0 &&
-            RecoveryViewerGiftAcceptancePaths.IsIsolated(RecoveryIsolation.PersistentDataPath))
+        if (physicsPile || (Array.IndexOf(Environment.GetCommandLineArgs(), "-pig-on-heap") >= 0 &&
+            RecoveryViewerGiftAcceptancePaths.IsIsolated(RecoveryIsolation.PersistentDataPath)))
         {
             var activeSlot = typeof(CampaignProgressService).GetProperty("ActiveSlot", BindingFlags.Instance | BindingFlags.NonPublic);
             if (activeSlot?.GetValue(progress) is CampaignSaveData save) save.physicsHaystack = true;

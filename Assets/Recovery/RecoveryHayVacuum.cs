@@ -3,6 +3,7 @@ using System.IO;
 using NeedleInAHaystack;
 using NeedleInAHaystack.Gameplay;
 using UnityEngine;
+using UnityEngine.Networking;
 
 internal sealed class RecoveryHayVacuum : MonoBehaviour
 {
@@ -75,6 +76,62 @@ internal sealed class RecoveryHayVacuum : MonoBehaviour
         machine.FollowHand();
         CameraTarget=root.transform;
         return machine;
+    }
+
+    private static int prewarmStep;
+    private static UnityWebRequest mouthRequest;
+
+    internal static bool PrewarmStep()
+    {
+        string backpackPath = Path.Combine(Application.streamingAssetsPath, "vacuum-backpack.mesh");
+        switch (prewarmStep)
+        {
+            case 0:
+                if (File.Exists(backpackPath)) ReadBackpack(backpackPath);
+                prewarmStep++;
+                break;
+            case 1:
+                if (!mouthAtlas)
+                {
+                    string path = Path.Combine(Application.streamingAssetsPath, "vacuum-mouth.png");
+                    if (mouthRequest == null)
+                    {
+                        if (!File.Exists(path)) { prewarmStep++; break; }
+                        mouthRequest = UnityWebRequestTexture.GetTexture(new System.Uri(path).AbsoluteUri);
+                        mouthRequest.SendWebRequest();
+                        return false;
+                    }
+                    if (!mouthRequest.isDone) return false;
+                    using (var request = mouthRequest)
+                    {
+                        mouthRequest = null;
+                        if (request.result == UnityWebRequest.Result.Success)
+                        {
+                            var texture = DownloadHandlerTexture.GetContent(request);
+                            if (mouthAtlas) Destroy(texture);
+                            else
+                            {
+                                mouthAtlas = texture;
+                                mouthAtlas.wrapMode = TextureWrapMode.Clamp;
+                            }
+                        }
+                        else Debug.LogWarning("[HayVacuum] Mouth atlas prewarm failed: " + request.error);
+                    }
+                }
+                prewarmStep++;
+                break;
+            case 2:
+                EnsureAirShader();
+                prewarmStep++;
+                break;
+            case 3:
+                RecoveryGiftSound.Clip("vacuum");
+                prewarmStep++;
+                break;
+            default:
+                return true;
+        }
+        return false;
     }
 
     internal static bool LiftOverHay(PhysicsPlayerController player, HaystackDirector field, ref float nextLift)
@@ -518,29 +575,38 @@ internal sealed class RecoveryHayVacuum : MonoBehaviour
         outletRenderer.mesh=renderer.mesh;
         var ventPhysics=ventStraw.main;ventPhysics.gravityModifier=.32f;
         var physics=chaff.main;physics.gravityModifier=.28f;
-        if(!airShader){
-            var bundle=AssetBundle.LoadFromFile(Path.Combine(Application.streamingAssetsPath,"vacuum-air"));
-            if(bundle){
-                airShader=bundle.LoadAsset<Shader>("Assets/VacuumAir.shader");
-                bundle.Unload(false);
-            }
-        }
+        EnsureAirShader();
         if(!airShader)return;
         var warp=new Material(airShader);assets.Add(warp);
         shimmer=Auxiliary("Refracted intake air",warp);
     }
 
+    private static void EnsureAirShader()
+    {
+        if(airShader)return;
+        string path=Path.Combine(Application.streamingAssetsPath,"vacuum-air");
+        if(!File.Exists(path))return;
+        var bundle=AssetBundle.LoadFromFile(path);
+        if(bundle){
+            airShader=bundle.LoadAsset<Shader>("Assets/VacuumAir.shader");
+            bundle.Unload(false);
+        }
+    }
+
+    private static void EnsureMouthAtlas(string path)
+    {
+        if(mouthAtlas || !File.Exists(path))return;
+        var texture = new Texture2D(2,2,TextureFormat.RGBA32,false);
+        if (!texture.LoadImage(File.ReadAllBytes(path),true)) { Destroy(texture); return; }
+        texture.wrapMode = TextureWrapMode.Clamp;
+        mouthAtlas = texture;
+    }
+
     private void LoadMouthAnimation()
     {
         string path=Path.Combine(Application.streamingAssetsPath,"vacuum-mouth.png");
-        if (!mouthAtlas)
-        {
-            if (!File.Exists(path)) return;
-            var texture = new Texture2D(2,2,TextureFormat.RGBA32,false);
-            if (!texture.LoadImage(File.ReadAllBytes(path),true)) { Destroy(texture); return; }
-            texture.wrapMode = TextureWrapMode.Clamp;
-            mouthAtlas = texture;
-        }
+        EnsureMouthAtlas(path);
+        if(!mouthAtlas)return;
         var mat=new Material(Shader.Find("Sprites/Default")){mainTexture=mouthAtlas};
         assets.Add(mat);
         var mouth=new GameObject("Animated vacuum mouth");

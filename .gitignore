@@ -136,3 +136,18 @@ crashlytics-build.properties
 
 # Auto-generated cache in Assets folder
 /[Aa]ssets/[Ss]ceneDependencyCache*
+
+# Local editor tools and playtest state
+/.codely-cli/
+/.codely.packages/
+/ClearingPlaytestSave/
+/EquipmentFieldTrialSave/
+/FarmAutomationPreviewSave/
+/FarmAutomationPreview.txt
+/Tools/EquipmentProgressionPreview.sha256
+
+# Local-only models used by the equipment preview
+/Assets/EquipmentProgressionPreview/Models/G6_Rotary_Minigun/
+/Assets/EquipmentProgressionPreview/Models/G6_Rotary_Minigun.meta
+/Assets/EquipmentProgressionPreview/Models/RPG.fbx
+/Assets/EquipmentProgressionPreview/Models/RPG.fbx.meta

@@ -89,12 +89,14 @@ namespace NeedleInAHaystack
                 bool left = name == "mouse-left";
                 for(int y=0;y<n;y++)for(int x=0;x<n;x++)
                 {
-                    // Capsule shell, divided buttons and visible scroll wheel.
+                    // Hollow mouse outline.
                     float cy = Mathf.Clamp(y,32,64); float d = new Vector2(x-48,y-cy).magnitude;
-                    if (d<26 && d>22) pixels[y*n+x]=GrassInk;
-                    if(y>52 && y<75 && ((left&&x>27&&x<44)||(!left&&x>52&&x<69))) pixels[y*n+x]=OchreInk;
+                    if (d<26 && d>21) pixels[y*n+x]=Color.white;
                 }
-                Line(24,51,72,51,1.4f,GrassInk);Line(48,52,48,86,1.4f,GrassInk);Line(48,62,48,73,2.2f,OchreInk);
+                Line(24,51,72,51,2f,Color.white);
+                Line(48,51,48,86,2f,Color.white);
+                float buttonX = left ? 36f : 60f;
+                Line(buttonX,61,buttonX,72,2.75f,Color.white);
             }
             var tex = new Texture2D(n,n,TextureFormat.RGBA32,false) { name="Clean HUD / "+name, hideFlags=HideFlags.DontSave };
             tex.SetPixels(pixels);tex.Apply(false,true);

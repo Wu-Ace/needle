@@ -47,7 +47,7 @@ public sealed class RecoveryPigSightlines : MonoBehaviour
                renderer is SpriteRenderer && renderer.GetComponentInParent<Canvas>()) continue;
             scenery.Add(renderer);
         }
-        refresh=Time.unscaledTime+1f;
+        refresh=Time.time+1f;
     }
 
     public bool CutsNature(Camera camera,Bounds bounds) =>
@@ -62,7 +62,7 @@ public sealed class RecoveryPigSightlines : MonoBehaviour
         if(outward.sqrMagnitude<.1f)outward=Vector3.back;
         var camera=player.ViewCamera;
         var pivot=player.CameraPivot;
-        if(Time.unscaledTime>=refresh || actors==null) Collect(hips);
+        if(Time.time>=refresh || actors==null) Collect(hips);
         targets.Clear();
         targets.Add(hips);
         bool hasPigs = false;
@@ -98,8 +98,8 @@ public sealed class RecoveryPigSightlines : MonoBehaviour
         float distance=Mathf.Max(8f,(radius+1.4f)*Mathf.Sqrt(1f+1f/(tangent*tangent)));
         Vector3 destination = group.center + back * distance;
         Quaternion facing = Quaternion.LookRotation(-back, Vector3.up);
-        if (pullbackStarted < 0f) pullbackStarted = Time.unscaledTime;
-        float blend = Mathf.SmoothStep(0f, 1f, (Time.unscaledTime - pullbackStarted) / PullbackDuration);
+        if (pullbackStarted < 0f) pullbackStarted = Time.time;
+        float blend = Mathf.SmoothStep(0f, 1f, (Time.time - pullbackStarted) / PullbackDuration);
         Vector3 eye = Vector3.Lerp(entryView.position, destination, blend);
         Quaternion rotation = Quaternion.Slerp(entryView.rotation, facing, blend);
         // Move the pivot so the camera itself follows the path, including its local offset.

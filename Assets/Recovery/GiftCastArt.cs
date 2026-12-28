@@ -36,7 +36,7 @@ internal static class GiftCastArt
             foreach(var entry in groups)
             {
                 mesh.SetTriangles(entry.Value,materials.Count);
-                var material=new Material(Shader.Find("Universal Render Pipeline/Lit")??Shader.Find("Standard"));
+                var material=new Material(RecoveryArt.ToonSurfaceShader);
                 material.color=entry.Key;
                 if(texture){material.mainTexture=texture;if(material.HasProperty("_BaseMap"))material.SetTexture("_BaseMap",texture);}
                 else if(material.HasProperty("_EmissionColor")){material.EnableKeyword("_EMISSION");material.SetColor("_EmissionColor",(Color)entry.Key*.16f);} material.SetFloat("_Smoothness",.18f);
@@ -77,7 +77,7 @@ internal static class GiftCastArt
     }
     static Material ink;
     internal static Material Ink => ink ? ink : ink=new Material(Shader.Find("Sprites/Default"));
-    internal static FlightRibbonAnchor Rainbow(Transform target)
+    internal static FlightRibbonAnchor Rainbow(Transform target, Vector3 launchDirection)
     {
         var holder=new GameObject("Rainbow flight path").AddComponent<FlightRibbonAnchor>();
         holder.Follow(target);
@@ -87,6 +87,8 @@ internal static class GiftCastArt
             var trail=root.AddComponent<TrailRenderer>();trail.sharedMaterial=Ink;
             trail.startColor=trail.endColor=Color.HSVToRGB(i*.135f,.92f,1);trail.startWidth=.38f;trail.endWidth=.14f;
             trail.time=60f;trail.minVertexDistance=.09f;trail.autodestruct=false;
+            trail.AddPosition(root.transform.position - launchDirection * .8f);
+            trail.AddPosition(root.transform.position);
 
         }
         return holder;
@@ -990,12 +992,12 @@ internal sealed class RiftMouth : MonoBehaviour
     float nextSurface,nextDraw;
     Mesh curtainMesh;
     void DrawRain(NeedleInAHaystack.Gameplay.HaystackDirector pile,float density){
-        if(!pile || pile.PhysicsHay==null || Time.unscaledTime<nextDraw)return;
-        nextDraw=Time.unscaledTime+.024f;
+        if(!pile || pile.PhysicsHay==null || Time.time<nextDraw)return;
+        nextDraw=Time.time+.024f;
         var center=pile.DomeCenterWorld;
         float span=radius*2;
-        if(Time.unscaledTime>=nextSurface){
-            nextSurface=Time.unscaledTime+.2f;
+        if(Time.time>=nextSurface){
+            nextSurface=Time.time+.2f;
             for(int z=0;z<Grid;z++)for(int x=0;x<Grid;x++){
                 var pos=center+new Vector3(x/(float)(Grid-1)-.5f,0,z/(float)(Grid-1)-.5f)*span;
                 surface[z*Grid+x]=pile.PhysicsHay.SurfaceHeight(pos);
@@ -1042,7 +1044,7 @@ internal sealed class RiftMouth : MonoBehaviour
         float strength=Mathf.SmoothStep(0,1,(progress-.28f)/.40f);
         if(strength<=0)return;
         if(!blowRain.isPlaying)blowRain.Play();
-        sprayCredit+=Mathf.Min(Time.unscaledDeltaTime,.06f)*strength*packetsPerSecond;
+        sprayCredit+=Mathf.Min(Time.deltaTime,.06f)*strength*packetsPerSecond;
         int packets=Mathf.FloorToInt(sprayCredit);sprayCredit-=packets;
         for(int j=0;j<packets;j++){
             float a=SprayRoll()*Mathf.PI*2,r=Mathf.Sqrt(SprayRoll());
@@ -1241,7 +1243,7 @@ internal sealed class RiftMouth : MonoBehaviour
         if(player)previous=player.position;
     }
     void Update(){
-        age+=Time.unscaledDeltaTime;
+        age+=Time.deltaTime;
         float final=age-duration,progress=Mathf.Clamp01(age/duration);
         float aperture=Mathf.SmoothStep(.014f,1,(age-.29f)/.66f)*Mathf.Lerp(.72f,1,progress);
         if(movieHandoff && age<1)aperture=Mathf.Lerp(.9f,.75f,age);
@@ -1250,8 +1252,8 @@ internal sealed class RiftMouth : MonoBehaviour
         if(final>-.28f)aperture=.065f*Mathf.Clamp01(-final/.28f);
         transform.localScale=new Vector3(radius*Mathf.Max(aperture,Mathf.Clamp01(1-age/.79f)*.85f),radius*aperture,radius*aperture);
         transform.position=origin+Around(age*37,.15f*Strength,0);
-        tunnel.Rotate(0,(18+progress*115)*Time.unscaledDeltaTime,0);
-                shards.Rotate(0,-(29+progress*40)*Time.unscaledDeltaTime,0);
+        tunnel.Rotate(0,(18+progress*115)*Time.deltaTime,0);
+                shards.Rotate(0,-(29+progress*40)*Time.deltaTime,0);
         for(int i=0;i<48;i++){float a=i*Mathf.PI/24;lensEdge.SetPosition(i,Around(a,1.015f+.043f*Mathf.Sin(a*5+age*8),.06f*Mathf.Sin(a*4-age*6)));}
         for(int k=0;k<bolts.Length;k++)bolts[k].enabled=Mathf.Repeat(age*(1.7f+progress*2)+k*.37f,1)<.06f+.37f*progress;
         glow.intensity=aperture*(1+Strength*2);
@@ -1508,12 +1510,12 @@ internal sealed class SahurImpactFeedback : MonoBehaviour
         current.projectedFrame=Time.frameCount;
     }
     Vector3 StarAnchor => head ? head.position+Vector3.up*.55f : transform.position+Vector3.up*1.95f;
-    internal static Vector2 BroadcastShake => Shake;
-    static float lastBlast = -10f;
+    internal static Vector2 BroadcastShake => ComputeShake(true);
+    static float lastTank=-10f; internal static float TankLens => Mathf.Pow(Mathf.Clamp01(1f-(Time.time-lastTank)/.38f),2f); internal static void TankShake(){var cfg=LocalPauseSettingsService.Instance?.EffectiveSettings;if(cfg!=null && (!cfg.screenShake || cfg.reducedMotion))return;lastTank=Time.time;BlastShake();} static float lastBlast = -10f;
     const float BlastDuration = .52f;
-    static bool BlastActive => Time.unscaledTime-lastBlast < BlastDuration;
+    static bool BlastActive => Time.time-lastBlast < BlastDuration;
     internal static void BlastShake() {
-        lastBlast = Time.unscaledTime;
+        lastBlast = Time.time;
         foreach(var player in FindObjectsByType<PhysicsPlayerController>(FindObjectsSortMode.None))
             if(player.IsOwner) { TrackSweepHud(player.gameObject); break; }
     }
@@ -1592,13 +1594,12 @@ internal sealed class SahurImpactFeedback : MonoBehaviour
     readonly List<RectTransform> widgets = new List<RectTransform>();
     readonly List<Vector2> offsets = new List<Vector2>();
 
-    static Vector2 Shake {
-        get {
-            float age=Time.unscaledTime-lastBlast;
-            float kick=Mathf.Pow(Mathf.Clamp01(1-age/BlastDuration),1.4f)*Screen.height*.035f;
+    static Vector2 Shake => ComputeShake(false);
+    static Vector2 ComputeShake(bool camera) {
+            float age=Time.time-lastBlast;
+            float kick=Mathf.Pow(Mathf.Clamp01(1-age/BlastDuration),1.4f)*Screen.height*(Time.time-lastTank<BlastDuration ? (camera ? .075f / 3f : .075f) : .035f);
             return new Vector2(Mathf.Cos(age*61),Mathf.Cos(age*47)*.8f)*kick + ToyRoverRide.RoadShake + RecoveryRapidSweep.ShakeOffset;
         }
-    }
     internal static Matrix4x4 Translation {
         get {
             float zoom = RecoveryHayCountHud.HudPulse(out var shift) * .025f;
@@ -1618,7 +1619,7 @@ internal sealed class SahurImpactFeedback : MonoBehaviour
         var feedback = player.GetComponent<SahurImpactFeedback>();
         if (!feedback) feedback = player.gameObject.AddComponent<SahurImpactFeedback>();
         current=feedback;
-        feedback.start = lastHit = Time.unscaledTime;
+        feedback.start = lastHit = Time.time;
         feedback.fullScreenStars = fillScreen;
         feedback.kingHit = kingHit;
         feedback.finisher = finisher;
@@ -1633,13 +1634,7 @@ internal sealed class SahurImpactFeedback : MonoBehaviour
         var rig = player.GetComponentInChildren<Animator>();
         if(mole) feedback.head=mole.BeeHead;
         else if (rig && rig.isHuman) feedback.head = rig.GetBoneTransform(HumanBodyBones.Head);
-        if (!atlas) {
-            string path = Path.Combine(GiftCastArt.Folder,"Sahur-stars.png");
-            if (File.Exists(path)) {
-                atlas = new Texture2D(2,2);
-                atlas.LoadImage(File.ReadAllBytes(path),true);
-            }
-        }
+        LoadStars();
         if (feedback.widgets.Count == 0) feedback.TrackWidgets();
     }
     internal static void TrackSweepHud(GameObject player) {
@@ -1668,7 +1663,7 @@ internal sealed class SahurImpactFeedback : MonoBehaviour
     }
     void LateUpdate() {
         RestoreWidgets();
-        float age = Time.unscaledTime - start;
+        float age = Time.time - start;
         if(blur && blur.enabled) {
             float strength=1-Mathf.SmoothStep(0,1,Mathf.InverseLerp(.035f,.19f,age));
             if(strength<=0) EndBlur();
@@ -1679,7 +1674,7 @@ internal sealed class SahurImpactFeedback : MonoBehaviour
             if(fade>=1) RestoreTint();
             else ApplyTint(fade);
         }
-        if (BlastActive || Time.unscaledTime-lastHit < .22f || RecoveryRapidSweep.Powered || RecoveryViewerGiftActor.Boosting) {
+        if (BlastActive || Time.time-lastHit < .22f || RecoveryRapidSweep.Powered || RecoveryViewerGiftActor.Boosting) {
             var shift = Shake;
             for(int i=0;i<widgets.Count;i++) {
                 var rect = widgets[i];
@@ -1690,7 +1685,7 @@ internal sealed class SahurImpactFeedback : MonoBehaviour
                 rect.anchoredPosition += offsets[i];
             }
         } else { widgets.Clear(); offsets.Clear(); }
-        if(!BlastActive && age>=2.4f && Time.unscaledTime-lastHit >= .22f && !RecoveryRapidSweep.Powered && !RecoveryViewerGiftActor.Boosting) Destroy(this);
+        if(!BlastActive && age>=2.4f && Time.time-lastHit >= .22f && !RecoveryRapidSweep.Powered && !RecoveryViewerGiftActor.Boosting) Destroy(this);
     }
     void OnDisable() { RestoreWidgets(); RestoreTint(); EndBlur(); }
     void OnDestroy() { if(blur) Destroy(blur.gameObject); if(focus) Destroy(focus); if(blurProfile) Destroy(blurProfile); }
@@ -1700,29 +1695,71 @@ internal sealed class SahurImpactFeedback : MonoBehaviour
         if(screen.z<=0) return;
         float width = 2f * Mathf.Clamp(Screen.height*.16f,50,185);
         float height = width*91/185;
-        int frame = Mathf.FloorToInt((Time.unscaledTime-start)*30)%36;
+        int frame = Mathf.FloorToInt((Time.time-start)*30)%36;
         GUI.DrawTextureWithTexCoords(new Rect(screen.x-width/2,Screen.height-screen.y-height/2,width,height),
             atlas,new Rect(frame%6/6f,(5-frame/6)/6f,1f/6,1f/6));
-        float age = Time.unscaledTime - start;
+        float age = Time.time - start;
         var origin = new Vector2(screen.x,Screen.height-screen.y);
         if (fullScreenStars || finisher) DrawScreenImpact(origin,age,finisher);
         if (fullScreenStars) SahurDizzySymbols.Draw(origin,age);
+    }
+
+    static void LoadStars(){
+        if (!atlas) {
+            string path = Path.Combine(GiftCastArt.Folder,"Sahur-stars.png");
+            if (File.Exists(path)) {
+                atlas = new Texture2D(2,2);
+                atlas.LoadImage(File.ReadAllBytes(path),true);
+            }
+        }
+    }
+    static Texture2D LoadImpact(bool ending){
+        Texture2D image = ending ? burstOverlay : bonkOverlay;
+        if (!image)
+        {
+            string path = Path.Combine(GiftCastArt.Folder,ending ? "Sahur-screen-burst.png" : "Sahur-screen-bonk.png");
+            if (!File.Exists(path)) return null;
+            image = new Texture2D(2,2,TextureFormat.RGBA32,false);
+            image.LoadImage(File.ReadAllBytes(path),true);
+            if (ending) burstOverlay = image;
+            else bonkOverlay = image;
+        }
+        return image;
+    }
+    internal static void PrepareBuildingHit(){
+        LoadStars();
+        LoadImpact(false);
+    }
+    // Share the artwork without starting the gift's HUD shake or blur.
+    internal static void DrawBuildingHit(Camera view,Vector3 wall,Vector3 anchor,float elapsed){
+        if(!view || elapsed<0 || elapsed>=1.2f || Event.current.type!=EventType.Repaint)return;
+        var screen=view.WorldToScreenPoint(anchor);
+        if(screen.z<=0)return;
+        var origin=new Vector2(screen.x,Screen.height-screen.y);
+        var point=view.WorldToScreenPoint(wall);
+        if(point.z>0 && elapsed<.25f){
+            float size=Screen.height*.135f;
+            var box=new Rect(point.x-size*.5f,Screen.height-point.y-size*.5f,size,size);
+            var color=GUI.color;GUI.color=new Color(1,1,1,1-Mathf.InverseLerp(.16f,.25f,elapsed));
+            if(bonkOverlay)GUI.DrawTexture(box,bonkOverlay,ScaleMode.ScaleToFit);
+            SlingArt.Text(box,SlingArt.L(12),size*.19f);GUI.color=color;
+        }
+        if(!atlas)return;
+        float width=Mathf.Clamp(Screen.height*.28f,90,380),height=width*atlas.height/atlas.width;
+        int frame=Mathf.Min(35,Mathf.FloorToInt(elapsed*30));
+        var old=GUI.color;
+        GUI.color=new Color(1,1,1,1-Mathf.SmoothStep(0,1,Mathf.InverseLerp(.88f,1.2f,elapsed)));
+        GUI.DrawTextureWithTexCoords(new Rect(origin.x-width*.5f,origin.y-height,width,height),
+            atlas,new Rect(frame%6/6f,(5-frame/6)/6f,1f/6,1f/6));
+        GUI.color=old;
     }
 
     static void DrawScreenImpact(Vector2 origin,float age,bool ending)
     {
         float lifetime = ending ? .35f : .38f;
         if (age < 0f || age >= lifetime) return;
-        Texture2D image = ending ? burstOverlay : bonkOverlay;
-        if (!image)
-        {
-            string path = Path.Combine(GiftCastArt.Folder,ending ? "Sahur-screen-burst.png" : "Sahur-screen-bonk.png");
-            if (!File.Exists(path)) return;
-            image = new Texture2D(2,2,TextureFormat.RGBA32,false);
-            image.LoadImage(File.ReadAllBytes(path),true);
-            if (ending) burstOverlay = image;
-            else bonkOverlay = image;
-        }
+        var image=LoadImpact(ending);
+        if(!image)return;
         float reach = 1-Mathf.Pow(1-Mathf.Clamp01(age/(ending ? .12f : .19f)),3);
         float diagonal = Mathf.Sqrt(Screen.width*Screen.width+Screen.height*Screen.height);
         float span = Mathf.Lerp(Screen.height*.25f,diagonal*(ending ? 1.45f : .86f),reach);

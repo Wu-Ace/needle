@@ -1253,6 +1253,8 @@ namespace NeedleInAHaystack
 			}
 		}
 
+		internal Camera MenuVisibilityCamera { get; set; }
+
 		private void LateUpdate()
 		{
 			StormForest.Tick();
@@ -1267,7 +1269,7 @@ namespace NeedleInAHaystack
 			AnimateGrassFootprintFade(Time.unscaledDeltaTime);
 			using (NatureCullAndSubmitMarker.Auto())
 			{
-				Camera camera = Camera.main;
+				Camera camera = MenuVisibilityCamera ? MenuVisibilityCamera : Camera.main;
 				Camera camera2 = null;
 				if (FilmCameraController.TryGetEnvironmentVisibilityCamera(out var visibilityCamera))
 				{
@@ -2054,8 +2056,15 @@ namespace NeedleInAHaystack
                                 for (int slot = 4; slot < materials.Length; slot++)
                                     templates.Add(new RendererTemplate(new BatchKey(baubles, materials[slot], slot, ShadowCastingMode.Off, null, 0f, slot), placement));
                             }
-                            snow = RecoveryWinterTrees.TryCover(mesh, variant, ref sharedMaterials, out var covered);
+                            snow = RecoveryWinterNature.TryReplace(mesh, out var covered, ref sharedMaterials) ||
+                                RecoveryWinterTrees.TryCover(mesh, variant, ref sharedMaterials, out covered);
                             if (snow) mesh = covered;
+                        }
+                        else if (!grass && variant >= 0 &&
+                            RecoveryWinterNature.TryReplace(mesh, out var winterMesh, ref sharedMaterials))
+                        {
+                            mesh = winterMesh;
+                            snow = true;
                         }
                         Mesh mesh2 = null;
 						float screenHeight = 0f;
@@ -2356,7 +2365,8 @@ namespace NeedleInAHaystack
 			renderParams.camera = camera;
 			RenderParams rparams = renderParams;
             var sight=global::RecoveryPigSightlines.Active;
-            if(sight && sight.CutsNature(camera,bounds))
+            bool hideForAim=!RepresentsGrass && global::RecoverySling.CoversAim(camera,bounds);
+            if(hideForAim || (sight && sight.CutsNature(camera,bounds)))
             {
                 if(pigVisibleNature==null || pigVisibleNature.Length<count) pigVisibleNature=new Matrix4x4[count];
                 int visible=0;
@@ -2367,7 +2377,9 @@ namespace NeedleInAHaystack
                     var e=local.extents;
                     Vector3 x=matrix.MultiplyVector(Vector3.right*e.x), y=matrix.MultiplyVector(Vector3.up*e.y), z=matrix.MultiplyVector(Vector3.forward*e.z);
                     Vector3 extent=new Vector3(Mathf.Abs(x.x)+Mathf.Abs(y.x)+Mathf.Abs(z.x),Mathf.Abs(x.y)+Mathf.Abs(y.y)+Mathf.Abs(z.y),Mathf.Abs(x.z)+Mathf.Abs(y.z)+Mathf.Abs(z.z));
-                    if(!sight.CutsNature(camera,new Bounds(matrix.MultiplyPoint3x4(local.center),extent*2f)))pigVisibleNature[visible++]=matrix;
+                    var itemBounds=new Bounds(matrix.MultiplyPoint3x4(local.center),extent*2f);
+                    if(hideForAim && global::RecoverySling.CoversAim(camera,itemBounds))continue;
+                    if(!sight || !sight.CutsNature(camera,itemBounds))pigVisibleNature[visible++]=matrix;
                 }
                 matrices=pigVisibleNature;
                 count=visible;
@@ -2461,7 +2473,7 @@ namespace NeedleInAHaystack
 			HashSet<(GameObject, Matrix4x4)> removedPlacements = new HashSet<(GameObject, Matrix4x4)>();
 			HashSet<GameObject> removedPrefabs = new HashSet<GameObject>();
 			Dictionary<Mesh, List<Vector3>> dictionary = new Dictionary<Mesh, List<Vector3>>();
-			Dictionary<GameObject, RendererTemplate[]> dictionary2 = new Dictionary<GameObject, RendererTemplate[]>();
+			var dictionary2 = new Dictionary<(GameObject, int), RendererTemplate[]>();
 			int num = Mathf.Min(prefabs.Count, placements.Count);
 			for (int i = 0; i < num; i++)
 			{
@@ -2470,9 +2482,12 @@ namespace NeedleInAHaystack
 				{
 					continue;
 				}
-				if (!dictionary2.TryGetValue(gameObject, out var value))
+				int variant = RecoveryArt.Ready && RecoveryWinter.Applies(this.gameObject.scene)
+                    ? RecoveryWinterTrees.VariantAt(placements[i].GetColumn(3)) : -1;
+                var templateKey = (gameObject, variant);
+                if (!dictionary2.TryGetValue(templateKey, out var value))
 				{
-					dictionary2.Add(gameObject, value = BuildRendererTemplates(gameObject, grass: false));
+					dictionary2.Add(templateKey, value = BuildRendererTemplates(gameObject, grass: false, variant: variant));
 				}
 				removedPrefabs.Add(gameObject);
 				removedPlacements.Add((gameObject, placements[i]));

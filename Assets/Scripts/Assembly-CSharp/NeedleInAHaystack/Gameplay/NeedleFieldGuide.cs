@@ -71,7 +71,7 @@ namespace NeedleInAHaystack.Gameplay
 
             bool firstRound = album.finds.Count == 0 || album.finds[0] == prefix + int.MaxValue;
             var random = new System.Random(unchecked(seed * 397 ^ generation));
-            int quota = firstRound ? slots : random.Next(1, Math.Min(7, slots) + 1);
+            int quota = firstRound ? slots : random.Next(1, Math.Min(5, slots) + 1);
             // Shuffle new finds across pickup positions reproducibly after a reload.
             bool newSlot = false;
             for (int i = 0; i <= slot; i++)

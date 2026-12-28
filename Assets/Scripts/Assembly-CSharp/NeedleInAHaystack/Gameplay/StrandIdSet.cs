@@ -117,6 +117,8 @@ namespace NeedleInAHaystack.Gameplay
 
 		private int version;
 
+        internal int RemovalRevision { get; private set; }
+
 		internal int HighestAdded { get; private set; } = -1;
         public int Count { get; private set; }
 
@@ -197,6 +199,7 @@ namespace NeedleInAHaystack.Gameplay
 				words[num] &= ~num2;
 			}
 			Count--;
+            RemovalRevision++;
 			version++;
 			return true;
 		}
@@ -207,6 +210,7 @@ namespace NeedleInAHaystack.Gameplay
 			outside?.Clear();
 			Count = 0;
             HighestAdded = -1;
+            RemovalRevision++;
 			version++;
 		}
 

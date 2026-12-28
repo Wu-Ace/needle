@@ -23,7 +23,7 @@ internal sealed class RecoveryDrawPrize : MonoBehaviour
     const float ThrowDuration = .27f;
     float throwStarted = float.NegativeInfinity;
     bool throwPending;
-    Vector3 throwTarget;
+
 
     const float BombPrizeSeconds = 10f;
     const float TrainAimSeconds = 3f;
@@ -33,6 +33,31 @@ internal sealed class RecoveryDrawPrize : MonoBehaviour
     bool committed, hit, finished;
     Transform model, marker;
     Vector3 target, heading, lastTrain;
+    const int TrainTrailItemLimit = 52;
+    float nextTrailDistance;
+    int trailItems;
+
+    void ScatterTrailItems(Vector3 from, Vector3 to, float width)
+    {
+        Vector3 along = Vector3.ProjectOnPlane(to - from, Vector3.up);
+        float distance = along.magnitude;
+        if (distance < .001f) return;
+        along /= distance;
+        Vector3 across = Vector3.Cross(Vector3.up, along);
+        // Space by distance, so a slow frame does not leave a gap in the trail.
+        float spacing = Mathf.Max(.2f, (farm.DomeRadius + width) * 2f / TrainTrailItemLimit);
+        while (nextTrailDistance <= distance && trailItems < TrainTrailItemLimit)
+        {
+            float lane = ((trailItems * 7) % 11 - 5) * .12f;
+            Vector3 spot = from + along * nextTrailDistance + across * (lane * width);
+            spot.y = farm.ClearingSurface(spot) + .12f;
+            float yaw = Mathf.Atan2(across.x, across.z) * Mathf.Rad2Deg;
+            DigOddity.AreaLaunch(spot, yaw + (lane > 0 ? 180f : 0f), Mathf.Min(1.8f, width * .32f));
+            trailItems++;
+            nextTrailDistance += spacing;
+        }
+        nextTrailDistance -= distance;
+    }
     readonly System.Collections.Generic.Dictionary<int,int> trainFloors = new System.Collections.Generic.Dictionary<int,int>();
     int pending;
     Transform speedLines;
@@ -125,9 +150,9 @@ internal sealed class RecoveryDrawPrize : MonoBehaviour
         target = farm.GetPrizeBaleLanding();
         Vector3 towardWheel = Vector3.ProjectOnPlane(host.transform.position - target, Vector3.up).normalized;
         if (towardWheel.sqrMagnitude < .01f) towardWheel = Vector3.back;
-        baleCameraOffset = towardWheel * 9f + Vector3.Cross(Vector3.up, towardWheel) * 8f + Vector3.up * 8f;
+        baleCameraOffset = ClearBaleView(towardWheel * 9f + Vector3.Cross(Vector3.up, towardWheel) * 8f);
         baleGeneration = farm.GiftPileGeneration;
-        baleStarted = Time.unscaledTime;
+        baleStarted = Time.time;
         model = new GameObject("Giant prize bale").transform;
         model.SetParent(transform, false);
         var prefab = Resources.Load<GameObject>("machineremakes/CompostBale");
@@ -154,6 +179,40 @@ internal sealed class RecoveryDrawPrize : MonoBehaviour
         model.position = target + Vector3.up * (baleBottomOffset + BaleDropHeight);
     }
 
+    // Plan against the lowest point of the fall so the camera stays steady during descent.
+    Vector3 ClearBaleView(Vector3 preferred)
+    {
+        preferred.y = 0f;
+        Vector3 best = Vector3.up * 17f;
+        float bestCost = 24f;
+        for (int i = 0; i < 12; i++)
+        {
+            int turn = (i + 1) / 2;
+            Vector3 run = Quaternion.AngleAxis((i % 2 == 0 ? -30f : 30f) * turn, Vector3.up) * preferred;
+            Vector3 side = Vector3.Cross(Vector3.up, run.normalized);
+            float rise = 8f;
+            for (int step = 24; step >= 1 && rise < bestCost; step--)
+            {
+                float t = step / 24f;
+                Vector3 center = target + run * t;
+                // Cover the visible width of the bale as the sight lines converge at the lens.
+                Vector3 edge = side * (1.8f * (1f - t));
+                float top = Mathf.Max(farm.ClearingSurface(center), Mathf.Max(
+                    farm.ClearingSurface(center - edge), farm.ClearingSurface(center + edge)));
+                float obstruction = top - target.y;
+                if (obstruction > .05f)
+                    rise = Mathf.Max(rise, (obstruction + .35f) / t);
+                if (step == 24) rise = Mathf.Max(rise, obstruction + 2f);
+            }
+            float cost = rise + turn * .6f;
+            if (cost >= bestCost) continue;
+            best = run + Vector3.up * rise;
+            bestCost = cost;
+            if (rise <= 8f) break;
+        }
+        return best;
+    }
+
     void UpdateBaleDrop()
     {
         if (baleGeneration != farm.GiftPileGeneration)
@@ -163,7 +222,7 @@ internal sealed class RecoveryDrawPrize : MonoBehaviour
             return;
         }
 
-        float age = Time.unscaledTime - baleStarted;
+        float age = Time.time - baleStarted;
         if (!hit)
         {
             float progress = Mathf.Clamp01(age / BaleFallSeconds);
@@ -173,6 +232,9 @@ internal sealed class RecoveryDrawPrize : MonoBehaviour
             {
                 hit = true;
                 farm.LandPrizeBale(target);
+                target.y = farm.ClearingSurface(target);
+                if (Vector3.ProjectOnPlane(baleCameraOffset, Vector3.up).sqrMagnitude > .01f)
+                    baleCameraOffset = ClearBaleView(baleCameraOffset);
                 model.gameObject.SetActive(false);
             }
         }
@@ -196,13 +258,27 @@ internal sealed class RecoveryDrawPrize : MonoBehaviour
     }
     Vector3 Center=>farm.DomeCenterWorld;
     Vector3 Surface(Vector3 p){p.y=farm.ClearingSurface(p);return p;}
-    Vector3 Aim(){
-        var ray=new Ray(host.ServerEyePosition,host.ServerViewRotation*Vector3.forward);
-        Vector3 point=ray.GetPoint(Mathf.Clamp(Vector3.Dot(Center-ray.origin,ray.direction),3,60));
-        if(Physics.Raycast(ray,out var contact,80,-1,QueryTriggerInteraction.Ignore))point=contact.point;
-        var offset=Vector3.ProjectOnPlane(point-Center,Vector3.up);
-        return Surface(Center+Vector3.ClampMagnitude(offset,farm.DomeRadius));
+    const float ThrowGravity = 18f;
+    Vector3 ThrowVelocity(Vector3 origin){
+        Vector3 forward = Vector3.ProjectOnPlane(host.ServerViewRotation * Vector3.forward, Vector3.up);
+        if (forward.sqrMagnitude < .001f) forward = host.transform.forward;
+        float rise = 2f * Mathf.Max(0f, host.ServerEyePosition.y + .5f - origin.y);
+        return forward.normalized * 15f + Vector3.up * Mathf.Sqrt(2f * ThrowGravity * rise);
     }
+
+    // Sweep short segments so low frame rates cannot skip a steep hay face.
+    bool TraceThrow(Vector3 origin, Vector3 velocity, float start, float end, out Vector3 point){
+        point = origin;
+        int steps = Mathf.Max(1, Mathf.CeilToInt((end-start)*60f));
+        for(int i=1;i<=steps;i++){
+            float t = Mathf.Lerp(start,end,(float)i/steps);
+            point = origin + velocity*t - Vector3.up*(.5f*ThrowGravity*t*t);
+            float surface = farm.ClearingSurface(point);
+            if(point.y <= surface) return true;
+        }
+        return false;
+    }
+
     static readonly Mesh[] meshes=new Mesh[7];
     static readonly Material[][] paints=new Material[7][];
     internal static void Dress(Transform root,int id){
@@ -308,8 +384,8 @@ internal sealed class RecoveryDrawPrize : MonoBehaviour
                     model.rotation=Quaternion.RotateTowards(model.rotation,Quaternion.LookRotation(-offset),160*Time.deltaTime);
                 KeepAircraftAboveHay();
                 target=Surface(model.position+model.forward*2);
-            }else target=Aim();
-            marker.gameObject.SetActive(true);marker.position=target+Vector3.up*.15f;
+                marker.gameObject.SetActive(true);marker.position=target+Vector3.up*.15f;
+            }
             if (kind == 4)
                 model.gameObject.SetActive(throwPending || Time.time - throwStarted >= ThrowDuration);
             if(firing && age<BombPrizeSeconds && Time.time>=next){
@@ -319,7 +395,7 @@ internal sealed class RecoveryDrawPrize : MonoBehaviour
                 else if (!throwPending && Time.time - throwStarted >= ThrowDuration)
                 {
                     throwStarted = Time.time;
-                    throwTarget = target;
+
                     throwPending = true;
                 }
             }
@@ -327,7 +403,7 @@ internal sealed class RecoveryDrawPrize : MonoBehaviour
         }
         if(kind==2 && !committed){
             Vector3 forward = new Vector3(.94f,0,.34f).normalized;
-            trainStart = Center - forward * (farm.DomeRadius * 1.15f + 4f);
+            trainStart = Center - forward * (farm.DomeRadius * 1.5f + 8f + meshes[2].bounds.extents.magnitude * model.lossyScale.magnitude);
             if(TerrainSandService.TryGetTerrainHeight(trainStart,out float ground))trainStart.y=ground;
             heading = Quaternion.AngleAxis(22f*Mathf.Sin(Mathf.Min(age,TrainAimSeconds)*Mathf.PI),Vector3.up)*forward;
             model.SetPositionAndRotation(trainStart,Quaternion.LookRotation(heading));
@@ -349,7 +425,7 @@ internal sealed class RecoveryDrawPrize : MonoBehaviour
         float t=Time.time-launched;
         if(kind==2){
             float progress=Mathf.Clamp01(t/2.15f);
-            Vector3 p=trainStart+heading*((farm.DomeRadius*2.6f+19f)*progress);
+            Vector3 p=trainStart+heading*((Vector3.Distance(trainStart,Center)+farm.DomeRadius*1.45f+15f)*progress);
             model.position=p;
             speedLines.gameObject.SetActive(progress>0f && progress<1f);
             var bounds=meshes[2].bounds;
@@ -359,6 +435,7 @@ internal sealed class RecoveryDrawPrize : MonoBehaviour
                 int cleared=farm.SkimTrainTrailServer(lastTrain,front,radius,host.OwnerClientId,trainFloors);
                 if(cleared>0){
                     removed+=cleared;
+                    ScatterTrailItems(lastTrain, front, radius);
                     Scatter(front+Vector3.up*radius,radius,true);
                 }
                 lastTrain=front;
@@ -422,8 +499,21 @@ internal sealed class RecoveryDrawPrize : MonoBehaviour
             else dustBurst.Emit(part, 1);
         }
     }
+    NativeMolePlayer prizeActor;
     void LateUpdate()
     {
+        if (kind == 4 && host && model)
+        {
+            if (!prizeActor) prizeActor = host.GetComponentInChildren<NativeMolePlayer>(true);
+            var hand = prizeActor ? prizeActor.GiftHand : null;
+            if (hand)
+            {
+                GetBombThrowPose(host,out float swing,out float weight);
+                Vector3 center = hand.position + host.transform.forward * (.28f + swing * weight * .6f)
+                    + Vector3.up * (.12f + weight * .38f);
+                model.position = center - model.TransformVector(meshes[4].bounds.center);
+            }
+        }
         if (!model || !farm || !host || !farm.ClearingFarm || farm.IsVictory || farm.IsPileResetting ||
             !throwPending || Time.time - throwStarted < ThrowRelease)
             return;
@@ -432,7 +522,7 @@ internal sealed class RecoveryDrawPrize : MonoBehaviour
         throwPending = false;
         Vector3 origin = model.TransformPoint(meshes[4].bounds.center);
         model.gameObject.SetActive(false);
-        StartCoroutine(Bomb(origin, throwTarget));
+        StartCoroutine(Bomb(origin, origin));
     }
 
     internal static void GetBombThrowPose(PhysicsPlayerController player, out float swing, out float weight)
@@ -455,11 +545,25 @@ internal sealed class RecoveryDrawPrize : MonoBehaviour
         pending++;
         var ball=new GameObject("Prize bomb").transform;ball.SetParent(transform,false);Dress(ball,4);
         float t=0;
-        while(t<1){ball.position=Vector3.Lerp(from,to,t)+Vector3.up*(4*t*(1-t)*(kind==4?4:1));yield return null;t+=Time.deltaTime*1.6f;}
+        if(kind==4){
+            Vector3 velocity=ThrowVelocity(from);
+            ball.position=from;
+            while(t<2f){
+                yield return null;
+                float nextTime=Mathf.Min(2f,t+Time.deltaTime);
+                bool hit=TraceThrow(from,velocity,t,nextTime,out to);
+                ball.position=to;
+                if(hit) break;
+                t=nextTime;
+            }
+        }else{
+            while(t<1){ball.position=Vector3.Lerp(from,to,t)+Vector3.up*(4*t*(1-t));yield return null;t+=Time.deltaTime*1.6f;}
+        }
         float originalRadius=kind==1?3.2f:2.1f;
-        float clearRadius=originalRadius*.5f;
+        float clearRadius = kind == 4 ? 2f : originalRadius * .5f;
         float effectRadius=originalRadius*3f;
         int cleared=farm.RemoveHaySphereServer(to,clearRadius,host.OwnerClientId);
+        if (cleared > 0) DigOddity.OnBlastClear(to);
         removed+=cleared;
         if (kind == 4 && farm.IsServer)
             LivingExplosionDamage.ApplyFarmPrizeServer(farm.gameObject.scene, to, originalRadius);
@@ -530,8 +634,9 @@ internal sealed class RecoveryDrawPrize : MonoBehaviour
             Vector3 landing = prize.target;
             Vector3 shot = landing + prize.baleCameraOffset;
             shot.y = Mathf.Max(shot.y, prize.Surface(shot).y + 2f);
-            Vector3 subject = Vector3.Lerp(landing + Vector3.up, prize.model.position, .65f);
-            view.SetPositionAndRotation(shot, Quaternion.LookRotation(subject - shot));
+            Vector3 subject = prize.hit ? landing : Vector3.Lerp(landing + Vector3.up, prize.model.position, .65f);
+            Vector3 up = shot.x == landing.x && shot.z == landing.z ? Vector3.forward : Vector3.up;
+            view.SetPositionAndRotation(shot, Quaternion.LookRotation(subject - shot, up));
             return true;
         }
         if (!prize.model.gameObject.activeSelf && !(prize.kind == 2 && prize.committed)) return false;
@@ -565,12 +670,20 @@ internal sealed class RecoveryDrawPrize : MonoBehaviour
             Vector3 front=Vector3.back;
             if(prize.kind==2){
                 if(beat<.85f)eye=focus+(front*3.8f+prize.heading*5+Vector3.up*.7f)*scale;
-                else if(beat<2.2f)eye=focus+(front*9-prize.heading*2+Vector3.up*4)*scale;
+                else if(beat<2.15f)eye=focus+(front*9-prize.heading*2+Vector3.up*4)*scale;
                 else {
-                    float reveal=Mathf.SmoothStep(0f,1f,Mathf.InverseLerp(2.2f,2.85f,beat));
-                    focus=Vector3.Lerp(focus,prize.Center,reveal);
+                    float reveal=Mathf.SmoothStep(0f,1f,Mathf.InverseLerp(2.15f,2.65f,beat));
+                    float alongTrack = Vector3.Dot(prize.Center - prize.trainStart, prize.heading);
+                    Vector3 trailMidpoint = prize.trainStart + prize.heading * alongTrack;
+                    trailMidpoint = prize.Surface(trailMidpoint);
+                    focus=Vector3.Lerp(focus,trailMidpoint,reveal);
                     Vector3 chase=(front*9-prize.heading*2+Vector3.up*4)*scale;
-                    Vector3 overview=(side*.85f-prize.heading*.95f+Vector3.up*1.65f)*prize.farm.DomeRadius;
+                    float exitOffset = prize.farm.DomeRadius + 4f;
+                    float cameraDistance = Mathf.Sqrt(exitOffset * exitOffset + 3.5f * 3.5f);
+                    float pitch = 15f * Mathf.Deg2Rad;
+                    float cameraRise = cameraDistance * Mathf.Sin(pitch);
+                    float cameraRun = cameraDistance * Mathf.Cos(pitch);
+                    Vector3 overview = prize.heading * cameraRun + Vector3.up * cameraRise;
                     eye=focus+Vector3.Lerp(chase,overview,reveal);
                 }
             }else{

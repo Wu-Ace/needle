@@ -1,0 +1,6 @@
+Slingshot by justincrazyeyes
+https://sketchfab.com/3d-models/slingshot-7c00a1667b2c4413b4dcb24500f05892
+Creative Commons Attribution (CC BY)
+https://creativecommons.org/licenses/by/4.0/
+Changes: used the frame as a scaled game prop with deformation of the original blue band and pouch and a Unity material.
+

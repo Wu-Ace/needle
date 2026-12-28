@@ -21,7 +21,6 @@ public sealed class RecoveryViewerGifts : MonoBehaviour
         private RecoveryGiftLeaderboard.Round leaderboardRound;
         private RecoveryViewerGifts portraits;
         internal bool CountsForLeaderboard;
-        internal Texture LeaderboardAvatar => portraits ? portraits.Portrait(this) : null;
         public long Added
         {
             get => added;
@@ -51,19 +50,23 @@ public sealed class RecoveryViewerGifts : MonoBehaviour
         private void Credit(ref long credited, long value, bool addition)
         {
             if (value <= credited || leaderboardRound == null) return;
-            leaderboardRound.Record(this, addition, value - credited);
+            leaderboardRound.Record(this, portraits, addition, value - credited);
             credited = value;
         }
 
-        internal void TrackLeaderboardMeasurement(bool addition, Func<long> sample, long target)
+        internal bool ProgressSampledByRound;
+        internal void TrackLeaderboardMeasurement(bool addition, Func<long> sample, long target, Func<bool> stillActive)
         {
-            leaderboardRound?.TrackMeasurement(() =>
+            ProgressSampledByRound = leaderboardRound?.TrackMeasurement(final =>
             {
                 long measured = sample();
                 if (addition) Added = Math.Max(Added, measured);
                 else Removed = Math.Max(Removed, measured);
-                return measured >= target;
-            });
+                if (!final && measured < target && stillActive()) return false;
+                ProgressSampledByRound = false;
+                if (ReferenceEquals(JobProgress, sample)) JobProgress = null;
+                return true;
+            }) == true;
         }
         internal long ShownAdded;
         public Transform Model;
@@ -92,6 +95,7 @@ public sealed class RecoveryViewerGifts : MonoBehaviour
     }
     sealed class Notice { public string Key, Text; public Sender Sender; public float Until; public Transform Anchor; public float Lift; public Vector3? PopupPosition; public RecoveryHayCourier Courier; public int ComboCount; public Vector2? PlaneCardPosition; public bool PlaneCardOnLeft; }
     readonly List<Rect> cardPositions=new List<Rect>();
+    readonly HashSet<string> visibleYeetViewers = new HashSet<string>();
     readonly List<Notice> notices=new List<Notice>();
     readonly Dictionary<string,Texture2D> portraits=new Dictionary<string,Texture2D>();
     readonly HashSet<string> loading=new HashSet<string>();
@@ -111,9 +115,9 @@ public sealed class RecoveryViewerGifts : MonoBehaviour
     internal bool UsesNoticeTimer(string key) =>
         key is not ("StrawSahur" or "HayRain" or "Jail" or "RapidSweep" or "HayVacuum" or
                     "HarvestFlamethrower" or "HayRover" or "PigParade" or "MeteorLasso" or "StrawAscension" or "Tornado")
-        && notices.Exists(n => n.Key == key && n.Until > Time.unscaledTime);
+        && notices.Exists(n => n.Key == key && n.Until > Time.time);
     internal bool HasRunningActors => actors.Count > 0;
-    internal bool HasNativeEffectInProgress => notices.Exists(n => n.Until > Time.unscaledTime &&
+    internal bool HasNativeEffectInProgress => notices.Exists(n => n.Until > Time.time &&
         n.Key is "Yeet" or "HotPotato" or "WhiteHole" or "BlackHole" or "PillTrip" or "BeeSwarm" or "Jail" or "ShrinkStreamer" or "HayCourier" or "Harvest" or "StreamerClones");
     public int ActiveActors=>actors.Count;
     public int PendingEntities=>pending.Count;
@@ -136,7 +140,7 @@ public sealed class RecoveryViewerGifts : MonoBehaviour
     public void Present(string key,Sender sender,float seconds,Transform anchor,string text=null,float lift=1.6f,int comboCount=1)
     {
         notices.RemoveAll(n=>n.Key==key && (n.Sender==sender || key==RecoveryHayBlower.GiftName && anchor && n.Anchor==anchor || key=="Tornado" && n.Sender.Id==sender.Id && n.Sender.Event==sender.Event));
-        notices.Add(new Notice {Key=key,Sender=sender,Until=Time.unscaledTime+Mathf.Max(5,seconds),Anchor=anchor,
+        notices.Add(new Notice {Key=key,Sender=sender,Until=Time.time+Mathf.Max(5,seconds),Anchor=anchor,
             Lift=lift,Text=text??DisplayName(key),ComboCount=comboCount,
             Courier=key==RecoveryHayCourier.GiftName && anchor ? anchor.GetComponentInParent<RecoveryHayCourier>() : null});
         FetchPortrait(sender.Avatar);
@@ -164,7 +168,7 @@ public sealed class RecoveryViewerGifts : MonoBehaviour
     {
         lastDirector=director;
         // Finite actor count; additional accepted sends wait and retain their sender.
-        int count=key=="PigParade"?3:1;
+        int count=1;
         long snapshot=director.RemainingPileHay;
         int budget=key=="PigParade"?0:(int)Math.Min(key=="HayRover"?180000:20000,
             Math.Floor(snapshot*(key=="HayRover"?.24:.20)));
@@ -176,7 +180,7 @@ public sealed class RecoveryViewerGifts : MonoBehaviour
     {
         if(!director||director!=HaystackDirector.ActiveLocalDirector)return;
         var group=new RecoveryViewerGiftGroup {Owner=this,Sender=sender,Key=key,Director=director,
-            Started=Time.unscaledTime+RecoveryGiftSpawnSmoke.LeadTime,Until=Time.unscaledTime+(key=="PigParade"?15f:key=="HayRover"?10f:33f)+RecoveryGiftSpawnSmoke.LeadTime,Quota=budget,Remaining=count};
+            Started=Time.time+RecoveryGiftSpawnSmoke.LeadTime,Until=Time.time+(key=="PigParade"?15f:key=="HayRover"?10f:33f)+RecoveryGiftSpawnSmoke.LeadTime,Quota=budget,Remaining=count};
         Vector3 direction=Vector3.back;
         if(PlayerSpawnPoint.TryGetPose(0,director.gameObject.scene,out var spawn))direction=Vector3.ProjectOnPlane(spawn.position-director.DomeCenterWorld,Vector3.up).normalized;
         group.Angle=Mathf.Atan2(direction.z,direction.x)+actors.Count*.20f;
@@ -187,8 +191,6 @@ public sealed class RecoveryViewerGifts : MonoBehaviour
             var actor=go.AddComponent<RecoveryViewerGiftActor>();actors.Add(actor);actor.Build(group,i);
             if(count>1)(sender.Models??=new List<Transform>()).Add(go.transform.Find("Supplier model"));
         }
-        if (group.Leader && key == "PigParade")
-            group.Until = Mathf.Max(group.Until, Time.unscaledTime + RecoveryGiftSound.StartShark(group.Leader.position) + .1f);
         if (group.Leader && key == "HayRover")
             RecoveryGiftSound.Play("rover", group.Leader.position, group.Leader, .57f);
         var badgeAnchor = group.Leader;
@@ -227,11 +229,11 @@ public sealed class RecoveryViewerGifts : MonoBehaviour
             var sender=notice.Sender;
             if (notice.Key == "StrawSahur" && notice.ComboCount == 100 &&
                 notice.Anchor && notice.Anchor.gameObject.activeInHierarchy)
-                notice.Until = Mathf.Max(notice.Until, Time.unscaledTime + 1.25f);
+                notice.Until = Mathf.Max(notice.Until, Time.time + 1.25f);
             if(notice.Anchor && notice.Anchor.gameObject.activeInHierarchy &&
                 (notice.Key is RecoveryHayVacuum.GiftName or RecoveryHayBlower.GiftName or RecoveryHayCourier.GiftName or "HaystackDrop" or RecoveryHarvestGift.GiftName or RecoveryMeteorLasso.GiftName))
-                notice.Until=Mathf.Max(notice.Until,Time.unscaledTime+2);
-            if(sender.JobProgress!=null)
+                notice.Until=Mathf.Max(notice.Until,Time.time+2);
+            if(sender.JobProgress!=null && !sender.ProgressSampledByRound)
             {
                 long done=sender.JobProgress();
                 if(notice.Key=="WhiteHole" || notice.Key=="HayRain")sender.Added=done;
@@ -239,11 +241,11 @@ public sealed class RecoveryViewerGifts : MonoBehaviour
             }
             if (!AboveGrassChanges(notice)) ShowAddedHay(notice);
             if (IsHotPotatoCombo(notice) && notice.Anchor)
-                notice.Until = Mathf.Max(notice.Until, Time.unscaledTime + .2f);
+                notice.Until = Mathf.Max(notice.Until, Time.time + .2f);
             if(sender.Waiting || sender.Model && sender.Model.gameObject.activeInHierarchy && (sender.JobProgress!=null || notice.Key is "Airstrike" or "HotPotato"))
-                notice.Until=Mathf.Max(notice.Until,Time.unscaledTime+2);
+                notice.Until=Mathf.Max(notice.Until,Time.time+2);
         }
-        notices.RemoveAll(n=>Time.unscaledTime>=n.Until);
+        notices.RemoveAll(n=>Time.time>=n.Until);
     }
     static void ShowAddedHay(Notice notice)
     {
@@ -279,10 +281,13 @@ public sealed class RecoveryViewerGifts : MonoBehaviour
             pixels[y*40+x]=dx*dx+dy*dy>380?Color.clear:head||shoulders?new Color(.99f,.90f,.69f):new Color(.37f,.26f,.15f);}
         fallback.SetPixels(pixels);fallback.Apply();
     }
+    const int PortraitLimit = 64;
     internal void FetchPortrait(string url)
     {
-        if(loading.Contains(url)||portraits.ContainsKey(url))return;
+        if(string.IsNullOrEmpty(url)||loading.Contains(url)||portraits.ContainsKey(url))return;
         if(!Uri.TryCreate(url,UriKind.Absolute,out var uri)||uri.Scheme!="https")return;
+        // Prefer recent cards under network pressure. This queue contains only image URLs.
+        if (pendingPortraits.Count >= PortraitLimit) loading.Remove(pendingPortraits.Dequeue());
         loading.Add(url);
         pendingPortraits.Enqueue(url);
     }
@@ -305,7 +310,7 @@ public sealed class RecoveryViewerGifts : MonoBehaviour
             long pixels = (long)texture.width * texture.height;
             foreach (var cached in portraits.Values)
                 if (cached) pixels += (long)cached.width * cached.height;
-            while(portraits.Count>=64 || pixels > pixelBudget)
+            while(portraits.Count>=PortraitLimit || pixels > pixelBudget)
             {
                 string victim=null;
                 foreach(var entry in portraits)
@@ -326,7 +331,8 @@ public sealed class RecoveryViewerGifts : MonoBehaviour
             loading.Remove(url);
         }
     }
-    public Texture Portrait(Sender sender)=>portraits.TryGetValue(sender.Avatar,out var tex)&&tex?tex:fallback;
+    public Texture Portrait(Sender sender)=>PortraitForUrl(sender.Avatar);
+    internal Texture PortraitForUrl(string url)=>url != null && portraits.TryGetValue(url,out var tex)&&tex?tex:fallback;
     internal Texture DownloadedPortrait(Sender sender)=>portraits.TryGetValue(sender.Avatar,out var tex)?tex:null;
     void Styles()
     {
@@ -419,7 +425,7 @@ public sealed class RecoveryViewerGifts : MonoBehaviour
         departureTitle=idle?"NO WORKERS ON DUTY":"WORKER CLOCKED OFF";
         departureDetail=message;
         departureColor=idle?new Color(.9f,.73f,.35f):new Color(1f,.44f,.19f);
-        departureUntil=Time.unscaledTime+3.5f;
+        departureUntil=Time.time+3.5f;
     }
     Texture2D cloneCardBackground;
     GUIContent cloneName,cloneCaption;
@@ -483,7 +489,7 @@ public sealed class RecoveryViewerGifts : MonoBehaviour
     }
     void DrawWorkerDeparture(float width,float height)
     {
-        float remaining=departureUntil-Time.unscaledTime;
+        float remaining=departureUntil-Time.time;
         if(remaining<=0 || departureTitle==null)return;
         if(departureHeading==null)
         {
@@ -589,7 +595,7 @@ public sealed class RecoveryViewerGifts : MonoBehaviour
         GUI.matrix = matrix;
         return new Rect(boxCenter.x-w*.5f, boxCenter.y-h*.5f, w, h);
     }
-    bool DrawViewportCard(Notice notice, Vector2 point, float width, float height, bool clustered, bool centered = false)
+    bool DrawViewportCard(Notice notice, Vector2 point, float width, float height, bool clustered, bool centered = false, bool fixedPosition = false)
     {
         float cardWidth=CardWidth(notice, Mathf.Min(width - 32, 390));
         float cardHeight=CardHeight(notice,cardWidth);
@@ -600,6 +606,13 @@ public sealed class RecoveryViewerGifts : MonoBehaviour
         float y = (safe.yMax - point.y * Screen.height) * unitsPerPixel;
         var rect = new Rect(centered ? (width-cardWidth)*.5f : Mathf.Clamp(x+8,16,width-cardWidth-16),
             Mathf.Clamp(y-cardHeight,165,height-cardHeight-20),cardWidth,cardHeight);
+        if (fixedPosition)
+        {
+            cardPositions.Add(rect);
+            Card(rect, notice.Sender, GiftCaption(notice));
+            return true;
+        }
+
         float preferred=rect.y;
         for(int step=0;step<=cardPositions.Count*2;step++)
         {
@@ -666,7 +679,7 @@ public sealed class RecoveryViewerGifts : MonoBehaviour
     }
 
     GUIStyle senderName, senderGift;
-    internal void DrawCommentSenders(float y)
+    internal void DrawCommentSenders(float y, string film = null)
     {
         Styles();
         senderName ??= new GUIStyle(label) { fontSize = 26, wordWrap = false, clipping = TextClipping.Clip };
@@ -680,10 +693,10 @@ public sealed class RecoveryViewerGifts : MonoBehaviour
         senderGift.font = small.font;
         var original = GUI.color;
         float firstY = y, x = 0;
-        for (int i = notices.Count - 1; i >= 0; i--)
+        for (int i = film == null ? notices.Count - 1 : 0; i >= 0; i--)
         {
-            var n = notices[i];
-            if (!UsesCommentRow(n)) continue;
+            var n = film == null ? notices[i] : filmSenders[film];
+            if (film == null && !UsesCommentRow(n)) continue;
             if (GUIUtility.GUIToScreenPoint(new Vector2(x,y+56)).y > Screen.height - 4)
             {
                 x += 331;
@@ -742,9 +755,31 @@ public sealed class RecoveryViewerGifts : MonoBehaviour
         ideal.position = (best-new Vector2(safe.xMin,top))/scale;
         return ideal;
     }
+    readonly Dictionary<string, Notice> filmSenders = new Dictionary<string, Notice>();
+    internal void RememberFilmSender(string key, Sender sender)
+    {
+        if (sender == null || !(key is "Tornado" or "Airstrike" or "HayRain" or "HayEngraving" or RecoveryStrawAscension.GiftName or RecoveryMeteorLasso.GiftName)) return;
+        filmSenders[key] = new Notice { Key=key, Sender=sender, Text=DisplayName(key) };
+        FetchPortrait(sender.Avatar);
+    }
+
     void OnGUI()
     {
-        if(RecoveryMeteorLasso.CoversHud || RecoveryStrawAscension.CoversHud || RecoveryHayEngraving.CoversHud || AirstrikeIntro.CoversHud || (TornadoGiftFilm.CoversHud || SharkPaperRelay.CoversHud))return;
+        string film = RecoveryMeteorLasso.CoversHud ? RecoveryMeteorLasso.GiftName :
+            RecoveryStrawAscension.HudOpacity < 1 ? RecoveryStrawAscension.GiftName :
+            RecoveryHayEngraving.CoversHud ? "HayEngraving" : AirstrikeIntro.CoversHud ? "Airstrike" :
+            TornadoGiftFilm.CoversHud ? "Tornado" :
+            HayRainIntro.CoversHud ? "HayRain" : null;
+        if (film != null)
+        {
+            if (Event.current.type == EventType.Repaint && filmSenders.TryGetValue(film,out var notice))
+            {
+                var saved = GUI.matrix; int oldDepth=GUI.depth; GUI.depth=-32768;
+                RecoveryGiftPanel.DrawFilmSender(this,film);
+                GUI.matrix = saved; GUI.depth=oldDepth;
+            }
+            return;
+        }
         using var spotlightFade = new RecoveryStrawAscension.HudFadeScope(GUI.color);
         using var sahurUi = SahurImpactFeedback.OffsetGui();
         if(Event.current.type!=EventType.Repaint)return;
@@ -772,14 +807,15 @@ public sealed class RecoveryViewerGifts : MonoBehaviour
         var camera=Camera.main;
         float meteorBottom=0;
         float senderTop = 130f;
+        visibleYeetViewers.Clear();
         for(int i=notices.Count-1;i>=0;i--)
         {
             var n=notices[i];
             bool sahurFinisher = n.Key == "StrawSahur" && n.ComboCount == 100;
             if (n.Key == "StrawSahur" && n.ComboCount > 1 && !sahurFinisher) continue;
-                if (n.Key == RecoveryRapidSweep.GiftName && n.Sender.RapidDeadline > Time.unscaledTime)
+                if (n.Key == RecoveryRapidSweep.GiftName && n.Sender.RapidDeadline > Time.time)
                 {
-                    int seconds = Mathf.CeilToInt(n.Sender.RapidDeadline - Time.unscaledTime);
+                    int seconds = Mathf.CeilToInt(n.Sender.RapidDeadline - Time.time);
                     rapidPrompt ??= new GUIStyle(label) { alignment = TextAnchor.MiddleCenter };
                     GUI.Box(new Rect(width * .5f - 300, height*.68f, 600, 78), GUIContent.none);
                     GUI.Label(new Rect(width * .5f - 300, height*.68f, 600, 36),
@@ -815,7 +851,7 @@ public sealed class RecoveryViewerGifts : MonoBehaviour
                     float left = n.PlaneCardOnLeft ? x-separation-w : x+separation;
                     var target = new Vector2(Mathf.Clamp(left,8,width-w-8), Mathf.Clamp(y-h*.5f,8,height-h-8));
                     var point = n.PlaneCardPosition.HasValue
-                        ? Vector2.Lerp(n.PlaneCardPosition.Value, target, 1f - Mathf.Exp(-18f * Time.unscaledDeltaTime))
+                        ? Vector2.Lerp(n.PlaneCardPosition.Value, target, 1f - Mathf.Exp(-18f * Time.deltaTime))
                         : target;
                     n.PlaneCardPosition = point;
                     var rect = new Rect(point.x, point.y, w, h);
@@ -828,6 +864,22 @@ public sealed class RecoveryViewerGifts : MonoBehaviour
                     DrawViewportCard(n, new Vector2(.5f, .25f), width, height, false, centered: true);
                 }
                 GUI.matrix = previousCardMatrix;
+                continue;
+            }
+            if (n.Key == "PigParade" && n.Anchor)
+            {
+                if (camera && TryProject(n.Anchor.position + Vector3.up * .6f, camera, out var tank, true))
+                {
+                    float w = CardWidth(n, Mathf.Min(width-32,390));
+                    float h = CardHeight(n,w);
+                    float x = (tank.x * Screen.width - safe.xMin) / scale;
+                    float y = (safe.yMax - tank.y * Screen.height) / scale;
+                    float gap = width * .06f;
+                    float side = x + gap + w <= width-8 ? x + gap : x-gap-w;
+                    var badge = new Rect(Mathf.Clamp(side,8,width-w-8),Mathf.Clamp(y-h*.5f,8,height-h-8),w,h);
+                    Card(badge,n.Sender,GiftCaption(n));
+                    cardPositions.Add(badge);
+                }
                 continue;
             }
             bool overheadBadge = (n.Key == "HayRover" || n.Key == RecoveryHayCourier.GiftName || n.Key == RecoveryHayBlower.GiftName) && n.Text == DisplayName(n.Key);
@@ -870,6 +922,12 @@ public sealed class RecoveryViewerGifts : MonoBehaviour
             if (n.Key == "Airstrike" && camera && n.Text == DisplayName(n.Key)) {
                 DrawAirstrike(n, camera, width, height);
                 continue;
+            }
+            // Keep individual notices alive for queued flights, drawing only the newest per viewer.
+            if (n.Key == "Yeet")
+            {
+                string viewer = string.IsNullOrWhiteSpace(n.Sender.Id) ? n.Sender.Name : n.Sender.Id;
+                if (!string.IsNullOrWhiteSpace(viewer) && !visibleYeetViewers.Add(viewer)) continue;
             }
             bool belowRecords = sahurFinisher || IsHotPotatoCombo(n) || n.Key is "Yeet" or "PigParade" or "BeeSwarm" or RecoveryHayVacuum.GiftName;
             if (belowRecords || n.Key != "StrawSahur" && AboveGrassChanges(n)) {
@@ -919,10 +977,17 @@ public sealed class RecoveryViewerGifts : MonoBehaviour
                 continue;
             }
 
-            if (n.Key is "Jail" or RecoveryRapidSweep.GiftName)
+            if (n.Key == "Jail")
             {
-                // Keep these sender cards in front even when their world anchors leave the visible view.
-                DrawViewportCard(n, new Vector2(n.Key=="Jail" ? .67f : .5f, .64f), width, height, false, centered: n.Key!="Jail");
+                var otherCardsMatrix = GUI.matrix;
+                GUI.matrix = screenMatrix;
+                try { DrawViewportCard(n, new Vector2(.67f, .64f), width, height, false, fixedPosition: true); }
+                finally { GUI.matrix = otherCardsMatrix; }
+                continue;
+            }
+            if (n.Key == RecoveryRapidSweep.GiftName)
+            {
+                DrawViewportCard(n, new Vector2(.5f, .64f), width, height, false, centered: true);
                 continue;
             }
             if(n.Sender.Model)n.Anchor=n.Sender.Model;
@@ -1009,7 +1074,7 @@ public sealed class RecoveryViewerGiftGroup
         if (pigClockFrame == Time.frameCount) return;
         pigClockFrame = Time.frameCount;
         // A frame stall must not consume the player's dodge window.
-        PigElapsed += Mathf.Min(Time.unscaledDeltaTime, .05f);
+        PigElapsed += Mathf.Min(Time.deltaTime, .05f);
     }
 }
 
@@ -1032,7 +1097,9 @@ public sealed class RecoveryViewerGiftActor : MonoBehaviour
         OrbitYaw = Mathf.Repeat(OrbitYaw + look.x + 180f,360f) - 180f;
         OrbitPitch = Mathf.Clamp(OrbitPitch + look.y,-8f,55f);
     }
-    internal static bool Boosting => DrivenRover && DrivenRover.pigTarget && DrivenRover.pigTarget.ToyBoost;
+    internal float TankSizeFactor { get; private set; } = 1f;
+    internal static bool IsTankDriver(PhysicsPlayerController player) => DrivenRover && DrivenRover.Group.Key == "PigParade" && DrivenRover.SeatFor(player);
+    internal static bool Boosting => DrivenRover && DrivenRover.Group.Key=="HayRover" && DrivenRover.pigTarget && DrivenRover.pigTarget.ToyBoost;
     internal Transform SeatFor(PhysicsPlayerController player) => player == pigTarget && !ended && !player.IsRagdollActive ? seat : null;
     Transform seat;
     PlayerVitals sharkTargetVitals;
@@ -1062,7 +1129,44 @@ public sealed class RecoveryViewerGiftActor : MonoBehaviour
         {
             var root=new GameObject("Supplier model").transform;
             root.SetParent(transform,false);
-            GiftCastArt.Model("Shark",root);
+            var model=Resources.Load<GameObject>("DriveTank/Models/armor_tank_mbt/armor_tank_mbt_lod1");
+            if(!model)model=RecoveryTankGun.LoadBundle();
+            var owner=Unity.Netcode.NetworkManager.Singleton?.LocalClient?.PlayerObject;
+            pigTarget=owner?owner.GetComponent<PhysicsPlayerController>():null;
+            if(!model || !pigTarget){Debug.LogError("Tank gift missing model or driver");Finish();return;}
+            var body=Instantiate(model,root,false);
+            body.transform.localScale*=.64f;
+            var parts = body.GetComponentsInChildren<MeshRenderer>();
+            if (parts.Length > 0 && group.Director.DomeRadius > 0f)
+            {
+                var bounds = parts[0].bounds;
+                foreach (var part in parts) bounds.Encapsulate(part.bounds);
+                float span = Mathf.Max(bounds.size.x, bounds.size.z);
+                if (span > .001f)
+                {
+                    TankSizeFactor = (2f * group.Director.DomeRadius / span) / 3f;
+                    body.transform.localScale *= TankSizeFactor;
+                }
+            }
+            seat=new GameObject("Driver seat").transform;seat.SetParent(transform,false);
+            seat.localPosition=Vector3.up*.52f-BenchPolicy.HipJointLocal(1);
+            DrivenRover=this; OrbitYaw=0;OrbitPitch=6;
+            transform.SetPositionAndRotation(pigTarget.transform.position,pigTarget.transform.rotation);
+            var cannon=gameObject.AddComponent<RecoveryTankGun>(); cannon.Init(body.transform);
+            var center = group.Director.DomeCenterWorld;
+            var outward = Vector3.ProjectOnPlane(pigTarget.transform.position-center,Vector3.up);
+            float currentDistance = outward.magnitude;
+            if (currentDistance < .01f) outward = Vector3.ProjectOnPlane(-pigTarget.transform.forward,Vector3.up);
+            outward.Normalize();
+            float clearance = Mathf.Max(6f,group.Director.DomeRadius*.35f);
+            float range = Mathf.Max(currentDistance,group.Director.DomeRadius + cannon.MuzzleReach + clearance + .25f);
+            var stand = center + outward*range;
+            stand.y = PigGround(stand) + .12f;
+            float heading = Quaternion.LookRotation(-outward,Vector3.up).eulerAngles.y;
+            pigTarget.ServerCommandTeleport(stand,heading);
+            Move(0f);
+            cannon.Conceal(pigTarget.transform);
+            return;
         }
         else RecoveryGiftSupplierModels.Load(group.Key,transform,materials,index);
         // Supplier geometry has baked vertex positions. Recenter each moving part
@@ -1218,7 +1322,7 @@ public sealed class RecoveryViewerGiftActor : MonoBehaviour
             float surfaceY = d.DomeCenterWorld.y + d.DomeHeight * Mathf.Sqrt(1 - radialFraction * radialFraction);
             point.y = surfaceY + 5.5f + Mathf.Sin(elapsed * 2) * .18f;
         }
-        else if (Group.Key == "HayRover")
+        else if (Group.Key == "HayRover" || Group.Key == "PigParade")
         {
             if (pigTarget && !pigTarget.IsRagdollActive)
             {
@@ -1271,12 +1375,16 @@ public sealed class RecoveryViewerGiftActor : MonoBehaviour
     {
         var d=Group?.Director;
         if(!d||!d.IsSpawned||d!=HaystackDirector.ActiveLocalDirector||d.IsPileResetting||d.IsVictory){Finish();return;}
-        float now=Time.unscaledTime,elapsed=now-Group.Started;
+        float now=Time.time,elapsed=now-Group.Started;
+        if(Group.Key=="PigParade"){
+            if(!pigTarget || !pigTarget.IsSpawned || pigTarget.IsRagdollActive || now>=Group.Until){Finish();return;}
+            Move(elapsed);return;
+        }
         bool canExpire = Group.Key != "PigParade" || Group.SharkTackles >= 3;
         if((now>=Group.Until && canExpire)||(Group.Key=="HayDrone"&&Group.Collected>=Group.Quota&&elapsed>=3)){Finish(withSmoke: Group.Key!="PigParade" || (pigModel && pigModel.gameObject.activeSelf));return;}
         if(elapsed<0) return;
         if(Group.Key!="PigParade") Move(elapsed);
-        foreach(var rotor in rotors)if(rotor)rotor.Rotate(Group.Key=="HayDrone"?Vector3.up:Vector3.right,Time.unscaledDeltaTime*(Group.Key=="HayDrone"?1200:180),Space.Self);
+        foreach(var rotor in rotors)if(rotor)rotor.Rotate(Group.Key=="HayDrone"?Vector3.up:Vector3.right,Time.deltaTime*(Group.Key=="HayDrone"?1200:180),Space.Self);
         if(Group.Key=="PigParade")
         {
             var player=pigTarget;
@@ -1337,7 +1445,7 @@ public sealed class SharkImpactArt : MonoBehaviour
         art.ragdoll = victim.GetComponent<CrewRagdoll>();
         art.impact = point;
         art.power = .95f + .25f*hit;
-        art.born = Time.unscaledTime;
+        art.born = Time.time;
         var shader = Shader.Find("Sprites/Default");
         if (!shader) { Destroy(art.gameObject); return; }
         art.ink = new Material(shader);
@@ -1371,7 +1479,7 @@ public sealed class SharkImpactArt : MonoBehaviour
 
     void LateUpdate()
     {
-        float age = Time.unscaledTime-born;
+        float age = Time.time-born;
         if (!target || age >= 1.9f) { Destroy(gameObject); return; }
         var cam = Camera.main;
         if (!cam || !ink) return;

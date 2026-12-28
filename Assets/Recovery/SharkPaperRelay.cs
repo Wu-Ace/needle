@@ -43,7 +43,7 @@ public sealed class SharkPaperRelay : MonoBehaviour
     void Begin(){
         cam=player.ViewCamera;
         var native=player.GetComponentInChildren<NativeMolePlayer>(true);
-        skin=native ? native.GetComponent<SkinnedMeshRenderer>() : null;
+        skin=native ? native.GiftSkin : null;
         if(!cam||!skin){Done=true;return;}
         var d=crew[0].Group.Director;
         back=Vector3.ProjectOnPlane(player.transform.position-d.DomeCenterWorld,Vector3.up).normalized;
@@ -69,13 +69,24 @@ public sealed class SharkPaperRelay : MonoBehaviour
         groundLevel=center.y;
         Debug.Log("[SharkRelay] Stage clear="+d.OutsideHayFootprints(center,clearance));
         mole=new GameObject("Paper mole").transform;
-        mesh=Instantiate(skin.sharedMesh);mesh.MarkDynamic();
+        bool samurai=native.WearingSamurai;
+        mesh=Instantiate(skin.sharedMesh);
+        if(samurai){
+            skin.BakeMesh(mesh);
+            var points=mesh.vertices;
+            var rotation=Quaternion.Inverse(player.transform.rotation)*skin.transform.rotation;
+            for(int i=0;i<points.Length;i++)points[i]=rotation*points[i];
+            mesh.vertices=points;
+            mesh.RecalculateNormals();
+            mesh.RecalculateBounds();
+        }
+        mesh.MarkDynamic();
         rest=mesh.vertices;vertices=new Vector3[rest.Length];
         var bounds=mesh.bounds;
         var extent=new Bounds(rest[0],Vector3.zero);foreach(var v in rest)extent.Encapsulate(v);
         for(int i=0;i<rest.Length;i++)rest[i]=(rest[i]-extent.center)*(2.15f/extent.size.y);
         spread=new Vector3[rest.Length];var weights=mesh.boneWeights;var joints=skin.bones;
-        for(int i=0;i<rest.Length;i++){string joint=joints[weights[i].boneIndex0].name;float side=Mathf.Sign(rest[i].x);
+        for(int i=0;!samurai && i<rest.Length;i++){string joint=joints[weights[i].boneIndex0].name;float side=Mathf.Sign(rest[i].x);
             if(joint.StartsWith("Hand_"))spread[i]=new Vector3(side*.45f,.22f,0);
             else if(joint.StartsWith("Arm_"))spread[i]=new Vector3(side*.23f,.14f,0);
             else if(joint.StartsWith("Leg_"))spread[i]=new Vector3(side*.22f,-.1f,0);}
@@ -98,7 +109,7 @@ public sealed class SharkPaperRelay : MonoBehaviour
         }
         var wake=mole.gameObject.AddComponent<TrailRenderer>();wake.time=.19f;wake.startWidth=.13f;wake.endWidth=.015f;
         wake.sharedMaterial=TrailInk();wake.startColor=new Color(1,.88f,.53f,.65f);wake.endColor=Color.clear;
-        born=Time.unscaledTime;running=true;
+        born=Time.time;running=true;
     }
     readonly ParticleSystem[] grass=new ParticleSystem[3];
     Mesh flashMesh;
@@ -151,7 +162,7 @@ public sealed class SharkPaperRelay : MonoBehaviour
         film=layer.AddComponent<VideoPlayer>();film.playOnAwake=false;film.renderMode=VideoRenderMode.APIOnly;
         film.audioOutputMode=VideoAudioOutputMode.AudioSource;film.SetTargetAudioSource(0,filmAudio);
         film.url=path;film.loopPointReached+=EndIntro;film.errorReceived+=IntroError;
-        introOwner=this;introDeadline=Time.unscaledTime+10;film.Play();
+        introOwner=this;introDeadline=Time.time+10;GameplayBackgroundMusic.PlayVideo(film);
     }
     void EndIntro(VideoPlayer source){ introFinished=true; }
     void IntroError(VideoPlayer source,string error){ Debug.LogWarning("[SharkRelay] "+error);introFinished=true; }
@@ -159,21 +170,21 @@ public sealed class SharkPaperRelay : MonoBehaviour
         if(!introStarted)StartIntro();
         if(!film)return true;
         if(film.texture && film.frame>=0){filmFace.texture=film.texture;filmFace.enabled=true;}
-        if(revealStart<0 && (introFinished || Time.unscaledTime>=introDeadline || (film.length>0 && film.time>=film.length-.32))){
-            revealStart=Time.unscaledTime;
+        if(revealStart<0 && (introFinished || Time.time>=introDeadline || (film.length>0 && film.time>=film.length-.32))){
+            revealStart=Time.time;
         }
         if(revealStart<0)return false;
-        float u=Mathf.SmoothStep(0,1,(Time.unscaledTime-revealStart)/.32f);
+        float u=Mathf.SmoothStep(0,1,(Time.time-revealStart)/.32f);
         filmFace.color=new Color(1,1,1,1-u);filmAudio.volume=1-u;
-        if(u>=1){film.Stop();filmFace.enabled=false;Destroy(film.gameObject);film=null;introFinished=true;}
+        if(u>=1){GameplayBackgroundMusic.StopVideo(film);filmFace.enabled=false;Destroy(film.gameObject);film=null;introFinished=true;}
         return true;
     }
     void LateUpdate(){
-        if(Done||!player||!crew[2]||Time.unscaledTime<crew[0].Group.Started)return;
+        if(Done||!player||!crew[2]||Time.time<crew[0].Group.Started)return;
         if(!UpdateIntro())return;
         if(!running){Begin();if(!running)return;}
         if(mole.gameObject.activeSelf)skin.forceRenderingOff=true;
-        float t=1.65f+(Time.unscaledTime-born)*1.8f;
+        float t=1.65f+(Time.time-born)*1.8f;
         Vector3 p=Vector3.zero;float flat=0,roll=0,flip=0,bend=0;
         int k=-1;while(k+1<beats.Length && t>=beats[k+1])k++;
         if(k>=0){
@@ -222,9 +233,20 @@ public sealed class SharkPaperRelay : MonoBehaviour
             var actor=crew[i].transform;Vector3 q=World(SharkAt(i,t));q.y=Level(q);
             var delta=q-last[i];delta.y=0;float distance=delta.magnitude;
             if(t<.08f)actor.rotation=Quaternion.LookRotation(back);
-            else if(distance>.001f)actor.rotation=Quaternion.RotateTowards(actor.rotation,Quaternion.LookRotation(delta),Time.unscaledDeltaTime*720);
+            else if(distance>.001f)actor.rotation=Quaternion.RotateTowards(actor.rotation,Quaternion.LookRotation(delta),Time.deltaTime*720);
+            var heap=crew[i].Group.Director.PhysicsHay;
+            if(heap!=null){
+                // Check both ends and sides when a shark crosses the edge of a full pile.
+                for(int along=-1;along<=1;along++){
+                    for(int across=-1;across<=1;across++){
+                        Vector3 probe=q+actor.forward*(along*1.5f)+actor.right*(across*.65f);
+                        if(heap.TryCellAt(probe,out _,out _) && heap.HayDepth(probe)>0f)
+                            q.y=Mathf.Max(q.y,heap.SurfaceHeight(probe)+.12f);
+                    }
+                }
+            }
             actor.position=q;last[i]=q;if(distance<5)stride[i]+=distance*6;
-            float speed=Mathf.Clamp01(distance/Mathf.Max(.001f,Time.unscaledDeltaTime)/5);
+            float speed=Mathf.Clamp01(distance/Mathf.Max(.001f,Time.deltaTime)/5);
             models[i].localRotation=Quaternion.Euler(12*speed,0,0);
             float leap=Mathf.Sin(Mathf.PI*Mathf.InverseLerp(1.43f,2.02f,t))*1.28f;
             models[i].localPosition=Vector3.up*(leap+.09f*Mathf.Abs(Mathf.Sin(stride[i]))*speed);
@@ -233,8 +255,8 @@ public sealed class SharkPaperRelay : MonoBehaviour
             if(speed>.55f && t>=nextDust){int count = HayVisualBudget.Reserve(grass[i], 8); if (count > 0) grass[i].Emit(count);GameplayVfxRouter.Play(GameplayVfxEvent.ContactPuff,q,Vector3.up,.45f);}
         }
         if(t>=nextDust)nextDust=t+.23f;
-        if(k>sounded){sounded=k;shake=Time.unscaledTime;if(k!=0)SharkImpactArt.Play(mole,position,k==7?2:0);else GameplayVfxRouter.Play(GameplayVfxEvent.ContactPuff,World(Vector3.zero),Vector3.up,.85f);Tone(false);Debug.Log("[SharkRelay] beat "+k);}
-        float since=Time.unscaledTime-shake;
+        if(k>sounded){sounded=k;shake=Time.time;if(k!=0)SharkImpactArt.Play(mole,position,k==7?2:0);else GameplayVfxRouter.Play(GameplayVfxEvent.ContactPuff,World(Vector3.zero),Vector3.up,.85f);Tone(false);Debug.Log("[SharkRelay] beat "+k);}
+        float since=Time.time-shake;
         if(k>=0 && since<.2f){
             flash.gameObject.SetActive(true);flash.position=World(Post(k))+Vector3.up*(k==0?.28f:1.08f)-back*.60f;
             flash.rotation=Quaternion.LookRotation(-back);flash.localScale=Vector3.one*(k==7?1.4f:.72f)*Mathf.Sin((.12f+.88f*since/.2f)*Mathf.PI);
@@ -244,7 +266,7 @@ public sealed class SharkPaperRelay : MonoBehaviour
         Vector3 closeEye=Vector3.Lerp(new Vector3(2.7f,2.25f,5.7f),new Vector3(.75f,3.25f,5.45f),close);
         Vector3 aim=World(new Vector3(0,Mathf.Lerp(1,.86f,close)+.57f*wide,Mathf.Lerp(-4.5f,-.25f,close)+.8f*wide));
         Vector3 eye=World(Vector3.Lerp(closeEye,new Vector3(.3f,5.8f,10.8f),wide));
-        float pulse=Mathf.Clamp01(1-(Time.unscaledTime-shake)/.17f);
+        float pulse=Mathf.Clamp01(1-(Time.time-shake)/.17f);
         eye+=right*Mathf.Sin(t*100)*pulse*.19f;
         float blend=Mathf.SmoothStep(0,1,t/.32f)*(1-Mathf.SmoothStep(0,1,(t-11.96f)/1.20f));
         var look=player.ReadOrbitDelta(true);

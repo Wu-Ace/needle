@@ -121,6 +121,7 @@ namespace NeedleInAHaystack
 		public int[] physicsIdCursor;
 
 		public int farmTaskStage;
+        public double slingCharge; public bool slingUsed;
         public long farmHayCleared, clearingPoints, equipmentDrawCredits;
         public bool wheelRuleSaved;
         public long wheelRuleRevision, wheelReadyUtcMs;
@@ -135,7 +136,7 @@ namespace NeedleInAHaystack
         public int initialOrdinaryChestsPlaced;
         public bool thirtyChestLayout,cornerChestPending,timedDigChests;
         public int buriedChestLikeProgress;
-        [System.Serializable] public struct ChestSpot { public bool fromLikes,tiltedCorner,uncovered,timedDig; public UnityEngine.Vector3 position; public int result; }
+        [System.Serializable] public struct ChestSpot { public bool fromLikes,tiltedCorner,uncovered,timedDig,awaitingDig; public UnityEngine.Vector3 position; public int result; }
         public ChestSpot[] buriedChestSpots;
         public bool farmNeedleChestLayout;
         public int farmChestNeedlesFound;

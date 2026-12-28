@@ -153,19 +153,38 @@ public static class RecoveryToonHands
  internal static SkinnedMeshRenderer PreparedHands { get; private set; }
  public static bool Replace(SkinnedMeshRenderer target)
  {
-  var path=Path.Combine(RecoveryArt.PayloadPath,"Hands/toon-hand.json");if(!File.Exists(path))return false;
+  using var build = BuildHands(target);
+  while (build.MoveNext()) if (build.Current) return true;
+  return false;
+ }
+
+ // A true result is emitted only after the complete skin is installed.
+ internal static IEnumerator<bool> BuildHands(SkinnedMeshRenderer target)
+ {
+  var path=Path.Combine(RecoveryArt.PayloadPath,"Hands/toon-hand.json");if(!File.Exists(path))yield break;
   if(data==null)data=JsonUtility.FromJson<Data>(File.ReadAllText(path));
   var handData=smoothHand ?? (smoothHand=SubdivideHand(data));
-  var animator=Array.Find(target.transform.root.GetComponentsInChildren<Animator>(true),a=>a.isHuman);if(!animator)return false;
-  var old=target.bones;var bind=target.sharedMesh.bindposes;if(bind.Length!=old.Length)return false;
+  // Both hands use the same five bind-space finger segments for every vertex.
+  var fingerStarts = new Bone[5];
+  var fingerEnds = new Bone[5];
+  for (int digit = 0; digit < fingerStarts.Length; digit++)
+  {
+   string prefix = "F" + (digit + 1);
+   string startName = prefix + "A", endName = prefix + "B";
+   fingerStarts[digit] = Array.Find(handData.bones, bone => bone.name == startName);
+   fingerEnds[digit] = Array.Find(handData.bones, bone => bone.name == endName);
+  }
+  var animator=Array.Find(target.transform.root.GetComponentsInChildren<Animator>(true),a=>a.isHuman);if(!animator)yield break;
+  double sliceStart = Time.realtimeSinceStartupAsDouble;
+  var old=target.bones;var bind=target.sharedMesh.bindposes;if(bind.Length!=old.Length)yield break;
   var bones=new List<Transform>(old);var binds=new List<Matrix4x4>(bind);var weltNormals=new Dictionary<int,Vector3>();var weltTriangles=new List<int>();var swollenOffsets=new List<Vector3>();var extras=new Dictionary<int,Vector3>[36];for(int k=0;k<extras.Length;k++)extras[k]=new Dictionary<int,Vector3>();var verts=new List<Vector3>();var weights=new List<BoneWeight>();var tris=new List<int>();var sleeves=new List<int>();
-  var driver=target.gameObject.AddComponent<RecoveryToonFingerPose>();driver.rig=target.GetComponentInParent<FirstPersonArmsRig>();
+  var driver=target.gameObject.AddComponent<RecoveryToonFingerPose>();driver.enabled=false;driver.rig=target.GetComponentInParent<FirstPersonArmsRig>();
   if(driver.rig&&seated.Add(driver.rig))
   {var field=typeof(FirstPersonArmsRig).GetField("handRest",BindingFlags.NonPublic|BindingFlags.Instance);if(field!=null){var position=(Vector3)field.GetValue(driver.rig);position.x*=.85f;position.y+=.18f;field.SetValue(driver.rig,position);}}
   foreach(bool left in new[]{true,false})
   {
    var hand=animator.GetBoneTransform(left?HumanBodyBones.LeftHand:HumanBodyBones.RightHand);var lower=animator.GetBoneTransform(left?HumanBodyBones.LeftLowerArm:HumanBodyBones.RightLowerArm);
-   int hi=Array.FindIndex(old,b=>b&&hand&&b.name==hand.name),li=Array.FindIndex(old,b=>b&&lower&&b.name==lower.name);if(hi<0||li<0)return false;hand=old[hi];
+   int hi=Array.FindIndex(old,b=>b&&hand&&b.name==hand.name),li=Array.FindIndex(old,b=>b&&lower&&b.name==lower.name);if(hi<0||li<0)yield break;hand=old[hi];
    var hr=bind[hi].inverse;Vector3 wrist=hr.MultiplyPoint3x4(Vector3.zero),forward=wrist-bind[li].inverse.MultiplyPoint3x4(Vector3.zero);
    Vector3 normal=Vector3.ProjectOnPlane(hr.MultiplyVector(Vector3.forward),forward).normalized;if(normal.sqrMagnitude<.1f)normal=Vector3.ProjectOnPlane(Vector3.up,forward).normalized;
    var sh=Array.Find(handData.bones,b=>b.name=="Hand");var middle=Array.Find(handData.bones,b=>b.name=="F3A");Func<Vector3,Vector3> mirror=p=>new Vector3(left?p.x:-p.x,p.y,p.z);
@@ -188,10 +207,16 @@ public static class RecoveryToonHands
    }
    foreach(var sb in handData.bones)if(created.TryGetValue(sb.name,out var t))
    {if(sb.parent!=null&&created.TryGetValue(sb.parent,out var parent))t.SetParent(parent,true);driver.Add(t,sb.name,left);}
-   int start=verts.Count;
+   int start=verts.Count; var ii=new int[4]; var ww=new float[4];
    for(int v=0;v<handData.vertices.Length;v++)
    {
-    verts.Add(fit(handData.vertices[v]));var w=handData.weights[v];var ii=new int[4];var ww=new float[4];float sum=0;
+    if ((v & 63) == 0 && Time.realtimeSinceStartupAsDouble - sliceStart >= .0015)
+    {
+     yield return false;
+     if (!target || !animator) yield break;
+     sliceStart = Time.realtimeSinceStartupAsDouble;
+    }
+    verts.Add(fit(handData.vertices[v]));var w=handData.weights[v];Array.Clear(ii,0,4);Array.Clear(ww,0,4);float sum=0;
     for(int j=0;j<Math.Min(4,w.bones.Length);j++){ii[j]=lookup.TryGetValue(w.bones[j],out var b)?b:hi;ww[j]=w.values[j];sum+=ww[j];}
     if(sum<=0){ii[0]=hi;ww[0]=1;sum=1;}
     Vector3 point=handData.vertices[v];
@@ -201,8 +226,8 @@ public static class RecoveryToonHands
     swollenOffsets.Add(fit(swollen)-fit(point));
     for(int digit=0;digit<5;digit++)
     {
-     var first=Array.Find(handData.bones,b=>b.name=="F"+(digit+1)+"A");
-     var last=Array.Find(handData.bones,b=>b.name=="F"+(digit+1)+"B");
+     var first=fingerStarts[digit];
+     var last=fingerEnds[digit];
      if(first==null||last==null)continue;
      Vector3 axis=last.tail-first.head;
      float t=Mathf.Clamp01(Vector3.Dot(point-first.head,axis)/axis.sqrMagnitude);
@@ -249,9 +274,17 @@ public static class RecoveryToonHands
 
   }
   if(!glove){var worker=RecoveryArt.Bundle.LoadAsset<GameObject>("assets/built/worker.prefab");var shader=worker.GetComponentInChildren<Renderer>().sharedMaterial.shader;glove=new Material(shader){name="marmouille toon glove"};glove.SetColor("_BaseColor",new Color(.78f,.65f,.37f));cuff=new Material(shader){name="Toon dark cuff"};cuff.SetColor("_BaseColor",new Color(.025f,.10f,.12f));}
-  var mesh=new Mesh{name="Original replacement marmouille toon gloves",indexFormat=IndexFormat.UInt32};mesh.SetVertices(verts);mesh.subMeshCount=3;mesh.SetTriangles(tris,0);mesh.SetTriangles(sleeves,1);mesh.SetTriangles(weltTriangles,2);mesh.SetUVs(0,new Vector2[verts.Count]);mesh.boneWeights=weights.ToArray();mesh.bindposes=binds.ToArray();mesh.RecalculateNormals();var normals=mesh.normals;foreach(var entry in weltNormals)normals[entry.Key]=entry.Value;mesh.normals=normals;mesh.RecalculateBounds();mesh.AddBlendShapeFrame("Bee sting",100,swollenOffsets.ToArray(),null,null);for(int k=0;k<extras.Length;k++){var delta=new Vector3[verts.Count];foreach(var pair in extras[k])delta[pair.Key]=pair.Value;mesh.AddBlendShapeFrame("Sting detail "+k,100,delta,null,null);}target.bones=bones.ToArray();target.sharedMesh=mesh;if(!welt){welt=new Material(glove);welt.SetColor("_BaseColor",new Color(.98f,.045f,.09f));}target.sharedMaterials=new[]{glove,cuff,welt};target.localBounds=new Bounds(mesh.bounds.center,mesh.bounds.size+Vector3.one*.3f);
+  var mesh=new Mesh{name="Original replacement marmouille toon gloves",indexFormat=IndexFormat.UInt32};mesh.SetVertices(verts);mesh.subMeshCount=3;mesh.SetTriangles(tris,0);mesh.SetTriangles(sleeves,1);mesh.SetTriangles(weltTriangles,2);mesh.SetUVs(0,new Vector2[verts.Count]);mesh.boneWeights=weights.ToArray();mesh.bindposes=binds.ToArray();mesh.RecalculateNormals();var normals=mesh.normals;foreach(var entry in weltNormals)normals[entry.Key]=entry.Value;mesh.normals=normals;mesh.RecalculateBounds();mesh.AddBlendShapeFrame("Bee sting",100,swollenOffsets.ToArray(),null,null);var delta=new Vector3[verts.Count];for(int k=0;k<extras.Length;k++){
+   if (Time.realtimeSinceStartupAsDouble - sliceStart >= .0015)
+   {
+    yield return false;
+    if (!target) { UnityEngine.Object.Destroy(mesh); yield break; }
+    sliceStart = Time.realtimeSinceStartupAsDouble;
+   }
+   Array.Clear(delta,0,delta.Length);foreach(var pair in extras[k])delta[pair.Key]=pair.Value;mesh.AddBlendShapeFrame("Sting detail "+k,100,delta,null,null);}target.bones=bones.ToArray();target.sharedMesh=mesh;if(!welt){welt=new Material(glove);welt.SetColor("_BaseColor",new Color(.98f,.045f,.09f));}target.sharedMaterials=new[]{glove,cuff,welt};target.localBounds=new Bounds(mesh.bounds.center,mesh.bounds.size+Vector3.one*.3f);
+  driver.enabled=true;
   if(driver.rig && driver.rig.GetComponentInParent<PhysicsPlayerController>()?.IsOwner == true) PreparedHands=target;
-  Debug.Log("[ToonHands] marmouille CC BY 3.0; vertices="+verts.Count+"; new finger joints="+(bones.Count-old.Length));return true;
+  Debug.Log("[ToonHands] marmouille CC BY 3.0; vertices="+verts.Count+"; new finger joints="+(bones.Count-old.Length));yield return true;
  }
 }
 [DefaultExecutionOrder(170)]

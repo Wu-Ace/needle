@@ -211,6 +211,7 @@ internal sealed class RecoveryHayCountHud : MonoBehaviour
         label.font = GUI.skin.label.font;
         label.fontSize = Mathf.Max(1, Mathf.RoundToInt(33 * scale));
         needleRowBottom = director.DrawFarmNeedleProgress(panel, safe);
+        if(RecoverySling.FeatureEnabled && !RecoverySling.Active && director.ClearingFarm)needleRowBottom=SlingArt.Meter(center,needleRowBottom,scale,(float)director.slingCharge);
         if (Time.unscaledTime >= lastFloatExpiry)
         {
             GUI.color = previous;

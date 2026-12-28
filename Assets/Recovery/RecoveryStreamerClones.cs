@@ -21,10 +21,11 @@ internal sealed class RecoveryStreamerClones : MonoBehaviour
         internal Vector3 Inward;
         internal Vector3 Target;
         internal int Lane, Index;
+        internal int ClearsUntilOddity;
         internal bool Settled;
         internal Vector3 LabelPosition;
         internal int LabelFrame=-1;
-        internal MeshFilter PoseFilter;
+        internal MeshFilter PoseFilter, HeroPose;
         internal SkinnedMeshRenderer Skin;
         internal int PoseIndex = -1;
         internal Transform Torso, Head, Bundle;
@@ -108,6 +109,18 @@ internal sealed class RecoveryStreamerClones : MonoBehaviour
             !director.TryGetNearestHayPileServer(player.transform.position, out Vector3 center, out float radius))
             return null;
 
+        var avatar = player.GetComponentInChildren<NativeMolePlayer>(true);
+        useHero = avatar && avatar.WearingSamurai;
+        if (useHero && !heroSource)
+        {
+            heroSource = avatar.SamuraiDouble(null);
+            heroSource.name = "Shared samurai pose source";
+            heroSource.Stop();
+            heroSource.enabled = false;
+            heroRenderer = heroSource.GetComponentInChildren<SkinnedMeshRenderer>();
+            heroRenderer.enabled = false;
+            for (int i=0;i<2;i++) { heroFrames[i]=new Mesh(); heroFrames[i].MarkDynamic(); }
+        }
         if (pile != director || squads.Count == 0)
         {
             ClearSquads();
@@ -165,6 +178,16 @@ internal sealed class RecoveryStreamerClones : MonoBehaviour
             };
             var workerSkin=member.Body.GetChild(0).GetComponent<SkinnedMeshRenderer>();
             member.Skin=workerSkin;
+            if (useHero && heroSource)
+            {
+                var node = new GameObject("Samurai clone");
+                node.transform.SetParent(member.Body,false);
+                node.transform.localRotation = Quaternion.Inverse(heroSource.transform.rotation)*heroRenderer.transform.rotation;
+                node.transform.localPosition = heroSource.transform.InverseTransformPoint(heroRenderer.transform.position);
+                member.HeroPose = node.AddComponent<MeshFilter>();
+                node.AddComponent<MeshRenderer>().sharedMaterial = heroRenderer.sharedMaterial;
+                workerSkin.forceRenderingOff = true;
+            }
             var cached=member.Body.Find("Shared work pose");
             if(!cached){
                 cached=new GameObject("Shared work pose").transform;
@@ -176,6 +199,7 @@ internal sealed class RecoveryStreamerClones : MonoBehaviour
                 cached.gameObject.SetActive(false);
             }
             member.PoseFilter=cached.GetComponent<MeshFilter>();
+            cached.GetComponent<MeshRenderer>().forceRenderingOff = member.HeroPose != null;
             // Rent sets a per-slot outfit tint. The worker atlas already contains every outfit color.
             for(int slot=0;slot<workerSkin.sharedMaterials.Length;slot++) workerSkin.SetPropertyBlock(null,slot);
             workerSkin.SetPropertyBlock(null);
@@ -620,6 +644,26 @@ internal sealed class RecoveryStreamerClones : MonoBehaviour
         return root;
     }
 
+    // Share two sampled poses across the squad instead of running a rig per clone.
+    bool useHero;
+    Animation heroSource;
+    SkinnedMeshRenderer heroRenderer;
+    readonly Mesh[] heroFrames = new Mesh[2];
+    void LateUpdate()
+    {
+        if (!heroSource || squads.Count == 0) return;
+        for (int i=0;i<2;i++)
+        {
+            var clip=heroSource[i==0?"Run":"Cut"].clip;
+            clip.SampleAnimation(heroSource.gameObject,Mathf.Repeat(Time.time*(i==0?2f:1.6f),clip.length));
+            heroRenderer.BakeMesh(heroFrames[i]);
+            heroFrames[i].RecalculateBounds();
+        }
+        foreach (var squad in squads)
+            foreach (var member in squad.Members)
+                if (member.HeroPose) member.HeroPose.sharedMesh=heroFrames[member.PoseIndex<0?0:1];
+    }
+
     private void Update()
     {
         if (!pile || pile != HaystackDirector.ActiveLocalDirector || pile.IsPileResetting || pile.IsVictory || pile.RescueActive)
@@ -858,7 +902,7 @@ internal sealed class RecoveryStreamerClones : MonoBehaviour
         }
         if(m.LabelFrame!=Time.frameCount){
             m.LabelPosition=m.LabelFrame==Time.frameCount-1
-                ?Vector3.Lerp(m.LabelPosition,target,1f-Mathf.Exp(-22f*Time.unscaledDeltaTime)):target;
+                ?Vector3.Lerp(m.LabelPosition,target,1f-Mathf.Exp(-22f*Time.deltaTime)):target;
             m.LabelFrame=Time.frameCount;
         }
         float tier=m.Role==2 ? (m.Index-TowerStart)*.93f : m.Role==3 ? (m.Index-RelayStart)*.96f : (workSlots[index]%2)*.65f;
@@ -994,6 +1038,7 @@ internal sealed class RecoveryStreamerClones : MonoBehaviour
         if(removed>0){
             if(member.Sender!=null)member.Sender.Removed+=removed;
             member.Earned+=paid;TotalPaid+=paid;HandContacts++;
+            DigOddity.OnCloneClear(contact, viewer, ref member.ClearsUntilOddity);
         }
         return removed;
     }
@@ -1122,6 +1167,13 @@ internal sealed class RecoveryStreamerClones : MonoBehaviour
                 trail.Clear();
             }
             RestoreRig(member);
+            if (member.HeroPose)
+            {
+                member.HeroPose.gameObject.SetActive(false);
+                Destroy(member.HeroPose.gameObject);
+                member.Skin.forceRenderingOff=false;
+                member.PoseFilter.GetComponent<MeshRenderer>().forceRenderingOff=false;
+            }
             if (withSmoke) RecoveryGiftSpawnSmoke.Depart(member.Body, .78f, 6);
             if(member.Sender!=null)member.Sender.Models=null;
             occupied.Remove(member.Lane);
@@ -1151,6 +1203,8 @@ internal sealed class RecoveryStreamerClones : MonoBehaviour
     }
     private void OnDestroy()
     {
+        if (heroSource) Destroy(heroSource.gameObject);
+        foreach(var frame in heroFrames) if(frame) Destroy(frame);
         foreach(var pose in workPoses)if(pose)Destroy(pose);
         if(WorkerRoot)Destroy(WorkerRoot.gameObject);
         Destroy(workerMesh);Destroy(workerMaterial);Destroy(workerPalette);

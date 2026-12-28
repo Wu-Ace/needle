@@ -257,7 +257,7 @@ namespace NeedleInAHaystack
 
 		private const float CrewRosterNameMaxWidth = 498f;
 
-		private static readonly string[] PauseActionOrder = new string[] { "pause_resume", "pause_invite", "pause_settings", "pause_journal", "pause_streamer", "pause_reset", "pause_report_bugs", "pause_leave" };
+		private static readonly string[] PauseActionOrder = new string[] { "pause_resume", "pause_invite", "pause_settings", "pause_gift_guide", "pause_engagement_progress", "pause_journal", "pause_streamer", "pause_reset", "pause_report_bugs", "pause_leave" };
 
 		private RectTransform crewRosterRoot;
 
@@ -1022,6 +1022,7 @@ namespace NeedleInAHaystack
 		private float microphoneTargetLevel;
 
 		private bool gameplayHudVisible = true;
+        internal bool GameplayHudShowing => isActiveAndEnabled && gameplayHudVisible && activeScreenName == "gameplay" && gameplayScreen && gameplayScreen.gameObject.activeInHierarchy && gameplayScreen.alpha > .99f;
 
 		private CanvasGroup saveActivityGroup;
 
@@ -6035,7 +6036,9 @@ namespace NeedleInAHaystack
 			{
 				return;
 			}
-			EnsureStreamerPauseButton();
+			EnsureClonedPauseButton("pause_streamer");
+			EnsureClonedPauseButton("pause_gift_guide");
+			EnsureClonedPauseButton("pause_engagement_progress");
 			if (SettingsRowTemplate(StreamerSettingRows[0].id) != null)
 			{
 				return;
@@ -6147,23 +6150,25 @@ namespace NeedleInAHaystack
 			}
 		}
 
-		private void EnsureStreamerPauseButton()
+		private void EnsureClonedPauseButton(string id)
 		{
-			if (!(SettingsButtonTemplate("pause_streamer") != null))
+			if (SettingsButtonTemplate(id) == null)
 			{
 				Button button = SettingsButtonTemplate("pause_settings");
 				if (!(button == null))
 				{
 					Button button2 = UnityEngine.Object.Instantiate(button, button.transform.parent, worldPositionStays: false);
 					ClearClonedControlEvents(button2.gameObject);
-					button2.name = "pause_streamer";
+					button2.name = id;
+					if ((id == "pause_gift_guide" || id == "pause_engagement_progress") && button2.GetComponentInChildren<TMP_Text>(true) is TMP_Text statusLabel)
+						statusLabel.richText = true;
 					button2.transform.SetSiblingIndex(button.transform.GetSiblingIndex() + 1);
 					button2.gameObject.SetActive(value: false);
 					buttons = new List<NamedButton>(buttons)
 					{
 						new NamedButton
 						{
-							id = "pause_streamer",
+							id = id,
 							button = button2,
 							label = button2.GetComponentInChildren<TMP_Text>(includeInactive: true)
 						}
@@ -7291,16 +7296,20 @@ namespace NeedleInAHaystack
 			EnsureGeneralToggleSetting("general_player_outlines", "Player outlines setting", 3);
 			EnsureGeneralToggleSetting("general_hay_outlines", "Hay outline setting", 4);
 			EnsureGeneralToggleSetting("general_gameplay_tips", "Gameplay tips setting", 5);
+			EnsureGeneralToggleSetting("general_gift_guide", "Gift panel setting", 1);
+			EnsureGeneralToggleSetting("general_engagement_progress", "Likes and comments progress setting", 2);
 			EnsureGeneralToggleSetting("game_day_night", "Day night cycle setting", 0);
 			EnsureGeneralToggleSetting("general_hud_scale", "HUD scale setting", 6, "gfx_render_scale");
 			EnsureGeneralToggleSetting("general_auto_sprint", "Auto sprint setting", 7);
 			EnsureGeneralToggleSetting("general_debug_stats", "Debug stats setting", 8);
-			EnsureGeneralToggleSetting("wheel_rule","Prize wheel trigger",1);
+			EnsureGeneralToggleSetting("general_performance_diagnostics", "Share performance diagnostics setting", 9);
+			EnsureGeneralToggleSetting("hay_mode","Hay clearing mode",1);
+            EnsureGeneralToggleSetting("wheel_rule","Prize wheel trigger",1);
             EnsureGeneralToggleSetting("wheel_people","Distinct gift senders",2,"gfx_render_scale");
             EnsureGeneralToggleSetting("wheel_likes","Likes needed",3,"gfx_render_scale");
             EnsureGeneralToggleSetting("compact_more", "More settings", 1);
 			EnsureGeneralToggleSetting("compact_controls", "Control settings", 2);
-			string[] order = { "wheel_rule", "wheel_people", "wheel_likes", "sound_master", "sound_music", "gfx_quality", "general_language", "video_window", "compact_more", "video_resolution", "video_frame_cap", "sound_sfx", "general_hud_scale", "general_hide_nametags", "compact_controls", "general_auto_sprint" };
+			string[] order = { "hay_mode", "general_gift_guide", "general_engagement_progress", "wheel_rule", "wheel_people", "wheel_likes", "sound_master", "sound_music", "gfx_quality", "general_language", "video_window", "compact_more", "video_resolution", "video_frame_cap", "sound_sfx", "general_hud_scale", "general_hide_nametags", "general_performance_diagnostics", "compact_controls", "general_auto_sprint" };
 			for (int index = 0; index < order.Length; index++)
 				SettingsRowTemplate(order[index])?.root?.transform.SetSiblingIndex(index);
 			EnsureGeneralToggleSetting("general_airstrike_siren", "Airstrike siren setting", 9);
@@ -7320,6 +7329,8 @@ namespace NeedleInAHaystack
 				{
 					settingsRow2.id = id;
 					settingsRow2.root.name = objectName;
+					if ((id == "general_gift_guide" || id == "general_engagement_progress") && settingsRow2.value != null)
+						settingsRow2.value.richText = true;
 					if (id == "wheel_people" || id == "wheel_likes")
                     {
                         var margin=settingsRow2.label.margin;

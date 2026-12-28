@@ -42,7 +42,7 @@ public static class RecoveryGiftSupplierModels
             }
             else mesh.triangles=part.triangles;mesh.uv=part.uv;mesh.RecalculateNormals();mesh.RecalculateBounds();
             go.AddComponent<MeshFilter>().sharedMesh=mesh;
-            var shader=Shader.Find("Universal Render Pipeline/Lit")??Shader.Find("Standard");
+            var shader=RecoveryArt.ToonSurfaceShader;
             bool pinkBody=key=="HayRover" && part.name=="body";
             var mat=new Material(shader);
             part.color=pinkBody?new Color(1f,.32f,.63f):RecoveryWinterPalette.Saturate(part.color,1.35f);

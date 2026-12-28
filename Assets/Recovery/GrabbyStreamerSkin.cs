@@ -68,7 +68,7 @@ public static class GrabbyStreamerSkin
             }
             var mesh=new Mesh{name="Original replacement streamer Grabby Mole"};
             mesh.vertices=vertices;mesh.boneWeights=weights;mesh.bindposes=bind;mesh.subMeshCount=parts;
-            var mats=new Material[parts];var shader=Shader.Find("Universal Render Pipeline/Lit")??Shader.Find("Standard");
+            var mats=new Material[parts];var shader=RecoveryArt.ToonSurfaceShader;
             bool reverse=Vector3.Dot(Vector3.Cross(right,up),front)>0;
             for(int i=0;i<parts;i++){
                 var color=new Color(reader.ReadSingle(),reader.ReadSingle(),reader.ReadSingle(),reader.ReadSingle()).gamma;

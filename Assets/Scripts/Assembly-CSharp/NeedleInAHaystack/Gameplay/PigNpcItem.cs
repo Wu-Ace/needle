@@ -650,13 +650,8 @@ namespace NeedleInAHaystack.Gameplay
             savedChestHay = hayEaten;
         }
 
-        private Pose ChestShoulderPose(HandheldItemController holder)
-        {
-            var root = holder.transform;
-            float lift = Mathf.SmoothStep(0f, 1f, (Time.unscaledTime - shoulderLiftStarted) / .32f);
-            Vector3 shoulder = Vector3.Lerp(new Vector3(.23f, .92f, .5f), new Vector3(.37f, 1.48f, .04f), lift);
-            return new Pose(root.TransformPoint(shoulder), root.rotation * Quaternion.Euler(0f, 180f, -8f));
-        }
+        private Pose ChestShoulderPose(HandheldItemController holder) =>
+            RightShoulderCarryPose(holder, shoulderLiftStarted, Vector3.zero, 180f);
 
         protected override bool TryGetFilmedObserverPose(HandheldItemController holder, out Pose pose)
         {
@@ -1149,7 +1144,7 @@ namespace NeedleInAHaystack.Gameplay
                 if (Time.time >= nextChestMeal && TryGetGroundSupportServer(out _) &&
                     Mathf.Abs(base.Body.linearVelocity.y) < .65f)
                 {
-                    nextChestMeal = Time.time + HaystackDirector.NormalHandGrabInterval;
+                    nextChestMeal = Time.time + .5f;
                     var director = HaystackDirector.ActiveServerDirector;
                     if (director && director.TryFeedChestPigServer(transform.position, transform.forward, out var biteDirection, out int eaten))
                     {

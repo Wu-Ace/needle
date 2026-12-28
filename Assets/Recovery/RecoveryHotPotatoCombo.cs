@@ -259,7 +259,11 @@ internal sealed class RecoveryHotPotatoCombo : MonoBehaviour
     {
         blasts++;
         if (clears)
-            sender.Removed += pile.RemoveGiftBombHayServer(point, radius, player.OwnerClientId);
+        {
+            int cleared = pile.RemoveGiftBombHayServer(point, radius, player.OwnerClientId);
+            sender.Removed += cleared;
+            if (cleared > 0) DigOddity.OnBlastClear(point);
+        }
         PotatoWarning.PlayDetonation(point, radius, 1f, onGround, mushroomCloud: tier == 10);
         PlayerVitals.ApplyLethalBlastServer(player.gameObject.scene, point, radius,
             ownsFlight && !lethalFinale ? passengerVitals : null, giftBlast: true);

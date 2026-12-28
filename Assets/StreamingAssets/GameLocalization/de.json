@@ -1,4 +1,8 @@
 {
+  "Gift panel": "Geschenkeanzeige",
+  "Likes / comments progress": "Fortschritt für Likes und Kommentare",
+  "Audience HUD on": "An",
+  "Audience HUD off": "Aus",
   "Start a new game? Your current progress will be replaced.": "Ein neues Spiel starten? Dein aktueller Fortschritt wird überschrieben.",
   "Could not start a new campaign. Existing progress has been kept.": "Die neue Kampagne konnte nicht gestartet werden. Dein bisheriger Fortschritt bleibt erhalten.",
   "{0:0}s": "{0:0} s",

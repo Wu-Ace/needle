@@ -16,7 +16,7 @@ internal static class RecoveryMarketFixtures
     internal static Material Finish(string hex)
     {
         if(finishes.TryGetValue(hex,out var m)&&m)return m;
-        m=new Material(Shader.Find("Universal Render Pipeline/Lit")??Shader.Find("Standard"));
+        m=new Material(RecoveryArt.ToonSurfaceShader);
         ColorUtility.TryParseHtmlString("#"+hex,out var color);
         if (RecoveryWinterPalette.RicherMaterials) color = RecoveryWinterPalette.Saturate(color, 1.48f);
         m.color=color;
@@ -151,6 +151,27 @@ internal static class RecoveryMarketFixtures
     static readonly Transform[] prizeBadges = new Transform[sectorPrize.Length];
     static readonly Dictionary<int,Sprite> badgeArt = new Dictionary<int,Sprite>();
     internal static Texture BombBadge => badgeArt.TryGetValue(4, out var badge) && badge ? badge.texture : null;
+    static Sprite LoadPrizeBadge(int id)
+    {
+        var file = id == 5 ? System.IO.Path.Combine(Application.dataPath,"../ReplacementPayload/UI/HayBale.png")
+                           : System.IO.Path.Combine(Application.streamingAssetsPath,"DrawPrizes","toy-icon-"+id+".png");
+        byte[] bytes;
+        try { bytes = System.IO.File.ReadAllBytes(file); }
+        catch (System.Exception e) when (e is System.IO.IOException || e is System.UnauthorizedAccessException)
+        {
+            Debug.LogWarning($"[Prize] Using text for prize {id}: {e.GetType().Name}");
+            return null;
+        }
+        var texture = new Texture2D(2,2,TextureFormat.RGBA32,true);
+        if (!ImageConversion.LoadImage(texture, bytes, true))
+        {
+            Object.Destroy(texture);
+            return null;
+        }
+        texture.wrapMode = TextureWrapMode.Clamp;
+        texture.filterMode = FilterMode.Trilinear;
+        return Sprite.Create(texture,new Rect(0,0,texture.width,texture.height),Vector2.one*.5f,texture.width,0,SpriteMeshType.FullRect);
+    }
     static void InstallPrizeBadges()
     {
         float edge=72f;
@@ -158,14 +179,8 @@ internal static class RecoveryMarketFixtures
             int id=sectorPrize[i];
             Sprite sprite=null;
             if(!badgeArt.TryGetValue(id,out sprite)){
-                var file=System.IO.Path.Combine(Application.streamingAssetsPath,"DrawPrizes","toy-icon-"+id+".png");
-                var texture=new Texture2D(2,2,TextureFormat.RGBA32,true);
-                if(id==5)file=System.IO.Path.Combine(Application.dataPath,"../ReplacementPayload/UI/HayBale.png");
-                ImageConversion.LoadImage(texture,System.IO.File.ReadAllBytes(file));
-                texture.wrapMode=TextureWrapMode.Clamp;
-                texture.filterMode=FilterMode.Trilinear;
-                sprite=Sprite.Create(texture,new Rect(0,0,texture.width,texture.height),Vector2.one*.5f,texture.width,0,SpriteMeshType.FullRect);
-                badgeArt[id]=sprite;
+                sprite=LoadPrizeBadge(id);
+                if (sprite) badgeArt[id]=sprite;
             }
             var badge=new GameObject("Toy prize "+id).transform;
             badge.SetParent(Drum,false);
@@ -182,7 +197,7 @@ internal static class RecoveryMarketFixtures
             label.fontSize=48;
             label.fontStyle=FontStyle.Bold;
             label.characterSize=id==2?.052f:id==4?.050f:.036f;
-            label.text=(id==5?RecoveryDrawPrize.Title(id,GameLocalization.CurrentCode.StartsWith("zh"))+"\n":"")+(sectorPercent[i]+"%");
+            label.text=(id==5 || !sprite ? RecoveryDrawPrize.Title(id,GameLocalization.CurrentCode.StartsWith("zh"))+"\n":"")+(sectorPercent[i]+"%");
             prizeBadges[i]=badge;
             edge+=SectorDegrees(i);
         }

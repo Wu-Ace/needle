@@ -9,6 +9,7 @@ internal sealed class RecoveryRapidSweepGorilla : MonoBehaviour
 {
     internal const float Duration = 8f;
     private const int ClearBatch = 24000;
+    private const int HayBudgetPerHit = 200000;
     private static readonly float[] ShotSides = { -.74f, .86f, -.48f, .65f, -.93f, .25f };
     private static readonly float[] ShotHeights = { 1.5f, .75f, 3.55f, 1f, 2.3f, 5.1f };
     private readonly Vector2[,] glassPoints = new Vector2[17, 5];
@@ -77,8 +78,10 @@ internal sealed class RecoveryRapidSweepGorilla : MonoBehaviour
         if (broadcastWasEnabled) broadcast.enabled = false;
         var playerParts = player.GetComponentsInChildren<SkinnedMeshRenderer>(true)
             .Where(renderer => renderer.GetComponent<NativeMolePlayer>() != null).ToArray();
-        var priorVisibility = playerParts.Select(part => part.forceRenderingOff).ToArray();
-        foreach (var part in playerParts) part.forceRenderingOff = true;
+        var actors = playerParts.Select(part => part.GetComponent<NativeMolePlayer>()).Distinct().ToArray();
+        var hero = actors.FirstOrDefault(a => a.WearingSamurai);
+        var giant = hero ? hero.SamuraiDouble(ape) : null;
+        foreach (var actor in actors) actor.BeginGiftBody();
         Pose savedPose = default;
         float savedLens = 0, savedNear = 0;
         bool shotApplied = false;
@@ -115,8 +118,8 @@ internal sealed class RecoveryRapidSweepGorilla : MonoBehaviour
             RenderPipelineManager.beginCameraRendering -= SetShot;
             RenderPipelineManager.endCameraRendering -= EndShot;
             if (broadcastWasEnabled && broadcast) broadcast.enabled = true;
-            for (int i=0; i<playerParts.Length; i++)
-                if (playerParts[i]) playerParts[i].forceRenderingOff = priorVisibility[i];
+            foreach (var actor in actors)
+                if (actor) actor.EndGiftBody();
             if (ape) Destroy(ape.gameObject);
             if (aura) Destroy(aura.gameObject);
         }
@@ -140,7 +143,7 @@ internal sealed class RecoveryRapidSweepGorilla : MonoBehaviour
         var cuts = new System.Collections.Generic.Queue<PendingCut>(6);
         int prevFrame = -1;
         int lastShotFrame = -1;
-        float started = Time.unscaledTime;
+        float started = Time.time;
         HitsCleared = 0;
         Playing = true;
         int[] hits={64,107,150,193,236,279};
@@ -164,11 +167,19 @@ internal sealed class RecoveryRapidSweepGorilla : MonoBehaviour
 
         try
         {
+            if (giant)
+            {
+                foreach (var part in ape.GetComponentsInChildren<MeshRenderer>())
+                    if (part.transform.parent == ape) part.enabled = false;
+                giant["Cut"].speed = 3.5f;
+                giant["Run"].speed = 2f;
+                giant.Play("Idle");
+            }
             while (player && view && pile && pile == HaystackDirector.ActiveLocalDirector &&
                 generation == pile.GiftPileGeneration && !pile.IsPileResetting && !pile.IsVictory &&
                 !player.IsRagdollActive && !player.IsOnRescueRope)
             {
-                int shotFrame = Mathf.Min(191, Mathf.FloorToInt((Time.unscaledTime-started)*24f));
+                int shotFrame = Mathf.Min(191, Mathf.FloorToInt((Time.time-started)*24f));
                 int timelineFrame = shotFrame < 156 ? Mathf.FloorToInt(shotFrame * 380f / 156f) :
                     shotFrame < 169 ? 380 + shotFrame - 156 : 393 + Mathf.FloorToInt((shotFrame-169)*21f/23f);
                 bool cameraCutThisFrame = prevFrame < 0 ||
@@ -190,7 +201,7 @@ internal sealed class RecoveryRapidSweepGorilla : MonoBehaviour
                 }
                 if (shotFrame == lastShotFrame)
                 {
-                    if (Time.unscaledTime-started >= Duration) break;
+                    if (Time.time-started >= Duration) break;
                     yield return null;
                     continue;
                 }
@@ -272,6 +283,11 @@ internal sealed class RecoveryRapidSweepGorilla : MonoBehaviour
                         crush=.85f*HitPulse(frame,369);
                         lean=13f*step+11f*HitPulse(frame,377);
                     }
+                    if (giant)
+                    {
+                        string motion = work || crush > .01f || load > .01f ? "Cut" : step > .01f ? "Run" : "Idle";
+                        if (!giant.IsPlaying(motion)) giant.CrossFade(motion,.07f);
+                    }
                     ape.position=position;
                     ape.rotation=Quaternion.LookRotation(direction)*Quaternion.Euler(lean,turn,Mathf.Sin(t*7f)*step*6f);
                     ape.localScale=new Vector3(apeScale*(1f+.045f*crush),apeScale*(1f-.13f*crush-.07f*load),apeScale);
@@ -335,7 +351,7 @@ internal sealed class RecoveryRapidSweepGorilla : MonoBehaviour
                             Start = cut + Vector3.up * (inside ? apeScale * 3.8f : apeScale * 2.5f),
                             End = cut - Vector3.up,
                             Radius = cutRadius,
-                            Remaining = inside ? 380000 : 230000,
+                            Remaining = HayBudgetPerHit,
                             StartFrame = Time.frameCount + 2
                         });
                         HitsCleared++;
@@ -461,7 +477,7 @@ internal sealed class RecoveryRapidSweepGorilla : MonoBehaviour
 
     static Material Tone(Color color)
     {
-        var mat = new Material(Shader.Find("Universal Render Pipeline/Lit"));
+        var mat = new Material(RecoveryArt.ToonSurfaceShader);
         mat.SetColor("_BaseColor",color);
         return mat;
     }

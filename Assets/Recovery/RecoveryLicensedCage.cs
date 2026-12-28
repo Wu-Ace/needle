@@ -109,13 +109,13 @@ public sealed class RecoveryCageVisual:MonoBehaviour
         ad.errorReceived += (player, message) => { Debug.LogWarning("[JailAd] "+message); FinishAd(player); };
         lastFrame = -1;
         lastProgress = Time.realtimeSinceStartup;
-        ad.Play();
+        GameplayBackgroundMusic.PlayVideo(ad);
     }
     void FinishAd(UnityEngine.Video.VideoPlayer player)
     {
         if (!ad || player != ad) return;
         ad = null;
-        player.Stop();
+        GameplayBackgroundMusic.StopVideo(player);
         Destroy(player);
     }
     bool confined;
@@ -193,7 +193,6 @@ public sealed class RecoveryCageVisual:MonoBehaviour
 public sealed class CageAdDisplay : MonoBehaviour
 {
     Transform screen;
-    Material surface;
     Texture shown;
     float departure;
     bool leaving;
@@ -202,7 +201,7 @@ public sealed class CageAdDisplay : MonoBehaviour
     internal Vector2 ScreenSize => screen.lossyScale;
     internal Vector3 FramingPoint=>screen.position;
     internal static CageAdDisplay Departing {get;private set;}
-    internal float ReturnToPlayer => Mathf.SmoothStep(0,1,Mathf.InverseLerp(.24f,1.34f,Time.unscaledTime-departure));
+    internal float ReturnToPlayer => Mathf.SmoothStep(0,1,Mathf.InverseLerp(.24f,1.34f,Time.time-departure));
     internal Vector3 CameraSide {get; private set;}
     internal Bounds Framing {get;private set;}
     internal static CageAdDisplay Create(Transform cage,Bounds bounds){
@@ -210,24 +209,12 @@ public sealed class CageAdDisplay : MonoBehaviour
         root.transform.SetParent(cage,false);
         var display=root.AddComponent<CageAdDisplay>();
         display.CameraSide=cage.TransformDirection(new Vector3(.72f,0,1).normalized);
-        var panel=GameObject.CreatePrimitive(PrimitiveType.Quad);
-        panel.name="Jail video screen";
-        var collider=panel.GetComponent<Collider>();collider.enabled=false;Destroy(collider);
-        display.screen=panel.transform;
-        display.screen.SetParent(root.transform,false);
+        display.screen = new GameObject("Jail video screen anchor").transform;
+        display.screen.SetParent(root.transform, false);
         float width=2f*Mathf.Clamp(bounds.size.x*1.18f,2.8f,4f);
         display.screen.localScale=new Vector3(width,width*9/16,1);
         display.screen.position=bounds.center+Vector3.up*(bounds.extents.y+.65f+display.screen.lossyScale.y*.5f);
-        display.surface=new Material(Shader.Find("Universal Render Pipeline/Unlit")??Shader.Find("Unlit/Texture"));
-        panel.GetComponent<MeshRenderer>().enabled=false;
-        panel.GetComponent<MeshRenderer>().sharedMaterial=display.surface;
         return display;
-    }
-    internal void Show(Texture t){
-        if(shown==t)return;
-        shown=t;surface.mainTexture=t;
-        screen.GetComponent<MeshRenderer>().enabled=true;
-        if(surface.HasProperty("_BaseMap"))surface.SetTexture("_BaseMap",t);
     }
     RenderTexture frameBuffer;
     Texture2D sheet;
@@ -252,37 +239,34 @@ public sealed class CageAdDisplay : MonoBehaviour
         }
         if(!frameBuffer)frameBuffer=new RenderTexture(960,540,0,RenderTextureFormat.ARGB32);
         Graphics.Blit(video,frameBuffer);
-        Show(frameBuffer);
+        shown = frameBuffer;
     }
     internal void Leave(System.Collections.Generic.List<Transform> parts,Bounds frame){
         // Keep the final decoded frame visible as the cage rises.
         transform.SetParent(null,true);
         foreach(var part in parts)if(part)part.SetParent(transform,true);
         initial=transform.position;Framing=frame;Departing=this;
-        departure=Time.unscaledTime;leaving=true;
+        departure=Time.time;leaving=true;
     }
-    void OnEnable()=>UnityEngine.Rendering.RenderPipelineManager.beginCameraRendering+=Face;
-    void OnDisable(){
-        UnityEngine.Rendering.RenderPipelineManager.beginCameraRendering-=Face;
-        if(Departing==this)Departing=null;
+    void OnDisable()
+    {
+        if (Departing == this) Departing = null;
     }
-    void Face(UnityEngine.Rendering.ScriptableRenderContext ctx,Camera camera){
-        if(!screen)return;
-        Vector3 away=screen.position-camera.transform.position;
-        if(away.sqrMagnitude>.001f)screen.rotation=Quaternion.LookRotation(away,Vector3.up);
-        if (camera.cameraType == CameraType.Game && camera.targetTexture == null) {
-            Vector3 a = camera.WorldToScreenPoint(screen.TransformPoint(new Vector3(-.5f,.5f,0)));
-            Vector3 b = camera.WorldToScreenPoint(screen.TransformPoint(new Vector3(.5f,-.5f,0)));
-            projection = a.z > 0 && b.z > 0 ? Rect.MinMaxRect(Mathf.Min(a.x,b.x),Screen.height-Mathf.Max(a.y,b.y),
-                Mathf.Max(a.x,b.x),Screen.height-Mathf.Min(a.y,b.y)) : default;
-        }
-    }
-    void OnGUI(){
-        using var sahurUi = SahurImpactFeedback.OffsetGui();
-        if (projection.width <= 0 || Event.current.type != EventType.Repaint) return;
-        if (sheet && !missingSheet)
-            GUI.DrawTextureWithTexCoords(projection,sheet,new Rect((tile%6)/6f,(3-tile/6)/4f,1f/6,1f/4));
-        else if (!shown) return;
+
+    void OnGUI()
+    {
+        if (Event.current.type != EventType.Repaint) return;
+        bool useSheet = sheet && !missingSheet;
+        if (!useSheet && !shown) return;
+
+        float width = Mathf.Min(Screen.width * .34f, Screen.height * .25f * 16f / 9f);
+        float height = width * 9f / 16f;
+        float rise = leaving ? ReturnToPlayer * (Screen.height + height) : 0f;
+        projection = new Rect((Screen.width - width) * .5f, (Screen.height - height) * .5f - rise, width, height);
+        if (useSheet)
+            GUI.DrawTextureWithTexCoords(projection, sheet, new Rect((tile % 6) / 6f, (3 - tile / 6) / 4f, 1f / 6f, 1f / 4f));
+        else
+            GUI.DrawTexture(projection, shown);
         DrawCaption();
     }
     GUIStyle captionStyle;
@@ -362,11 +346,11 @@ public sealed class CageAdDisplay : MonoBehaviour
     }
     void Update(){
         if(!leaving)return;
-        float t=Mathf.Clamp01((Time.unscaledTime-departure-.24f)/1.1f);
+        float t=Mathf.Clamp01((Time.time-departure-.24f)/1.1f);
         transform.position=initial+Vector3.up*(14f*t*t);
         if(t>=1)Destroy(gameObject);
     }
-    void OnDestroy(){if(sheet)Destroy(sheet);if(surface)Destroy(surface);if(frameBuffer){frameBuffer.Release();Destroy(frameBuffer);}}
+    void OnDestroy(){if(sheet)Destroy(sheet);if(frameBuffer){frameBuffer.Release();Destroy(frameBuffer);}}
 }
 
 internal sealed class CageLandingHay : MonoBehaviour
@@ -419,11 +403,11 @@ internal sealed class CageLandingHay : MonoBehaviour
         if (!landed)
         {
             if (y<previousY-.0001f) descending=true;
-            else if (descending) { landed=true; impactTime=Time.unscaledTime; }
+            else if (descending) { landed=true; impactTime=Time.time; }
             previousY=y;
             return;
         }
-        float t=Mathf.Clamp01((Time.unscaledTime-impactTime)/.42f);
+        float t=Mathf.Clamp01((Time.time-impactTime)/.42f);
         for (int i=0;i<piles.Length;i++)
         {
             float travel=(.28f+.09f*(i%3))*t*(2f-t);

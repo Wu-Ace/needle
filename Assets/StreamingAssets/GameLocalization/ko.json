@@ -1,4 +1,8 @@
 {
+  "Gift panel": "선물 패널",
+  "Likes / comments progress": "좋아요·댓글 진행률",
+  "Audience HUD on": "켜짐",
+  "Audience HUD off": "꺼짐",
   "Start a new game? Your current progress will be replaced.": "새 게임을 시작할까요? 현재 진행 상황을 덮어쓰게 됩니다.",
   "Could not start a new campaign. Existing progress has been kept.": "새 캠페인을 시작하지 못했습니다. 기존 진행 상황은 그대로 유지됩니다.",
   "{0:0}s": "{0:0}초",

@@ -432,20 +432,54 @@ namespace NeedleInAHaystack.Gameplay
 			}
 			bool hotPotato = type == BuriedFindType.Bomb && global::RecoveryAirdropTrail.Dispatching;
 			var player = NetworkManager.Singleton.LocalClient?.PlayerObject;
-			if (hotPotato && player != null)
-			{
-				Vector3 forward = pose.rotation * Vector3.forward;
+            bool keepBombInPlace = false;
+            if (hotPotato && player != null)
+            {
+                Vector3 origin = player.transform.position;
+                Vector3 forward = Vector3.ProjectOnPlane(pose.position - origin, Vector3.up).normalized;
+                var playerCapsule = player.GetComponentInChildren<CapsuleCollider>();
+                float playerHeight = playerCapsule ? Mathf.Max(1.8f, playerCapsule.bounds.size.y) : 1.8f;
                 const float clearance = 1.65f;
+                float modelClearance = playerHeight * 1.65f * .5f * 1.48f + .12f;
+                Bounds bombExclusion = default;
+                bool hasBlindbox = director.TryGetComponent<RecoveryBlindbox>(out var blindbox)
+                    && blindbox.TryChestExclusion(out bombExclusion);
+                if (hasBlindbox) bombExclusion.Expand(2f * modelClearance);
+                keepBombInPlace = true;
                 for (int i = 0; i < 16; i++)
                 {
-                    var side = Quaternion.Euler(0f, ((i+1)/2)*22.5f*(i%2==0?1f:-1f),0f) * forward;
-                    var point = player.transform.position + side * 4.1f + Vector3.up * 2f;
-                    if (director.PhysicsHay != null) point.y = Mathf.Max(point.y, director.PhysicsHay.SurfaceHeight(point) + clearance);
-                    if (Physics.CheckSphere(point,clearance,~0,QueryTriggerInteraction.Ignore)) continue;
+                    var side = Quaternion.Euler(0f, ((i + 1) / 2) * 22.5f * (i % 2 == 0 ? 1f : -1f), 0f) * forward;
+                    var point = origin + side * 4.1f + Vector3.up * 2f;
+                    // Search at the player's depth. The column surface may be the roof of a tunnel.
+                    if ((hasBlindbox && bombExclusion.Contains(point)) ||
+                        Physics.CheckSphere(point, clearance, ~0, QueryTriggerInteraction.Ignore)) continue;
                     pose.position = point;
+                    keepBombInPlace = false;
                     break;
                 }
-			}
+                if (keepBombInPlace)
+                {
+                    Vector3 fallback = origin + Vector3.up * 2f;
+                    if (hasBlindbox && bombExclusion.Contains(fallback))
+                    {
+                        Vector3 left = new Vector3(bombExclusion.min.x - .05f, fallback.y, fallback.z);
+                        Vector3 right = new Vector3(bombExclusion.max.x + .05f, fallback.y, fallback.z);
+                        Vector3 back = new Vector3(fallback.x, fallback.y, bombExclusion.min.z - .05f);
+                        Vector3 front = new Vector3(fallback.x, fallback.y, bombExclusion.max.z + .05f);
+                        var candidates = new[] { left, right, back, front };
+                        float closest = float.PositiveInfinity;
+                        foreach (var candidate in candidates)
+                        {
+                            float distance = (candidate - fallback).sqrMagnitude;
+                            if (distance >= closest) continue;
+                            closest = distance;
+                            pose.position = candidate;
+                        }
+                        keepBombInPlace = Physics.CheckSphere(pose.position, clearance, ~0, QueryTriggerInteraction.Ignore);
+                    }
+                    else pose.position = fallback;
+                }
+            }
 			uint num = 0u;
 			for (int i = 0; i < 4096; i++)
 			{
@@ -466,6 +500,14 @@ namespace NeedleInAHaystack.Gameplay
 			{
 				if (hotPotato)
 				{
+                    if (keepBombInPlace && buriedFindItem.Body != null)
+                    {
+                        var body = buriedFindItem.Body;
+                        body.collisionDetectionMode = CollisionDetectionMode.Discrete;
+                        body.isKinematic = true;
+                        foreach (var collider in buriedFindItem.GetComponentsInChildren<Collider>(true))
+                            if (!collider.isTrigger) collider.enabled = false;
+                    }
                     var sender = RecoveryGiftPanel.BindPotato(buriedFindItem.transform);
                     if (sender != null) sender.Model = buriedFindItem.transform;
                     if(buriedFindItem is ExplosiveFindItemBase hotBomb) hotBomb.hotPotatoAccent=true;

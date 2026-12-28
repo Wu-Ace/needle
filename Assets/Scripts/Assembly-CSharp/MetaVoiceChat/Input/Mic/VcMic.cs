@@ -73,15 +73,15 @@ namespace MetaVoiceChat.Input.Mic
 				StopRecording();
 				return false;
 			}
-			if (AudioClip.channels != 1)
+			if (AudioClip.channels != 1 || samplesPerFrame <= 0 || AudioClip.samples < samplesPerFrame)
 			{
-				Debug.LogWarning("Microphone must have exactly one channel for voice chat!");
+				Debug.LogWarning("Voice chat requires a mono microphone with a valid capture buffer.");
 				StopRecording();
 				return false;
 			}
-			recordCoroutine = coroutineProvider.StartCoroutine(CoRecord());
 			IsRecording = true;
-			return true;
+			recordCoroutine = coroutineProvider.StartCoroutine(CoRecord());
+			return IsRecording;
 		}
 
 		public void StopRecording()
@@ -107,40 +107,31 @@ namespace MetaVoiceChat.Input.Mic
 
 		private IEnumerator CoRecord()
 		{
-			int i = 0;
-			int readAbsPos = 0;
+			var clip = AudioClip;
+			long wraps = 0;
+			long readAbsPos = 0;
 			int prevPos = 0;
 			float[] samples = new float[samplesPerFrame];
-			while (AudioClip != null && Microphone.IsRecording(ActiveDevice))
+			while (clip && clip == AudioClip && Microphone.IsRecording(ActiveDevice))
 			{
-				bool flag = true;
-				while (flag)
+				int capacity = clip.samples;
+				int position = Microphone.GetPosition(ActiveDevice);
+				// A disconnected input can temporarily expose a zero-length clip.
+				if (capacity < samples.Length || position < 0 || position > capacity) break;
+				if (position < prevPos) wraps++;
+				prevPos = position;
+				long available = wraps * capacity + position;
+				while (readAbsPos + samples.Length < available)
 				{
-					int position = Microphone.GetPosition(ActiveDevice);
-					if (position < prevPos)
-					{
-						i++;
-					}
-					prevPos = position;
-					int num = i * AudioClip.samples + position;
-					int num2 = readAbsPos + samples.Length;
-					if (num2 < num)
-					{
-						int offsetSamples = readAbsPos % AudioClip.samples;
-						AudioClip.GetData(samples, offsetSamples);
-						int arg = NextFrameIndex;
-						OnFrameReady?.Invoke(arg, samples);
-						readAbsPos = num2;
-						flag = true;
-					}
-					else
-					{
-						flag = false;
-					}
+					if (!clip.GetData(samples, (int)(readAbsPos % capacity))) break;
+					readAbsPos += samples.Length;
+					int index = NextFrameIndex;
+					OnFrameReady?.Invoke(index, samples);
+					if (clip != AudioClip) yield break;
 				}
 				yield return null;
 			}
-			StopRecording();
+			if (clip == AudioClip) StopRecording();
 		}
 
 		public void Dispose()

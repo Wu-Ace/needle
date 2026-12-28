@@ -7,7 +7,6 @@ namespace NeedleInAHaystack
 {
 	public sealed class BuildVersionLabel : MonoBehaviour
 	{
-		public const string WindowsReleaseVersion = "1.1.18";
 		public const string RootName = "Build Version Overlay";
 
 		public const string LabelName = "Build Version Label";
@@ -92,7 +91,7 @@ namespace NeedleInAHaystack
 		{
 			EnsureLabel();
 			label.enabled = false;
-			label.text = FormatVersion(RecoveryIsolation.PlayerRelease ? WindowsReleaseVersion : Application.version);
+			label.text = FormatVersion(Application.version);
 			ApplyLayout(InsetsDiffer && GameObject.Find("join_discord") != null);
 		}
 

@@ -25,14 +25,14 @@ internal static class HotPotatoPreviewBuild
 
     static void BuildTo(string output)
     {
-        var report = BuildPipeline.BuildPlayer(new BuildPlayerOptions
+        var report = NeedlePreviewBuild.Run(() => BuildPipeline.BuildPlayer(new BuildPlayerOptions
         {
             scenes = EditorBuildSettings.scenes.Where(scene => scene.enabled).Select(scene => scene.path).ToArray(),
             locationPathName = output,
             target = BuildTarget.StandaloneWindows64,
             options = BuildOptions.None,
             extraScriptingDefines = new[] { "NEEDLE_GIFT_PANEL" }
-        });
+        }));
         if (report.summary.result != BuildResult.Succeeded) throw new Exception(report.summary.result.ToString());
     }
 }

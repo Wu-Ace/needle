@@ -19,7 +19,7 @@ namespace NeedleInAHaystack.Gameplay
             return true;
         }
 
-        const int FarmNeedleChestCount = 15;
+        const int FarmNeedleChestCount = 10;
         readonly System.Collections.Generic.List<BuriedLikeChest> farmNeedleChests = new();
         bool farmNeedleChestLayout;
         float nextNeedleChestPlacement;
@@ -35,6 +35,7 @@ namespace NeedleInAHaystack.Gameplay
         void RestoreFarmNeedleChests(NeedleRunSaveData save)
         {
             nextNeedleChestPlacement = 0;
+            pendingFarmNeedleReveals.Clear();
             CloseFarmNeedleReveal();
             foreach (var chest in farmNeedleChests)
                 if (chest.model) Destroy(chest.model.gameObject);
@@ -86,6 +87,8 @@ namespace NeedleInAHaystack.Gameplay
         void UpdateFarmNeedleChests()
         {
             if (!FarmNeedleChestMode || restoringRun || Phase != HayRunPhase.Searching) return;
+            // Older saves may already meet the reduced goal.
+            if (farmChestNeedlesFound >= FarmNeedleChestCount) { FinishClearingNeedle(); return; }
             if (!farmNeedleChestLayout && Time.time >= nextNeedleChestPlacement)
             {
                 nextNeedleChestPlacement = Time.time + 3f;
@@ -108,6 +111,7 @@ namespace NeedleInAHaystack.Gameplay
         {
             var random = new System.Random(LayoutSeed ^ 0x127AD531);
             var covered = new System.Collections.Generic.List<int>();
+            bool hasExhibit = TryBlindboxChestFootprint(out var footprint);
 
             var layeredPositions = new System.Collections.Generic.List<Vector3>();
             if (heap == null)
@@ -135,6 +139,7 @@ namespace NeedleInAHaystack.Gameplay
                     {
                         int cell = heap.CellIndex(x, z);
                         if (heap.IsBlocked(cell)) continue;
+                        if (hasExhibit && InChestFootprint(footprint, heap.CellCenter(x, z))) continue;
                         if (heap.UnitsAt(cell) * heap.MetresPerUnit < 1.2f) continue;
                         covered.Add(cell);
                     }
@@ -208,32 +213,19 @@ namespace NeedleInAHaystack.Gameplay
             MarkRunDirty();
         }
 
-        private AudioSource farmNeedleRevealAudio;
-
         void CollectFarmChestNeedle(BuriedLikeChest chest)
         {
             int findId = int.MaxValue - farmChestNeedlesFound;
             fieldGuide ??= new NeedleFieldGuide();
             int type = fieldGuide.ChooseFarmType(LayoutSeed, networkFreePlayResetCount.Value,
-                farmChestNeedlesFound, FarmNeedleChestCount, out farmNeedleRevealIsNew);
+                farmChestNeedlesFound, FarmNeedleChestCount, out bool isNew);
             fieldGuide.Record(LayoutSeed, networkFreePlayResetCount.Value, false, findId, type);
             leaderboardNeedlesFound.Add(findId);
             while (farmChestNeedleTypes.Count < farmChestNeedlesFound)
                 farmChestNeedleTypes.Add(FarmChestGalleryType(farmChestNeedleTypes.Count));
             farmChestNeedleTypes.Add(type);
             farmChestNeedlesFound++;
-            farmNeedleRevealType = type;
-            var revealClip = Resources.Load<AudioClip>("Audio/FarmNeedleChestReveal");
-            if (revealClip != null)
-            {
-                if (farmNeedleRevealAudio == null)
-                {
-                    farmNeedleRevealAudio = gameObject.AddComponent<AudioSource>();
-                    farmNeedleRevealAudio.playOnAwake = false;
-                    farmNeedleRevealAudio.spatialBlend = 0f;
-                }
-                GameplaySfxPlayback.PlayOneShot(farmNeedleRevealAudio, revealClip, 1f);
-            }
+            pendingFarmNeedleReveals.Enqueue((type, isNew));
             if (farmChestNeedlesFound == 1 || System.Array.IndexOf(FixedFarmExpansionNeedles, farmChestNeedlesFound) >= 0) OpenFixedFarmUnlockNotice(farmChestNeedlesFound > 1);
             AdvanceFarmTask(8);
             ChestStrawBurst(chest.model.position, 12, 2f);

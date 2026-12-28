@@ -1,4 +1,8 @@
 {
+  "Gift panel": "Pannello dei regali",
+  "Likes / comments progress": "Avanzamento di Mi piace e commenti",
+  "Audience HUD on": "Attivo",
+  "Audience HUD off": "Disattivo",
   "Start a new game? Your current progress will be replaced.": "Iniziare una nuova partita? I tuoi progressi attuali verranno sovrascritti.",
   "Could not start a new campaign. Existing progress has been kept.": "Impossibile avviare una nuova campagna. I tuoi progressi sono stati conservati.",
   "Hay eaten: {0:N0}": "Fieno mangiato: {0:N0}",

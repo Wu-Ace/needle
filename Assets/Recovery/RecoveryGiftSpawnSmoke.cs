@@ -15,7 +15,7 @@ internal sealed class RecoveryGiftSpawnSmoke : MonoBehaviour
         var renderers = actor.GetComponentsInChildren<Renderer>();
         reveal.hidden = System.Array.FindAll(renderers, renderer => !renderer.forceRenderingOff);
         foreach (var renderer in reveal.hidden) renderer.forceRenderingOff = true;
-        reveal.revealAt = Time.unscaledTime + LeadTime;
+        reveal.revealAt = Time.time + LeadTime;
 
         Burst(actor, scale, count, departing: false);
     }
@@ -25,9 +25,15 @@ internal sealed class RecoveryGiftSpawnSmoke : MonoBehaviour
         Burst(actor, scale, count, departing: true);
     }
 
-    static void Burst(Transform actor, float scale, int count, bool departing)
+    internal static void TransformSmoke(Transform actor)
+    {
+        Burst(actor, 1f, 24, departing: false, transforming: true);
+    }
+
+    static void Burst(Transform actor, float scale, int count, bool departing, bool transforming = false)
     {
         var root = new GameObject(departing ? "Gift departure white smoke" : "Gift spawn white smoke");
+        if (transforming) root.name = "Cyclone transformation smoke";
         if (departing)
             UnityEngine.SceneManagement.SceneManager.MoveGameObjectToScene(root, actor.gameObject.scene);
         else
@@ -42,7 +48,7 @@ internal sealed class RecoveryGiftSpawnSmoke : MonoBehaviour
         main.startLifetime = new ParticleSystem.MinMaxCurve(.55f, .9f);
         main.startSpeed = 0;
         main.maxParticles = count;
-        main.simulationSpace = ParticleSystemSimulationSpace.World;
+        main.simulationSpace = transforming ? ParticleSystemSimulationSpace.Local : ParticleSystemSimulationSpace.World;
         main.useUnscaledTime = true;
         main.stopAction = ParticleSystemStopAction.Destroy;
         var emission = particles.emission;
@@ -52,7 +58,7 @@ internal sealed class RecoveryGiftSpawnSmoke : MonoBehaviour
         var size = particles.sizeOverLifetime;
         size.enabled = true;
         size.size = new ParticleSystem.MinMaxCurve(1, new AnimationCurve(
-            new Keyframe(0, .28f), new Keyframe(.24f, 1), new Keyframe(.52f, .85f), new Keyframe(1, 0)));
+            new Keyframe(0, transforming ? .95f : .28f), new Keyframe(.24f, 1), new Keyframe(.52f, .85f), new Keyframe(1, 0)));
         var particleRenderer = root.GetComponent<ParticleSystemRenderer>();
         particleRenderer.renderMode = ParticleSystemRenderMode.Mesh;
         particleRenderer.mesh = GetPuffMesh();
@@ -72,13 +78,22 @@ internal sealed class RecoveryGiftSpawnSmoke : MonoBehaviour
                 startSize = (.54f + .40f * (i % 7) / 6f) * scale,
                 rotation3D = new Vector3(i * 31, i * 47, i * 61)
             };
+            if (transforming)
+            {
+                // Cover the swap on its first frame, including while running.
+                float height = .32f + .46f * (i % 4);
+                puff.position = outward * .28f + Vector3.up * height;
+                puff.velocity = outward * (1.45f + .22f * (i % 5)) + Vector3.up * (.55f + .22f * (i % 3));
+                puff.startSize = .91f + .11f * (i % 3);
+                puff.startLifetime = .48f + .04f * (i % 6);
+            }
             particles.Emit(puff, 1);
         }
     }
 
     void Update()
     {
-        if (Time.unscaledTime >= revealAt) Destroy(this);
+        if (Time.time >= revealAt) Destroy(this);
     }
 
     void OnDisable()

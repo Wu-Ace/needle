@@ -787,7 +787,8 @@ namespace NeedleInAHaystack
 
 		private void Update()
 		{
-			if (runActive && !NeedleVictoryCinematic.IsPlaying)
+			// Leave periodic photos due until the starship finishes its sweep.
+			if (runActive && !NeedleVictoryCinematic.IsPlaying && !RecoveryMeteorLasso.Active)
 			{
 				HaystackDirector activeLocalDirector = HaystackDirector.ActiveLocalDirector;
 				if (activeLocalDirector != null && activeLocalDirector.IsServer && Time.unscaledTime >= nextSafetyCaptureAt)
@@ -932,7 +933,11 @@ namespace NeedleInAHaystack
 			{
 				return;
 			}
-			if (generation != captureGeneration)
+			// A gift can start during the capture delay. Skip transient snapshots at
+			// render time so they never force a second camera pass or capture a stale pose.
+			bool ending = request.Kind == SessionRecapMomentKind.NeedleFound ||
+				request.Kind == SessionRecapMomentKind.FinalCrew || request.Kind == SessionRecapMomentKind.ArenaWinner;
+			if (generation != captureGeneration || (RecoveryMeteorLasso.Active && !ending))
 			{
 				captureInFlight = false;
 				return;

@@ -246,7 +246,7 @@ public sealed class RecoveryAirdropGround : MonoBehaviour
 
         if (!physicsPile && physicalHeap == null && director.IsServer)
         {
-            int deposited = RecoveryYeetCannon.Deposit(director, GiftSender, () => director.RestoreLayeredGiftHay(source, HalfWidth, StrandsPerSample));
+            int deposited = RecoveryYeetCannon.Deposit(director, GiftSender, () => director.RestoreLayeredGiftHay(source, HalfWidth, StrandsPerSample / 2));
             DepositedPieces += deposited;
             if (GiftSender != null) GiftSender.Added += deposited;
         }
@@ -386,12 +386,12 @@ public sealed class RecoveryAirdropGround : MonoBehaviour
         if (batchPieces == 0) return;
         foreach (int cell in touchedCells)
         {
-            columns.Add((cell, spreadUnits[cell] * 2));
+            columns.Add((cell, spreadUnits[cell]));
             spreadUnits[cell] = 0;
         }
         touchedCells.Clear();
         int pieces = director.IsServer && ReferenceEquals(physicalHeap, director.PhysicsHay)
-            ? RecoveryYeetCannon.Deposit(director, GiftSender, () => director.AddAirdropRidgeServer(columns, batchUnits * 2, reserveRandom, batchPieces * 2))
+            ? RecoveryYeetCannon.Deposit(director, GiftSender, () => director.AddAirdropRidgeServer(columns, batchUnits, reserveRandom, batchPieces))
             : 0;
         if (pieces > 0)
         {

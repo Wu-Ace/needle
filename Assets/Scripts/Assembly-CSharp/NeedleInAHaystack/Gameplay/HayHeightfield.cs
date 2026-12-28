@@ -61,6 +61,22 @@ namespace NeedleInAHaystack.Gameplay
 
 		public const int UnitsPerPiece = 64;
 
+        // The room reserves existing bottom units. No extra pieces or separate save ledger.
+        internal Dictionary<int,int> roomFloor;
+        internal bool roomOccupied;
+        int Sheltered(int cell) => roomFloor != null && roomFloor.TryGetValue(cell,out int floor)
+            ? Math.Min(units[cell],floor) : 0;
+        int Reserved(int cell) => roomOccupied ? 0 : Sheltered(cell);
+        int Available(int cell) => units[cell] - Reserved(cell);
+
+        internal long LimitOutdoorRemoval(long requested)
+        {
+            if (roomFloor == null || roomOccupied) return requested;
+            long remaining = TotalUnits;
+            foreach (int cell in roomFloor.Keys) remaining -= Sheltered(cell);
+            return Math.Min(requested,remaining / UnitsPerPiece);
+        }
+
 		public const float CellSize = 0.2f;
 
 		public const int ChunkCells = 32;
@@ -229,7 +245,9 @@ namespace NeedleInAHaystack.Gameplay
 			}
 		}
 
-		public bool TryGetMarker(int id, out Marker marker)
+		internal void CollectMarkerIds(HashSet<int> ids){ foreach(int id in markers.Keys) ids.Add(id); }
+
+        public bool TryGetMarker(int id, out Marker marker)
 		{
 			return markers.TryGetValue(id, out marker);
 		}
@@ -407,6 +425,11 @@ namespace NeedleInAHaystack.Gameplay
 					float num3 = GroundAt(num2);
 					low -= num3;
                     high -= num3;
+                    if(suspended.TryGetValue(num2,out var roof))
+                    {
+                        low-=Mathf.Clamp(low-roof.floor,0,roof.remaining);
+                        high-=Mathf.Clamp(high-roof.floor,0,roof.remaining);
+                    }
                     if(openings.TryGetValue(num2,out var opening))
                     {
                         float floor=opening.floor*MetresPerUnit, gap=opening.gap*MetresPerUnit;
@@ -417,10 +440,12 @@ namespace NeedleInAHaystack.Gameplay
 					if (retainedFraction > 0f && !roverFloors.ContainsKey(num2))
                         roverFloors.Add(num2, Mathf.CeilToInt(units[num2] * retainedFraction));
                     if(roverFloors!=null) low=Mathf.Max(low,RoverFloor(num2,roverFloors)*MetresPerUnit);
+                    int reserved = Reserved(num2);
+                    if (reserved > 0) low = Mathf.Max(low,reserved * MetresPerUnit);
                     float num4 = Mathf.Min(high, b2) - Mathf.Max(low, 0f);
 					if (!(num4 <= 0f))
 					{
-						int num5 = Mathf.Min(units[num2], Mathf.FloorToInt(num4 / MetresPerUnit));
+						int num5 = Mathf.Min(units[num2]-reserved, Mathf.FloorToInt(num4 / MetresPerUnit));
 						if (num5 > 0)
 						{
 							int item = Mathf.Clamp(Mathf.CeilToInt(Mathf.Min(high, b2) / MetresPerUnit), num5, units[num2]);
@@ -467,10 +492,10 @@ namespace NeedleInAHaystack.Gameplay
 			{
 				if (units[i] > 0 && !IsBlocked(i))
 				{
-					num += units[i];
-				}
-			}
-			long num2 = Math.Min(pieces * 64, num);
+					num += Available(i);
+                }
+            }
+            long num2 = Math.Min(pieces * 64, roomFloor == null || roomOccupied ? num : num / 64 * 64);
 			if (num2 <= 0)
 			{
 				return 0L;
@@ -480,14 +505,14 @@ namespace NeedleInAHaystack.Gameplay
 			{
 				if (units[j] > 0 && !IsBlocked(j))
 				{
-					num3 += TakeOffTop(j, (int)Math.Min(units[j], units[j] * num2 / num));
+					num3 += TakeOffTop(j, (int)Math.Min(Available(j), Available(j) * num2 / num));
 				}
 			}
 			int num4 = 0;
 			int num5 = 0;
 			while (num3 < num2 && num5 < 2 * units.Length)
 			{
-				if (units[num4] > 0 && !IsBlocked(num4))
+				if (Available(num4) > 0 && !IsBlocked(num4))
 				{
 					num3 += TakeOffTop(num4, 1);
 				}
@@ -1258,6 +1283,39 @@ namespace NeedleInAHaystack.Gameplay
 
 		// For an undercut column, units[cell] remains the solid volume. The interval
         // [floor, floor + gap) is air. The remaining solid sits above the opening.
+        // Removed units are charged once. Until settlement the empty span supports the roof.
+        sealed class RoofSpan { internal float depth, remaining, along, floor; }
+        readonly Dictionary<int,RoofSpan> suspended = new();
+        internal void CopySuspendedRoof(byte[] mask)
+        {
+            Array.Clear(mask,0,mask.Length);
+            foreach(var pair in suspended)
+                if(pair.Value.remaining>0 && units[pair.Key]*MetresPerUnit>pair.Value.floor+.02f)
+                    mask[pair.Key]=255;
+        }
+        internal readonly List<int> exposedCuts=new List<int>();
+        internal bool cuttingRoof;
+        internal Vector3 roofOrigin,roofAxis;
+        float AirDepth(int cell) => suspended.Count!=0 && suspended.TryGetValue(cell,out var r) ? r.remaining : 0f;
+        internal void SettleRoof(float time,float length)
+        {
+            foreach(var pair in suspended)
+            {
+                var r=pair.Value;
+                float delay=Mathf.Clamp((length-Mathf.Floor(r.along/2)*2)*.022f,0,.60f);
+                float t=Mathf.Clamp01((time-delay)/.34f);
+                float next=r.depth*(1-t*t);
+                if(next==r.remaining)continue;
+                r.remaining=next;
+                MarkDirty(pair.Key);
+            }
+            if(time>=1 && suspended.Count>0){
+                float peak=0;
+                foreach(var r in suspended.Values)peak=Mathf.Max(peak,r.depth);
+                Debug.Log($"Roof settled cells={suspended.Count} peakDrop={peak:F3}m");
+                suspended.Clear();
+            }
+        }
         internal readonly Dictionary<int,(int floor,int gap)> openings = new();
         internal float FloorDepth(int cell) => openings.TryGetValue(cell,out var opening)
             ? opening.floor * MetresPerUnit : HeightAt(cell);
@@ -1274,12 +1332,12 @@ namespace NeedleInAHaystack.Gameplay
 
 		public float HeightAt(int cell)
 		{
-			return (float)units[cell] * MetresPerUnit;
+			return (float)units[cell] * MetresPerUnit + AirDepth(cell);
 		}
 
 		public float HeightAt(int x, int z)
 		{
-			return (float)units[CellIndex(x, z)] * MetresPerUnit;
+			return HeightAt(CellIndex(x,z));
 		}
 
 		internal void CopyChunkHeights(int chunk, float[] destination, int offset)
@@ -1295,7 +1353,7 @@ namespace NeedleInAHaystack.Gameplay
 				int num5 = offset + i * 32;
 				for (int j = 0; j < 32; j++)
 				{
-					destination[num5 + j] = openings.Count == 0 ? (float)array[num4+j]*metresPerUnit : FloorDepth(num4+j);
+					destination[num5 + j] = openings.Count == 0 && suspended.Count == 0 ? (float)array[num4+j]*metresPerUnit : FloorDepth(num4+j);
 				}
 			}
 		}
@@ -1379,6 +1437,7 @@ namespace NeedleInAHaystack.Gameplay
                     }
                     keep=Mathf.Max(keep,trainFloor);
                 } else keep=Mathf.Max(keep,RoverFloor(cell,floors));
+                keep=Mathf.Max(keep,Sheltered(cell));
                 int move=units[cell]-keep;
                 if(move<=0)continue;
                 var landing=train ? world + right*(Vector3.Dot(offset,right)>=0 ? 1f : -1f)*7f : world+discharge*12f;
@@ -1411,7 +1470,37 @@ namespace NeedleInAHaystack.Gameplay
             }
             return changed;
         }
-		public float SurfaceHeight(Vector3 world)
+		internal float HighestSurfaceHeight()
+		{
+			float highest = Origin.y;
+			for (int cell = 0; cell < units.Length; cell++)
+			{
+				if (units[cell] == 0) continue;
+				int gap = openings.TryGetValue(cell, out var opening) ? opening.gap : 0;
+				float surface = Origin.y + GroundAt(cell) + (units[cell] + (float)gap) * MetresPerUnit;
+				highest = Mathf.Max(highest, surface);
+			}
+			return highest;
+		}
+
+		internal float OdditySupport(Vector3 world)
+        {
+            // Inside a tunnel use its floor, not the hay above the opening.
+            if (openings.Count != 0 && TryCellAt(world, out int x, out int z))
+            {
+                int cell = CellIndex(x, z);
+                if (openings.TryGetValue(cell, out var cut))
+                {
+                    float ground = Origin.y + GroundAt(cell);
+                    float floor = ground + cut.floor * MetresPerUnit;
+                    return world.y < floor + cut.gap * MetresPerUnit
+                        ? floor : ground + (units[cell] + cut.gap) * MetresPerUnit;
+                }
+            }
+            return SurfaceHeight(world);
+        }
+
+        public float SurfaceHeight(Vector3 world)
 		{
 			return GroundHeight(world) + HayDepth(world);
 		}
@@ -1420,7 +1509,7 @@ namespace NeedleInAHaystack.Gameplay
 		{
 			if (x >= 0 && z >= 0 && x < Width && z < Width)
 			{
-				return (float)units[z * Width + x] * MetresPerUnit;
+				return HeightAt(z*Width+x);
 			}
 			return 0f;
 		}
@@ -1617,7 +1706,7 @@ namespace NeedleInAHaystack.Gameplay
 				for (int j = num; j <= num2; j++)
 				{
 					int num7 = i * Width + j;
-					if (units[num7] > 0 && !IsBlocked(num7))
+					if (Available(num7) > 0 && !IsBlocked(num7))
 					{
 						float num8 = ((float)j + 0.5f) * 0.2f - vector.x;
 						float num9 = ((float)i + 0.5f) * 0.2f - vector.z;
@@ -1628,7 +1717,7 @@ namespace NeedleInAHaystack.Gameplay
 							cells.Add(num7);
 							weights.Add(num11);
 							num5 += num11;
-							num6 += units[num7];
+							num6 += Available(num7);
 						}
 					}
 				}
@@ -1650,7 +1739,7 @@ namespace NeedleInAHaystack.Gameplay
 			long num13 = 0L;
 			for (int k = 0; k < cells.Count; k++)
 			{
-				shares.Add((int)Math.Min(units[cells[k]], (long)((double)num12 * weights[k] / num5)));
+				shares.Add((int)Math.Min(Available(cells[k]), (long)((double)num12 * weights[k] / num5)));
 				num13 += shares[k];
 			}
 			List<int> list = new List<int>(cells.Count);
@@ -1663,7 +1752,7 @@ namespace NeedleInAHaystack.Gameplay
 			while (num13 < num12)
 			{
 				int index = list[num14];
-				if (shares[index] < units[cells[index]])
+				if (shares[index] < Available(cells[index]))
 				{
 					shares[index]++;
 					num13++;
@@ -1765,7 +1854,8 @@ namespace NeedleInAHaystack.Gameplay
 				int num = z * Width + x;
 				if (units[num] > 0 && !IsBlocked(num) && !cellMarkers.ContainsKey(num) && !grabbed.Contains(num))
 				{
-					int num2 = Mathf.Min(units[num], left);
+					int num2 = Mathf.Min(Available(num), left);
+                    if (num2 == 0) return;
 					crumbDonorCells.Add(num);
 					crumbDonorShares.Add(num2);
 					left -= num2;
@@ -1803,6 +1893,20 @@ namespace NeedleInAHaystack.Gameplay
 					int cell = cells[i], amount = array[i], top = cutTops[i];
                     bool hadOpening = openings.TryGetValue(cell,out var opening);
                     bool retainRoof = sideCut && (hadOpening || (units[cell]-top)*MetresPerUnit >= .06f);
+                    // Once the cut reaches daylight the remaining column is the floor.
+                    // There is no unsupported roof to keep aloft or settle later.
+                    bool openSky=cuttingRoof && (units[cell]-top)*MetresPerUnit<.03f;
+                    if(openSky){suspended.Remove(cell);exposedCuts.Add(cell);}
+                    if(cuttingRoof && !openSky && units[cell]>amount && !openings.ContainsKey(cell)){
+                        if(!suspended.TryGetValue(cell,out var span)){
+                            var center=CellCenter(cell%Width,cell/Width);
+                            span=new RoofSpan{along=Vector3.Dot(center-roofOrigin,roofAxis)};
+                            suspended.Add(cell,span);
+                        }
+                        span.floor=span.depth==0 ? (top-amount)*MetresPerUnit : Mathf.Min(span.floor,(top-amount)*MetresPerUnit);
+                        span.depth+=amount*MetresPerUnit;
+                        span.remaining=span.depth;
+                    }
                     RemoveFromColumn(cell, amount, top);
                     if (retainRoof && units[cell]>0)
                     {
@@ -2070,7 +2174,7 @@ namespace NeedleInAHaystack.Gameplay
 					continue;
 				}
 				int num3 = units[num2];
-				if (num3 > 0 && num3 <= maxUnits)
+				if (num3 > 0 && num3 <= maxUnits && Sheltered(num2)==0)
 				{
 					int num4 = NearestOpenCell(num2, coveredSet);
 					if (num4 >= 0)
@@ -2379,7 +2483,8 @@ namespace NeedleInAHaystack.Gameplay
 		}
 
 		private void Distribute(int cell, int x, int z, int amount, bool asLoose)
-		{
+        {
+            if (roomFloor != null) amount = Math.Min(amount,units[cell]-Sheltered(cell));
             if(settlingFloors!=null){
                 if(Time.unscaledTime>roverSettlesUntil){settlingFloors=null;beforeRover=null;}
                 else if(settlingFloors.TryGetValue(cell,out int floor)){
@@ -2577,7 +2682,7 @@ namespace NeedleInAHaystack.Gameplay
 				int num3 = crumbCursor;
 				crumbCursor = (crumbCursor + 1) % units.Length;
 				int num4 = units[num3];
-				if (num4 <= 0 || num4 >= thinUnits || IsBlocked(num3) || cellMarkers.ContainsKey(num3))
+				if (num4 <= 0 || num4 >= thinUnits || Sheltered(num3)>0 || IsBlocked(num3) || cellMarkers.ContainsKey(num3))
 				{
 					continue;
 				}
@@ -2696,7 +2801,7 @@ namespace NeedleInAHaystack.Gameplay
 			{
 				if (units[i] > 0 && !IsBlocked(i))
 				{
-					num2 += units[i];
+					num2 += Available(i);
 				}
 			}
 			if (num2 <= 0)
@@ -2706,7 +2811,7 @@ namespace NeedleInAHaystack.Gameplay
 			markerScratch.Clear();
 			foreach (Marker value in markers.Values)
 			{
-				if (!IsBlocked(value.Cell))
+				if (!IsBlocked(value.Cell) && value.UnitsBelow >= Reserved(value.Cell))
 				{
 					markerScratch.Add(value.Id);
 				}
@@ -2755,7 +2860,7 @@ namespace NeedleInAHaystack.Gameplay
 				if (units[num11] > 0 && !IsBlocked(num11))
 				{
 					loose[num11] = 0;
-					ChangeUnits(num11, -units[num11]);
+					ChangeUnits(num11, -Available(num11));
 					EnqueueWithNeighbors(num11);
 				}
 			}

@@ -1,4 +1,8 @@
 {
+  "Gift panel": "左侧礼物面板",
+  "Likes / comments progress": "点赞／评论进度",
+  "Audience HUD on": "开",
+  "Audience HUD off": "关",
   "Start a new game? Your current progress will be replaced.": "要开始新游戏吗？当前存档进度将被覆盖。",
   "Could not start a new campaign. Existing progress has been kept.": "无法开始新战役。原有进度已保留。",
   "{0:0}s": "{0:0}秒",

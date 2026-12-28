@@ -13,6 +13,7 @@ namespace NeedleInAHaystack.Gameplay
 				HayTool.Fan => "Fan", 
 				HayTool.BaleLauncher => "Cyclone Collector",
                 HayTool.GravityHarvester => "Gravity Harvester",
+                HayTool.Katana => "Katana",
                 HayTool.Laser => "Laser", 
 				HayTool.Balloon => "Balloon", 
 				HayTool.UnlabeledPills => "Unlabeled pills", 

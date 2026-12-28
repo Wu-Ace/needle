@@ -219,6 +219,7 @@ namespace NeedleInAHaystack.Gameplay
 		private float strandWidth = 0.0095f;
 
 		private static AssetBundle nativeHayBundle;
+		private static double nextHayBundleRetry;
         private bool recoveryStrawAppearanceApplied;
 		public bool RecoveryNativeStrawActive => recoveryStrawAppearanceApplied && runtimeMaterial != null && runtimeMaterial.shader.isSupported;
 		public int RecoveryVisibilityBuildCount => visibilityFilter != null ? visibilityFilter.VisibilityBuildCount : 0;
@@ -1855,7 +1856,6 @@ namespace NeedleInAHaystack.Gameplay
 			return false;
 		}
 
-
 		internal static int VerticalSlice(int logicalIndex, int cellCount, int strandCount, int seed, float exponent)
 		{
 			if ((uint)logicalIndex >= (uint)strandCount || cellCount <= 0)
@@ -1972,7 +1972,29 @@ namespace NeedleInAHaystack.Gameplay
 			{
 				return;
 			}
-			bool flag = false;
+			// The layout is constant throughout the batch. Allocate/check its bitset once.
+            if(!visible && predictedStrandVisibility.Count==0 && logicals.Count>=32)
+            {
+                EnsureHiddenStrandState();
+                int first=int.MaxValue,last=-1;
+                for(int i=0;i<logicals.Count;i++){
+                    int id=logicals[i];
+                    if((uint)id>=(uint)activeLayout.strandCount)continue;
+                    int word=id>>5;
+                    uint old=hiddenStrandWords[word], next=old|(1u<<id);
+                    if(old==next)continue;
+                    hiddenStrandWords[word]=next;
+                    if(word<first)first=word;
+                    if(word>last)last=word;
+                }
+                if(last>=0){
+                    firstDirtyHiddenWord=Mathf.Min(firstDirtyHiddenWord,first);
+                    lastDirtyHiddenWord=Mathf.Max(lastDirtyHiddenWord,last);
+                    NotifyStrandVisibilityChanged(true);
+                }
+                return;
+            }
+            bool flag = false;
 			for (int i = 0; i < logicals.Count; i++)
 			{
 				int num = logicals[i];
@@ -2559,6 +2581,9 @@ namespace NeedleInAHaystack.Gameplay
 			}
 		}
 
+		private static readonly Unity.Profiling.ProfilerMarker SweepSurface = new Unity.Profiling.ProfilerMarker("Dome.Surface");
+		private static readonly Unity.Profiling.ProfilerMarker SweepShadow = new Unity.Profiling.ProfilerMarker("Dome.Shadow");
+		private static readonly Unity.Profiling.ProfilerMarker SweepShadowSetup = new Unity.Profiling.ProfilerMarker("Dome.ShadowSetup");
 		private void LateUpdate()
 		{
 			filteredDrawReady = false;
@@ -2566,7 +2591,7 @@ namespace NeedleInAHaystack.Gameplay
 			{
 				return;
 			}
-			if (Application.isPlaying && DevAdminPanel.HideHayDomeVisuals)
+			if (Application.isPlaying && (DevAdminPanel.HideHayDomeVisuals || RecoveryMeteorLasso.SuppressesSceneRendering))
 			{
 				if (shadowProxyRenderer != null)
 				{
@@ -2590,8 +2615,8 @@ namespace NeedleInAHaystack.Gameplay
 				}
 				return;
 			}
-			if (Application.isPlaying) global::LayeredFarmHaySurface.TryDraw(this);
-            EnsureShadowProxy(activeLayout.Validated());
+			if (Application.isPlaying) using (SweepSurface.Auto()) global::LayeredFarmHaySurface.TryDraw(this);
+            using (SweepShadowSetup.Auto()) EnsureShadowProxy(activeLayout.Validated());
 			EnsureInteriorDensityProxy(activeLayout.Validated());
 			if (shadowProxyRenderer != null)
 			{
@@ -2601,7 +2626,7 @@ namespace NeedleInAHaystack.Gameplay
 			{
 				interiorDensityProxyRenderer.enabled = false;
 			}
-			RefreshExcavatedShadow();
+			using (SweepShadow.Auto()) RefreshExcavatedShadow();
 			
 			if (!EnsureResources() || renderedStrandCount <= 0)
 			{
@@ -2655,6 +2680,7 @@ namespace NeedleInAHaystack.Gameplay
 
 		private void RenderFilteredCamera(ScriptableRenderContext context, Camera camera)
 		{
+			if (RecoveryMeteorLasso.SuppressesSceneRendering) return;
 			if (SearchPileModes.UsesMeshPile(PileMode))
 			{
 				if (camera != null && base.isActiveAndEnabled && (Application.isPlaying || renderInEditMode) && (camera.cullingMask & (1 << base.gameObject.layer)) != 0 && !DevAdminPanel.HideHayDomeVisuals)
@@ -3077,9 +3103,22 @@ namespace NeedleInAHaystack.Gameplay
 			}
 			if (runtimeMaterial == null)
 			{
+				const string shaderPath = "assets/haydomeprocedural.shader";
 				if (!nativeHayBundle)
-                    nativeHayBundle = AssetBundle.LoadFromFile(System.IO.Path.Combine(Application.streamingAssetsPath, "native-hay-dome"));
-                Shader shader = nativeHayBundle ? nativeHayBundle.LoadAsset<Shader>("assets/haydomeprocedural.shader") : null;
+				{
+					if (Time.realtimeSinceStartupAsDouble < nextHayBundleRetry) return false;
+					// Editor script reloads can reset the static reference while the bundle stays loaded.
+					foreach (var bundle in AssetBundle.GetAllLoadedAssetBundles())
+					{
+						if (!bundle || bundle.isStreamedSceneAssetBundle || !bundle.Contains(shaderPath)) continue;
+						nativeHayBundle = bundle;
+						break;
+					}
+					if (!nativeHayBundle)
+						nativeHayBundle = AssetBundle.LoadFromFile(System.IO.Path.Combine(Application.streamingAssetsPath, "native-hay-dome"));
+					nextHayBundleRetry = nativeHayBundle ? 0 : Time.realtimeSinceStartupAsDouble + 5;
+				}
+				Shader shader = nativeHayBundle ? nativeHayBundle.LoadAsset<Shader>(shaderPath) : null;
 				if (shader == null || !shader.isSupported)
 				{
 					if (!shaderWarningSent)
@@ -3711,7 +3750,9 @@ namespace NeedleInAHaystack.Gameplay
 
 		private static int GetHiddenWordCount(int logicalStrandCount)
 		{
-			return (int)Math.Min((Math.Max(1L, logicalStrandCount) + 31) / 32, 1562500L);
+			// Visibility uses one bit per logical strand, including indices above 50 million.
+			int count = Mathf.Clamp(logicalStrandCount, 1, AbsoluteMaximumStrandCount);
+			return (count + 31) / 32;
 		}
 
 		private void ReleaseGpuResources()

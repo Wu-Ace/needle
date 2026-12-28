@@ -39,7 +39,7 @@ namespace NeedleInAHaystack.Gameplay
             farmOpeningButtonPressed = false;
             if (farmOpeningVideo)
             {
-                farmOpeningVideo.Stop();
+                GameplayBackgroundMusic.StopVideo(farmOpeningVideo);
                 Destroy(farmOpeningVideo.gameObject);
                 farmOpeningVideo = null;
             }
@@ -113,6 +113,8 @@ namespace NeedleInAHaystack.Gameplay
                 fontStyle = bold ? FontStyle.Bold : FontStyle.Normal
             };
             style.normal.textColor = color;
+            while (style.fontSize > 1 && style.CalcHeight(new GUIContent(value), rect.width) > rect.height)
+                style.fontSize--;
             GUI.Label(rect, value, style);
         }
 
@@ -128,10 +130,10 @@ namespace NeedleInAHaystack.Gameplay
                 farmOpeningVideo.audioOutputMode = VideoAudioOutputMode.None;
                 farmOpeningVideo.isLooping = true;
             }
-            farmOpeningVideo.Stop();
+            GameplayBackgroundMusic.StopVideo(farmOpeningVideo);
             farmOpeningVideo.url = System.IO.Path.Combine(Application.streamingAssetsPath,
                 "FarmOpening", FarmOpeningClips[farmOpeningPage - 1]);
-            farmOpeningVideo.Play();
+            GameplayBackgroundMusic.PlayVideo(farmOpeningVideo);
         }
         internal float DrawFarmNeedleProgress(Rect hayPanel, Rect safe)
         {
@@ -175,7 +177,11 @@ namespace NeedleInAHaystack.Gameplay
 
             string language = GameLocalization.CurrentCode;
             string OpeningPrompt(string source) => GameLocalizationSupplement.ForDisplay(GameLocalization.Text(source), language);
-            string clearHay = OpeningPrompt("Click or hold the left mouse button to clear hay");
+            bool automatic = LocalGameSettings.AutoHayClearing;
+            string mode = OpeningPrompt(automatic ? "Automatic clearing" : "Manual clearing");
+            string clearHay = automatic && language == "en"
+                ? "Walk up to the hay and face it. No click needed."
+                : OpeningPrompt(automatic ? "Move close and face the hay to clear it automatically" : "Click or hold the left mouse button to clear hay");
             bool controlsPage = farmOpeningPage == 0;
             bool finalPage = farmOpeningPage == FarmOpeningClips.Length;
             float scale = Mathf.Min(Screen.width / 870f, Screen.height / 730f);
@@ -211,7 +217,9 @@ namespace NeedleInAHaystack.Gameplay
                 OpeningRect(Region(560, 214, 11, 30), FarmOpeningInk, 5 * scale);
                 OpeningText(Region(424, 228, 85, 56), "←", (int)(38 * scale), FarmOpeningPaper, true);
                 OpeningText(Region(622, 228, 85, 56), "→", (int)(38 * scale), FarmOpeningPaper, true);
-                OpeningText(Region(385, 336, 350, 153), OpeningPrompt("Move the mouse to look around") + "\n" + clearHay,
+                OpeningText(Region(38, 512, 704, 32), mode, (int)(25 * scale), FarmOpeningInk, true);
+                OpeningText(Region(38, 544, 704, 51), clearHay, (int)(21 * scale), FarmOpeningInk, true);
+                OpeningText(Region(385, 355, 350, 66), OpeningPrompt("Move the mouse to look around"),
                     (int)(22 * scale), FarmOpeningPaper, true);
             }
             else if (farmOpeningVideo && farmOpeningVideo.isPrepared && farmOpeningVideo.texture)
@@ -220,7 +228,7 @@ namespace NeedleInAHaystack.Gameplay
                 ? (FarmNeedleChestMode
                     ? (OpeningPrompt("Press E to open the chest and collect a needle"))
                     : (OpeningPrompt("Press E to open the chest, then E to pick up the needle")))
-                : clearHay + "\n" + OpeningPrompt("Uncover the buried chest");
+                : mode + "\n" + clearHay + "\n" + OpeningPrompt("Uncover the buried chest");
             if (!controlsPage)
                 OpeningText(Region(38, 512, 704, finalPage ? 52 : 82), caption, (int)((finalPage ? 25 : 22) * scale), FarmOpeningInk, true);
             if (finalPage)

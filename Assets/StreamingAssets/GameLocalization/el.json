@@ -1,4 +1,8 @@
 {
+  "Gift panel": "Πίνακας δώρων",
+  "Likes / comments progress": "Πρόοδος σε likes και σχόλια",
+  "Audience HUD on": "Ενεργό",
+  "Audience HUD off": "Ανενεργό",
   "Start a new game? Your current progress will be replaced.": "Θέλετε να ξεκινήσετε νέο παιχνίδι; Η τρέχουσα πρόοδός σας θα αντικατασταθεί.",
   "Could not start a new campaign. Existing progress has been kept.": "Δεν ήταν δυνατή η έναρξη νέας εκστρατείας. Η υπάρχουσα πρόοδός σας διατηρήθηκε.",
   "Hay eaten: {0:N0}": "Ποσότητα σανού που καταναλώθηκε: {0:N0}",

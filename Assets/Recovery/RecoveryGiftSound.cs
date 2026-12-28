@@ -39,7 +39,7 @@ internal static class RecoveryGiftSound
 
     internal static System.Collections.IEnumerator PrepareBurstSounds()
     {
-        foreach (string cue in new[] { "airdrop-engine", "airdrop-land", "courier-whistle" })
+        foreach (string cue in new[] { "meteor-air", "airdrop-engine", "airdrop-land", "courier-whistle", "flame", "vacuum" })
         {
             if (Clips.TryGetValue(cue, out var existing) && existing) continue;
             var job = System.Threading.Tasks.Task.Run(() => Synthesize(cue));
@@ -108,7 +108,7 @@ internal static class RecoveryGiftSound
     internal static AudioSource Play(string cue, Vector3 position, Transform follow = null, float volume = .7f)
     {
         if (!RecoveryArt.Ready) return null;
-        float now = Time.unscaledTime;
+        float now = Time.time;
         float spacing = cue == "airdrop-land" ? .46f : cue == "hot-potato-combo-drum" ? .035f : .16f;
         if (LastPlayed.TryGetValue(cue, out var last) && now >= last && now - last < spacing) return null;
         LastPlayed[cue] = now;
@@ -221,7 +221,7 @@ internal static class RecoveryGiftSound
         if (RecoveryArt.Ready) sahurImpact = PlayClip(Clip("courier-impact"),point,null,volume,112,false);
     }
 
-    static AudioSource PlayClip(AudioClip clip, Vector3 position, Transform follow, float volume, int priority, bool global)
+    internal static void TankSound(AudioClip sample,bool hit,Vector3 at){PlayClip(sample ? sample : Clip(hit ? "tank-impact" : "tank-fire"),at,null,1f,16,true);} static AudioSource PlayClip(AudioClip clip, Vector3 position, Transform follow, float volume, int priority, bool global)
     {
         var node = new GameObject(clip.name);
         node.transform.position = position;
@@ -273,7 +273,7 @@ internal static class RecoveryGiftSound
         ["bomb-ignition"] = new Recipe(.27, 950, -.61, .055, .53, 0, 14),
         ["bomb-impact"] = new Recipe(1.1, 69, -.49, .30, .33, 0, 15),
         ["courier-whistle"] = new Recipe(.55, 961, .19, .17, .027, 4, 16),
-        ["courier-impact"] = new Recipe(.46, 115, -.57, .17, .38, 0, 17),
+        ["tank-impact"] = new Recipe(1.2,68,-.65,.55,.94,0,89), ["tank-fire"] = new Recipe(.7,95,-.8,.72,.90,0,87), ["courier-impact"] = new Recipe(.46, 115, -.57, .17, .38, 0, 17),
         ["bee-flight"] = new Recipe(3.2, 188, .22, .11, .15, 7.1, 18),
         ["bee-sting"] = new Recipe(.24, 1020, -.61, .09, .17, 0, 19),
         ["blower"] = new Recipe(5, 129, .16, .12, .40, 6, 20),

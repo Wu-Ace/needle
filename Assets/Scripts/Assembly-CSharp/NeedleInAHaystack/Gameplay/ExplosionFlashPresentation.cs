@@ -330,7 +330,7 @@ namespace NeedleInAHaystack.Gameplay
             }
             return line;
         }
-        internal void Draw(Transform visual,float t,float radius){
+        internal void Draw(Transform visual,float t,float radius,float maxGrowth = 1.48f){
             if(!marker){
                 baseScale=visual.localScale;
                 marker=new GameObject("Hot Potato danger zone").transform;
@@ -349,7 +349,7 @@ namespace NeedleInAHaystack.Gameplay
                     tint=new MaterialPropertyBlock();
                 }
             }
-            visual.localScale=baseScale*(1+.48f*t*t);
+            visual.localScale=baseScale*Mathf.Min(maxGrowth,1+.48f*t*t);
             marker.position=Ground(transform.position);
             outer.widthMultiplier=.14f+.09f*t*(1+Mathf.Sin(t*40));
             if(!shell)return;
@@ -361,6 +361,51 @@ namespace NeedleInAHaystack.Gameplay
     internal sealed class PotatoCloud : MonoBehaviour
     {
         static Sprite[] frames;
+        static UnityEngine.Networking.UnityWebRequest cloudRequest;
+
+        internal static bool PrewarmStep()
+        {
+            if (cloudRequest == null)
+            {
+                if (frames != null) return true;
+                string path = System.IO.Path.Combine(GiftCastArt.Folder, "HotPotatoCloud.png");
+                if (!System.IO.File.Exists(path)) return true;
+                cloudRequest = UnityEngine.Networking.UnityWebRequestTexture.GetTexture(new System.Uri(path).AbsoluteUri);
+                cloudRequest.SendWebRequest();
+                return false;
+            }
+            if (!cloudRequest.isDone) return false;
+            using (var request = cloudRequest)
+            {
+                cloudRequest = null;
+                if (request.result == UnityEngine.Networking.UnityWebRequest.Result.Success)
+                {
+                    var atlas = UnityEngine.Networking.DownloadHandlerTexture.GetContent(request);
+                    if (frames != null) Destroy(atlas);
+                    else BuildFrames(atlas);
+                }
+                else Debug.LogWarning("[PotatoCloud] Atlas prewarm failed: " + request.error);
+            }
+            return true;
+        }
+
+        static void BuildFrames(Texture2D atlas)
+        {
+            frames = new Sprite[72];
+            for (int i = 0; i < 72; i++)
+                frames[i] = Sprite.Create(atlas, new Rect(i % 9 * 352, (7 - i / 9) * 325, 352, 325), new Vector2(.5f, 0), 100, 0, SpriteMeshType.FullRect);
+        }
+
+        static void EnsureFrames()
+        {
+            if (frames != null) return;
+            string path = System.IO.Path.Combine(GiftCastArt.Folder, "HotPotatoCloud.png");
+            if (!System.IO.File.Exists(path)) return;
+            var atlas = new Texture2D(2, 2, TextureFormat.RGBA32, false);
+            atlas.LoadImage(System.IO.File.ReadAllBytes(path));
+            BuildFrames(atlas);
+        }
+
         SpriteRenderer display;
         float start;
         // Configure an isolated copy before Awake so the original black smoke mesh is retained.
@@ -441,14 +486,8 @@ namespace NeedleInAHaystack.Gameplay
             float cloudScale=3f*Mathf.Clamp(radius*.38f,1.8f,3f);
             ReleaseSmoke(origin,cloudScale);
             if (!mushroomCloud) return;
-            if(frames==null){
-                string path=System.IO.Path.Combine(GiftCastArt.Folder,"HotPotatoCloud.png");
-                if(!System.IO.File.Exists(path))return;
-                var atlas=new Texture2D(2,2,TextureFormat.RGBA32,false);
-                atlas.LoadImage(System.IO.File.ReadAllBytes(path));
-                frames=new Sprite[72];
-                for(int i=0;i<72;i++)frames[i]=Sprite.Create(atlas,new Rect(i%9*352,(7-i/9)*325,352,325),new Vector2(.5f,0),100,0,SpriteMeshType.FullRect);
-            }
+            EnsureFrames();
+            if(frames==null)return;
             var obj=new GameObject("Hot Potato mushroom cloud");
             obj.transform.position=origin;
             obj.transform.localScale=Vector3.one*cloudScale;

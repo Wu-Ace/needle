@@ -98,7 +98,7 @@ public sealed class RecoveryHayLetterDraw : MonoBehaviour
             int key = (int)chunk * 32 + slots;
             if (scorch) key = ~key;
             if (!batches.TryGetValue(key, out var batch)) { batch = new Batch(); batches.Add(key, batch); }
-            if (batch.Revision != RecoveryEngravingMark.Revision || Time.unscaledTime - batch.Updated > (scorch ? .2f : .065f))
+            if (batch.Revision != RecoveryEngravingMark.Revision || Time.time - batch.Updated > (scorch ? .2f : .065f))
             {
                 indices.Clear();
                 bool populated = !scorch || SelectScorchedCells(heap, chunkX, chunkZ);
@@ -135,7 +135,7 @@ public sealed class RecoveryHayLetterDraw : MonoBehaviour
                     batch.Indices.SetData(indices);
                     if (batch.Chunk == null) { batch.Chunk = new GraphicsBuffer(GraphicsBuffer.Target.Structured, 1, sizeof(uint)); batch.Chunk.SetData(new[] { chunk }); }
                 }
-                batch.Updated = Time.unscaledTime;
+                batch.Updated = Time.time;
                 batch.Revision = RecoveryEngravingMark.Revision;
             }
             if (batch.Count == 0) continue;

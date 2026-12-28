@@ -47,7 +47,7 @@ public static class RecoveryCharacterArt
   ApplyBodyPalette(target);
   return true;
  }
- static bool ReplaceArms(SkinnedMeshRenderer target,bool shoes=false)
+ internal static bool ReplaceArms(SkinnedMeshRenderer target,bool shoes=false)
  {
   var animator=Array.Find(target.transform.root.GetComponentsInChildren<Animator>(true),a=>a.isHuman);
   if(!animator)return false;

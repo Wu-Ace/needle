@@ -1,4 +1,8 @@
 {
+  "Gift panel": "Панел с подаръци",
+  "Likes / comments progress": "Напредък за харесвания и коментари",
+  "Audience HUD on": "Вкл.",
+  "Audience HUD off": "Изкл.",
   "Start a new game? Your current progress will be replaced.": "Да започнете ли нова игра? Текущият ви напредък ще бъде презаписан.",
   "Could not start a new campaign. Existing progress has been kept.": "Новата кампания не можа да започне. Досегашният ви напредък е запазен.",
   "Hay eaten: {0:N0}": "Количество изядено сено: {0:N0}",

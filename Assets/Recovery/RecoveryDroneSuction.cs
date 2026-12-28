@@ -68,7 +68,7 @@ public sealed class RecoveryDroneSuction : MonoBehaviour
             flights[nextSlot] = new Flight
             {
                 Generation = ++sequence, Source = surface,
-                Start = Time.unscaledTime + BatchSeconds * i / count,
+                Start = Time.time + BatchSeconds * i / count,
                 Duration = .85f + .38f * Sample(),
                 Angle = 2 * Mathf.PI * Sample(),
                 Radius = 2.25f * Mathf.Sqrt(Sample()),
@@ -85,7 +85,7 @@ public sealed class RecoveryDroneSuction : MonoBehaviour
         visualFlights.Begin(this);
         int live = 0;
         Vector3 intake = transform.position;
-        float now = Time.unscaledTime;
+        float now = Time.time;
         for (int i = 0; i < flights.Length; i++)
         {
             ref Flight flight = ref flights[i];
@@ -140,7 +140,7 @@ public sealed class RecoveryDroneSuction : MonoBehaviour
         Destroy(tuft);
         return bundle;
     }
-    public static Mesh BuildHandful()
+    public static Mesh BuildHandful(bool includeBackFaces = true)
     {
         var vertices = new List<Vector3>();
         var indices = new List<int>();
@@ -160,8 +160,11 @@ public sealed class RecoveryDroneSuction : MonoBehaviour
             vertices.Add(bend - side * .031f);
             vertices.Add(bend + side * .031f);
             vertices.Add(tip);
-            foreach (int index in new[] { 0, 2, 1, 1, 2, 3, 2, 4, 3, 1, 2, 0, 3, 2, 1, 3, 4, 2 })
+            foreach (int index in new[] { 0, 2, 1, 1, 2, 3, 2, 4, 3 })
                 indices.Add(first + index);
+            if (includeBackFaces)
+                foreach (int index in new[] { 1, 2, 0, 3, 2, 1, 3, 4, 2 })
+                    indices.Add(first + index);
         }
         var mesh = new Mesh { name = "Loose golden straw" };
         mesh.SetVertices(vertices);

@@ -1,4 +1,8 @@
 {
+  "Gift panel": "Painel de presentes",
+  "Likes / comments progress": "Progresso de curtidas e comentários",
+  "Audience HUD on": "Ativado",
+  "Audience HUD off": "Desativado",
   "Start a new game? Your current progress will be replaced.": "Iniciar um novo jogo? Seu progresso atual será substituído.",
   "Could not start a new campaign. Existing progress has been kept.": "Não foi possível iniciar uma nova campanha. Seu progresso foi mantido.",
   "{0:0}s": "{0:0} s",

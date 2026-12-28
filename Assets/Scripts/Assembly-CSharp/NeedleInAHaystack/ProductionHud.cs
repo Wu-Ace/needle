@@ -884,6 +884,7 @@ namespace NeedleInAHaystack
 			if (UiButton("RESET DEFAULTS", buttonStyle, GUILayout.Height(44f)))
 			{
 				settingsDraft = new LocalGameSettings();
+				settingsService?.PreviewAudioSettings(settingsDraft);
 				settingsStatus = "Defaults loaded. Apply or Save and Close to keep them.";
 			}
 			if (UiButton("REVERT", buttonStyle, GUILayout.Height(44f)))
@@ -1009,9 +1010,16 @@ namespace NeedleInAHaystack
 		private void DrawSoundSettings(LocalGameSettings settings)
 		{
 			GUILayout.Label("VOLUME", headingStyle);
+			float master = settings.masterVolume;
+			float music = settings.musicVolume;
+			float sfx = settings.sfxVolume;
 			settings.masterVolume = DrawPercentSlider("MASTER", settings.masterVolume);
 			settings.musicVolume = DrawPercentSlider("MUSIC", settings.musicVolume);
 			settings.sfxVolume = DrawPercentSlider("SOUND EFFECTS", settings.sfxVolume);
+			if (master != settings.masterVolume || music != settings.musicVolume || sfx != settings.sfxVolume)
+			{
+				settingsService?.PreviewAudioSettings(settings);
+			}
 			settings.voiceVolume = DrawPercentSlider("VOICE CHAT", settings.voiceVolume);
 			settings.outputVolume = settings.voiceVolume;
 			GUILayout.Space(14f);

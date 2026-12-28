@@ -192,7 +192,7 @@ public sealed class RecoveryPileResetCue : MonoBehaviour
                 PileDrawdown = 1f - growth;
                 FrameRefill(pile, growth);
                 yield return null;
-                elapsed += Mathf.Min(Time.unscaledDeltaTime, .05f);
+                elapsed += Mathf.Min(Time.deltaTime, .05f);
             }
             PileDrawdown = 0f;
             yield return new WaitForSecondsRealtime(.3f);
@@ -229,10 +229,10 @@ public sealed class RecoveryPileResetCue : MonoBehaviour
         }
         title.transform.parent.gameObject.SetActive(false);
         senderLabel.transform.parent.gameObject.SetActive(true);
-        float started = Time.unscaledTime;
-        while (player && shotCamera && Time.unscaledTime - started < 1.35f)
+        float started = Time.time;
+        while (player && shotCamera && Time.time - started < 1.35f)
         {
-            float t = (Time.unscaledTime - started) / 1.35f;
+            float t = (Time.time - started) / 1.35f;
             Frame(start + direction * Mathf.Lerp(2.8f, 2.35f, t) + side * .9f + Vector3.up * .75f, start + Vector3.up * .95f);
             yield return null;
         }
@@ -243,11 +243,11 @@ public sealed class RecoveryPileResetCue : MonoBehaviour
             revealedPlayer = player;
             player.SetFilmBackgroundBodyVisibleLocal(true);
         }
-        started = Time.unscaledTime;
+        started = Time.time;
         shotCamera.fieldOfView = 64f;
-        while (player && shotCamera && Time.unscaledTime - started < .45f)
+        while (player && shotCamera && Time.time - started < .45f)
         {
-            float t = (Time.unscaledTime - started) / .45f;
+            float t = (Time.time - started) / .45f;
             var contact = hit - direction * .65f;
             contact.y = start.y;
             pig.position = Vector3.Lerp(start, contact, t * t);
@@ -331,13 +331,13 @@ public sealed class RecoveryPileResetCue : MonoBehaviour
         detail.text = "";
         title.rectTransform.anchorMin = new Vector2(.03f, .06f);
         overcastAtFinish = Overcast;
-        finishedAt = Time.unscaledTime;
+        finishedAt = Time.time;
     }
 
     void Update()
     {
         if (finishedAt < 0f) return;
-        float elapsed = Time.unscaledTime - finishedAt;
+        float elapsed = Time.time - finishedAt;
         Overcast = Mathf.SmoothStep(overcastAtFinish, 0f, elapsed / 1.2f);
         group.alpha = 1f - Mathf.SmoothStep(0f, 1f, (elapsed - .75f) / .45f);
         if (elapsed >= 1.2f) gameObject.SetActive(false);

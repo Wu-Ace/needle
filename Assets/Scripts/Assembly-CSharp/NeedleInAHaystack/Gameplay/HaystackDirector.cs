@@ -724,6 +724,8 @@ namespace NeedleInAHaystack.Gameplay
 		private float assetPrewarmStartAt = -1f;
 
 		private int assetPrewarmStep;
+		private ResourceRequest pendingPrewarmAudio;
+		private float nextPrewarmWork;
 
 		private static readonly string[] PrewarmAudio = new string[4] { "FullGameTools/Audio/AirstrikeMusic/AirstrikeMusic", "FullGameTools/Audio/BombingSiren/BombingSiren", "FullGameTools/Audio/BombFalling/BombFalling", "Audio/Music/Mud and Mayhem2" };
 
@@ -3820,10 +3822,6 @@ namespace NeedleInAHaystack.Gameplay
 
 		private readonly List<NeedleBuriedFindSaveData> buriedFinds = new List<NeedleBuriedFindSaveData>(400);
 
-		private uint[] unavailableBits;
-
-		private int unavailablePrepared;
-
 		private readonly Dictionary<int, int> buriedFindIndexByLogical = new Dictionary<int, int>(400);
 
 		private readonly Dictionary<uint, int> buriedFindIndexById = new Dictionary<uint, int>(400);
@@ -3922,6 +3920,7 @@ namespace NeedleInAHaystack.Gameplay
 
 		private readonly List<Collider> magnetBodyCollidersScratch = new List<Collider>(8);
 
+		private readonly HashSet<Collider> magnetHayColliderSet = new HashSet<Collider>();
 		private readonly List<Collider> magnetHayCollidersScratch = new List<Collider>(128);
 
 		private readonly List<Collider> magnetHayColliderGatherScratch = new List<Collider>(128);
@@ -7094,17 +7093,30 @@ namespace NeedleInAHaystack.Gameplay
 			}
 			if (assetPrewarmStartAt < 0f)
 			{
-				assetPrewarmStartAt = Time.unscaledTime + 20f;
+				assetPrewarmStartAt = Time.unscaledTime + AssetPrewarmDelaySeconds;
 			}
 			else
 			{
-				if (Time.unscaledTime < assetPrewarmStartAt)
+				if (RecoveryMeteorLasso.Active)
+				{
+					// Optional background loads must not compete with video decoding or the laser sweep.
+					nextPrewarmWork = Time.unscaledTime + 1f;
+					return;
+				}
+				if (Time.unscaledTime < assetPrewarmStartAt || Time.unscaledTime < nextPrewarmWork)
 				{
 					return;
 				}
 				if (assetPrewarmStep < PrewarmAudio.Length)
 				{
-					AudioClip audioClip = Resources.Load<AudioClip>(PrewarmAudio[assetPrewarmStep]);
+					if (pendingPrewarmAudio == null)
+					{
+						pendingPrewarmAudio = Resources.LoadAsync<AudioClip>(PrewarmAudio[assetPrewarmStep]);
+						return;
+					}
+					if (!pendingPrewarmAudio.isDone) return;
+					AudioClip audioClip = pendingPrewarmAudio.asset as AudioClip;
+					pendingPrewarmAudio = null;
 					if (audioClip != null && audioClip.loadState == AudioDataLoadState.Unloaded)
 					{
 						audioClip.LoadAudioData();
@@ -7116,9 +7128,10 @@ namespace NeedleInAHaystack.Gameplay
 				}
 				else
 				{
+					nextPrewarmWork = Time.unscaledTime + .1f;
 					if (assetPrewarmStep != PrewarmAudio.Length)
 					{
-                        if (RecoveryHayBlower.PrewarmStep()) assetPrewarmStep = -1;
+                        if (RecoveryHayBlower.PrewarmStep() && RecoveryHayVacuum.PrewarmStep() && RecoveryHarvestGift.PrewarmStep() && PotatoCloud.PrewarmStep()) assetPrewarmStep = -1;
 						return;
 					}
 					AirstrikeRemoteFindItem.PrewarmPlane();
@@ -8979,6 +8992,10 @@ namespace NeedleInAHaystack.Gameplay
 					return false;
 				}
 				StampRoyaleMachineCargoServer(machine, pickup);
+				if (!flag && hayRarity == HayRarity.Common && AutomationBalance.IsHarvester(machine.Tool))
+				{
+					pickup.MarkMachineHayServer();
+				}
 				IgnoreFlyingDroneCollisions(pickup);
 				if (machine.Tool == HayTool.RobotArm)
 				{
@@ -25255,7 +25272,8 @@ namespace NeedleInAHaystack.Gameplay
 		{
 			if (base.IsSpawned && base.IsClient && CompetitiveLocal && !saveRecoveryRequired)
 			{
-				PhysicsPlayerController physicsPlayerController = base.NetworkManager?.LocalClient?.PlayerObject?.GetComponent<PhysicsPlayerController>();
+				var player = base.NetworkManager?.LocalClient?.PlayerObject;
+				if (!player || !player.TryGetComponent<PhysicsPlayerController>(out var physicsPlayerController)) return;
 				if (!(physicsPlayerController == null) && !(camera != physicsPlayerController.ViewCamera) && GetEquippedTool(physicsPlayerController.OwnerClientId) == HayTool.Conveyor)
 				{
 					UpdateFlexibleConveyorPreview();
@@ -28070,6 +28088,7 @@ namespace NeedleInAHaystack.Gameplay
 				nextInteractionAt[senderClientId] = networkTimeNow + (double)(0.04f / NeedlePerkMultiplier(2) / PillSpeed(senderClientId));
 				AddCollectedHayServer(senderClientId, handPickupStrandsScratch.Count);
 				HayStrandPose hayStrandPose = handPickupStrandsScratch[0];
+				ShowLocalClearOddity(senderClientId, hayStrandPose.Midpoint);
 				PlayHandHayPickupFeedbackRpc(senderClientId, hayStrandPose.Midpoint, hayStrandPose.Direction, hayStrandPose.Length, hayStrandPose.Width, 0u);
 				MarkRunDirty();
 			}
@@ -28405,7 +28424,8 @@ namespace NeedleInAHaystack.Gameplay
 			return true;
 		}
 
-		private void HandleHiddenStrandBatch(IReadOnlyList<NetworkListEvent<int>> changes)
+		private IReadOnlyList<int> localReservedAdds;
+        private void HandleHiddenStrandBatch(IReadOnlyList<NetworkListEvent<int>> changes)
 		{
 			historyChangedCells.Clear();
 			historyHiddenPatch.Clear();
@@ -28414,7 +28434,23 @@ namespace NeedleInAHaystack.Gameplay
 			int totalHayPieces = TotalHayPieces;
 			int cellCount = CellCount;
 			int num = -1;
-			foreach (NetworkListEvent<int> change in changes)
+			// The host already reserved these IDs. Consume the original batch directly,
+            // avoiding a second per-strand event and a second hidden-set insertion.
+            var adds=localReservedAdds;
+            localReservedAdds=null;
+            if(adds!=null && adds.Count==changes.Count && cellCount>0)
+            {
+                for(int i=0;i<adds.Count;i++)
+                {
+                    int id=adds[i], cell=id%cellCount;
+                    if(cell==num && id<totalHayPieces)continue;
+                    QueueSparseHayCollision(id,needleInHay,totalHayPieces,cellCount);
+                    historyChangedCells.Add(cell);
+                    if(id<totalHayPieces)num=cell;
+                }
+                domeRenderer?.SetStrandsVisible(adds,false);
+            }
+            else foreach (NetworkListEvent<int> change in changes)
 			{
 				int value = change.Value;
 				if (value >= 0 && cellCount > 0)
@@ -32832,6 +32868,7 @@ namespace NeedleInAHaystack.Gameplay
 			if (snapshot != null)
 			{
 				if (UsesFarmTasks) { snapshot.farmTaskStage = FarmTaskStage; snapshot.farmLessonInputs = FarmLessonInputs; snapshot.farmBucketHay = new List<int>(tutorialBucketHay); }
+                snapshot.slingCharge=slingCharge; snapshot.slingUsed=slingUsed;
                 snapshot.farmHayCleared = farmHayCleared;
                 snapshot.clearingPoints = clearingPoints;
                 snapshot.clearingUnlockedTier = clearingTier;
@@ -32848,7 +32885,7 @@ namespace NeedleInAHaystack.Gameplay
                 snapshot.chestOriginsSaved=true; snapshot.naturalChestCount=naturalChests;
                 snapshot.buriedChestLikeProgress = eggChestLikes;
                 CaptureFarmNeedleChests(snapshot);
-                snapshot.buriedChestSpots = buriedChests.ConvertAll(c=>new NeedleRunSaveData.ChestSpot{position=c.model.position,result=c.result,fromLikes=c.fromLikes,tiltedCorner=c.tiltedCorner,uncovered=c.uncovered,timedDig=c.timedDig}).ToArray();
+                snapshot.buriedChestSpots = buriedChests.ConvertAll(c=>new NeedleRunSaveData.ChestSpot{position=c.model.position,result=c.result,fromLikes=c.fromLikes,tiltedCorner=c.tiltedCorner,uncovered=c.uncovered,timedDig=c.timedDig,awaitingDig=c.digPlacementFrame>=0}).ToArray();
                 snapshot.queuedDrawPrizes = prizeQueue.ToArray();
                 snapshot.remainingDrawPrizes = Array.Empty<int>();
                 snapshot.equipmentLikeRemainder = likeRemainder;
@@ -37266,7 +37303,9 @@ namespace NeedleInAHaystack.Gameplay
 			physicsCellOrder[root] = entry;
 		}
 
-		private int TakePhysicsHayIdsServer(Vector3 near, int pieces, List<int> into)
+		private readonly HashSet<int> sweepExceptions = new HashSet<int>();
+
+        private int TakePhysicsHayIdsServer(Vector3 near, int pieces, List<int> into, bool starship = false)
 		{
 			if (!base.IsServer || pieces <= 0 || CellCount <= 0)
 			{
@@ -37305,9 +37344,57 @@ namespace NeedleInAHaystack.Gameplay
 			}
 			int count = into.Count;
 			int totalHayPieces = TotalHayPieces;
-			using (PhysicsTakeCellsMarker.Auto())
+			// Only base IDs are visited by the ordinary loop. Reserve cargo and rare
+            // fallback still use their original paths. No campaign transfers can
+            // occur in this branch, so the settings stay fixed for this sweep.
+            System.Func<int,bool> reserveOrdinary = null;
+            var field = networkPhysicsHay.Field;
+            if (field != null && !IsCompetitive &&
+                ((field.cuttingRoof && networkCampaignExtraNeedles.Count == 0) ||
+                 (starship && (!IsFreePlay || networkCampaignExtraNeedles.Count == 0))))
+            {
+                bool free = IsFreePlay;
+                if (free) IsRetiredFreePlayNeedle(0); // Refresh the lazy lookup once.
+                int needle = networkNeedleLogicalIndex.Value;
+                bool bonus = IsBonusSearchLevel;
+                bool rendered = domeRenderer != null;
+                int guaranteed = rendered && !bonus ? domeRenderer.GuaranteedLapisLogicalIndex : -1;
+                int seed = networkLayoutSeed.Value != 0 ? networkLayoutSeed.Value : (rendererLayout.seed != 0 ? rendererLayout.seed : 13337);
+                var rolls = CurrentPileRollThresholds();
+                // These sparse exclusions stay fixed during the ordinary pass.
+                var excluded = sweepExceptions;
+                excluded.Clear();
+                excluded.Add(needle);
+                excluded.Add(guaranteed);
+                // Campaign needles must never go through the ordinary ID path.
+                // The marker pass above the ID reservation handles exposed finds.
+                for (int i = 0; i < networkCampaignExtraNeedles.Count; i++)
+                    excluded.Add(networkCampaignExtraNeedles[i]);
+                excluded.UnionWith(promotedStrandIds);
+                excluded.UnionWith(buriedFindIndexByLogical.Keys);
+                field.CollectMarkerIds(excluded);
+                if (free) {
+                    excluded.UnionWith(collectionRarities.Keys);
+                    excluded.UnionWith(retiredFreePlayNeedleSet);
+                }
+                reserveOrdinary = id =>
+                {
+                    // A mostly cleared column may still contain one rare strand.
+                    // Reject its thousands of spent IDs before any rarity lookups.
+                    if (hiddenStrandIds.Contains(id)) return false;
+                    if (excluded.Contains(id)) return false;
+                    if (rendered && domeRenderer.ResolveFiniteRarity(id) != HayRarity.Common) return false;
+                    if (!bonus && rendered && HayRarityResolver.ResolveWithThresholds(seed,id,rolls.DiamondEnd,rolls.LapisEnd,rolls.GoldEnd)==HayRarity.Lapis
+                        && ResolveRolledHayRarity(id)!=HayRarity.Common) return false;
+                    return hiddenStrandIds.Add(id);
+                };
+            }
+            using (PhysicsTakeCellsMarker.Auto())
 			{
-				int remainingCells = physicsCellOrder.Count;
+				var shot = global::RecoveryMeteorLasso.Active;
+                var candidates = starship && shot && reserveOrdinary != null
+                    ? shot.RemainingCandidates(hiddenStrandIds.RemovalRevision) : null;
+                int remainingCells = physicsCellOrder.Count;
 				while (remainingCells > 0 && into.Count - count < pieces)
 				{
 					var nearest = physicsCellOrder[0];
@@ -37316,7 +37403,10 @@ namespace NeedleInAHaystack.Gameplay
 					physicsCellOrder[remainingCells] = nearest;
 					if (remainingCells > 0) SiftPhysicsCellDown(0, remainingCells, last);
 					int item = nearest.cell;
-					int num4 = TakeFromLegacyCellServer(item, pieces - (into.Count - count), into, totalHayPieces, unmarkedRare: false);
+					int wanted = pieces - (into.Count - count);
+                    int num4 = candidates != null && ReservePresentInCell(item) == 0
+                        ? TakeSweepCell(item, wanted, into, totalHayPieces, reserveOrdinary, candidates)
+                        : TakeFromLegacyCellServer(item, wanted, into, totalHayPieces, reserveOrdinary, unmarkedRare: false);
 					if (num4 > 0)
 					{
 						networkCellRemaining[item] = (ushort)Mathf.Max(0, networkCellRemaining[item] - num4);
@@ -37328,7 +37418,7 @@ namespace NeedleInAHaystack.Gameplay
 					int item2 = physicsCellOrder[i].cell;
 					if (networkCellRemaining[item2] != 0)
 					{
-						int num6 = TakeFromLegacyCellServer(item2, pieces - (into.Count - count), into, totalHayPieces, unmarkedRare: true);
+						int num6 = TakeFromLegacyCellServer(item2, pieces - (into.Count - count), into, totalHayPieces, reserveOrdinary, unmarkedRare: true);
 						if (num6 > 0)
 						{
 							networkCellRemaining[item2] = (ushort)Mathf.Max(0, networkCellRemaining[item2] - num6);
@@ -37342,7 +37432,7 @@ namespace NeedleInAHaystack.Gameplay
 					{
 						if (count == 0)
 						{
-							PublishReservedHiddenStrandsServer(into);
+							PublishReservedHiddenStrandsServer(into, starship);
 						}
 						else
 						{
@@ -37357,7 +37447,48 @@ namespace NeedleInAHaystack.Gameplay
 			}
 		}
 
-		private int TakeFromLegacyCellServer(int cell, int wanted, List<int> into, int total, bool unmarkedRare)
+        private int TakeSweepCell(int cell, int wanted, List<int> into, int total,
+            System.Func<int, bool> reserve, Dictionary<int, List<int>> candidates)
+        {
+            // A complete unsuccessful scan wraps the ordinary cursor to zero.
+            // Recheck every surviving ID in the same order, including special
+            // IDs whose eligibility may have changed since the previous cut.
+            int stride = CellCount;
+            if (physicsCellCursor[cell] == 0 && candidates.TryGetValue(cell, out var remaining))
+            {
+                int taken = 0;
+                int limit = Mathf.Min(wanted, networkCellRemaining[cell]);
+                foreach (int id in remaining)
+                {
+                    if (!reserve(id)) continue;
+                    into.Add(id);
+                    if (++taken == limit)
+                    {
+                        physicsCellCursor[cell] = id / stride + 1;
+                        candidates.Remove(cell);
+                        break;
+                    }
+                }
+                return taken;
+            }
+
+            candidates.Remove(cell);
+            int count = TakeFromLegacyCellServer(cell, wanted, into, total, reserve, unmarkedRare: false);
+            if (count >= wanted || count >= networkCellRemaining[cell] || physicsCellCursor[cell] != 0)
+                return count;
+
+            var survivors = new List<int>();
+            int capacity = GetCellCapacity(cell);
+            for (int ordinal = 0; ordinal < capacity; ordinal++)
+            {
+                long id = (long)ordinal * stride + cell;
+                if (id < total && !hiddenStrandIds.Contains((int)id)) survivors.Add((int)id);
+            }
+            candidates[cell] = survivors;
+            return count;
+        }
+
+		private int TakeFromLegacyCellServer(int cell, int wanted, List<int> into, int total, System.Func<int,bool> reserveOrdinary, bool unmarkedRare)
 		{
 			int cellCapacity = GetCellCapacity(cell);
 			wanted = Math.Min(wanted, networkCellRemaining[cell]);
@@ -37380,7 +37511,8 @@ namespace NeedleInAHaystack.Gameplay
 				}
 				return num;
 			}
-			int num3 = physicsCellCursor[cell];
+			int stride = CellCount;
+            int num3 = physicsCellCursor[cell];
 			for (int j = 0; j < 2; j++)
 			{
 				if (num >= baseWanted)
@@ -37395,8 +37527,10 @@ namespace NeedleInAHaystack.Gameplay
 					{
 						break;
 					}
-					int num5 = HayDomeRenderer.ResolveLogicalStrandIndex(cell, k, CellCount, total);
-					if (num5 >= 0 && !IsLogicalStrandUnavailable(num5) && !IsPhysicsSpecialId(num5) && ReserveHiddenStrandServer(num5))
+					// The loop already bounds k by cellCapacity.
+                    long logical = (long)k * stride + cell;
+                    int num5 = logical < total ? (int)logical : -1;
+					if (num5 >= 0 && (reserveOrdinary != null ? reserveOrdinary(num5) : (!IsLogicalStrandUnavailable(num5) && !IsPhysicsSpecialId(num5) && ReserveHiddenStrandServer(num5))))
 					{
 						into.Add(num5);
 						num++;
@@ -37618,7 +37752,7 @@ namespace NeedleInAHaystack.Gameplay
             return cleared;
         }
 	    internal const int StandardFarmBucketCut = 1680;
-        internal const int StandardFarmHandCut = 1400;
+        internal const int StandardFarmHandCut = 2500;
         internal const float FarmHandDigDepth = 0.95f;
         internal const float FarmHandDigRadius = 0.42f;
         private const int FarmHandPullBudget = 280;
@@ -37654,7 +37788,7 @@ namespace NeedleInAHaystack.Gameplay
             return BlastPhysicsHayServer(start, end, radius, budget, loosen, halfYield: false);
         }
 
-        private int BlastPhysicsHayServer(Vector3 start, Vector3 end, float radius, int budget = int.MaxValue, bool loosen = true, bool halfYield = false, Dictionary<int,int> roverFloors = null, float retainedFraction = 0f, bool sideCut = false)
+        private int BlastPhysicsHayServer(Vector3 start, Vector3 end, float radius, int budget = int.MaxValue, bool loosen = true, bool halfYield = false, Dictionary<int,int> roverFloors = null, float retainedFraction = 0f, bool sideCut = false, bool starship = false)
 		{
 			physicsBlastCommonTaken = 0;
 			HayHeightfield physicsHay = PhysicsHay;
@@ -37694,26 +37828,24 @@ namespace NeedleInAHaystack.Gameplay
 					num2++;
 				}
 			}
-			int num3 = Mathf.Max(0, num - num2);
-			// Volume already left the heightfield. Gift hay is a counter, so charging it
-			// does not allocate a strand id per piece.
-			long covered = Math.Min(bulkGiftHay, num3);
-			bulkGiftHay -= covered;
-			int fromBulk = (int)covered;
-			int needIds = num3 - fromBulk;
+			int commonRemoved = Mathf.Max(0, num - num2);
+			// Blasts consume volume directly. Only the portion outside the gift ledger needs IDs.
+			int fromBulk = (int)Math.Min(bulkGiftHay, commonRemoved);
+			bulkGiftHay -= fromBulk;
+			int needIds = commonRemoved - fromBulk;
 			physicsTakenScratch.Clear();
-			int num4 = TakePhysicsHayIdsServer(vector, needIds, physicsTakenScratch);
-			physicsBlastCommonTaken = num4 + fromBulk;
-			if (num4 < needIds)
+			int fromIds = TakePhysicsHayIdsServer(vector, needIds, physicsTakenScratch, starship);
+			physicsBlastCommonTaken = fromBulk + fromIds;
+			if (fromIds < needIds)
 			{
-				physicsHay.AddPieces(vector, radius * 0.5f, needIds - num4);
+				physicsHay.AddPieces(vector, radius * 0.5f, needIds - fromIds);
 			}
 			if (num > 0 || num2 > 0)
 			{
 				RefreshNeedleExposureAfterDepletionServer();
 				MarkRunDirty();
 			}
-			return physicsBlastCommonTaken + num2;
+			return fromBulk + fromIds + num2;
 		}
 
 		private void BurnPhysicsHayServer(Ray ray, float range, float depth, float radius, int budget)
@@ -37738,10 +37870,11 @@ namespace NeedleInAHaystack.Gameplay
 			}
 			Vector3 normalized = ray.direction.normalized;
 			int removed = BlowSurfaceHayServer(strand.Root, normalized, client, budget, 0.45f * PillReach(client), normalized * 2f + Vector3.up * 0.4f);
+			if (playerTool && removed > 0) DigOddity.TryShow(strand.Midpoint, tool: HayTool.Blower);
 			if (playerTool)
             {
                 RecoveryHayCountHud.RecordPlayerRemoval(this, removed);
-                CreditPlayerClearing(removed);
+                RecordSlingWork(removed); CreditPlayerClearing(removed);
             }
 		}
 
@@ -37919,6 +38052,7 @@ namespace NeedleInAHaystack.Gameplay
                     AddCollectedHayServer(sender, list.Count);
                     RecordFarmHandGrab(sender);
                     TrackDigChest(sender, strand.Root);
+                    ShowLocalClearOddity(sender, strand.Root);
                     PlayHandHayPickupFeedbackRpc(sender, strand.Root, strand.Direction, strand.Length, strand.Width, pickupSequence);
                     MarkRunDirty();
                     SendResult(sender, accepted: true, string.Empty);
@@ -37942,6 +38076,7 @@ namespace NeedleInAHaystack.Gameplay
                     if (!pickup.IsNeedle && FarmTaskStage == 2) AdvanceFarmTask(4);
 				}
 				acceptedIds = list.ToArray();
+				ShowLocalClearOddity(sender, strand.Root);
 				PlayHandHayPickupFeedbackRpc(sender, strand.Root, strand.Direction, strand.Length, strand.Width, pickupSequence);
 				if (flag)
 				{
@@ -38125,6 +38260,7 @@ namespace NeedleInAHaystack.Gameplay
 				{
 					return;
 				}
+				ShowLocalClearOddity(sender, strand.Root);
 				PlayHandHayPickupFeedbackRpc(sender, strand.Root, strand.Direction, strand.Length, strand.Width, 0u);
 				List<int> list2 = new List<int>(list.Count);
 				foreach (int item in list)
@@ -39425,7 +39561,18 @@ namespace NeedleInAHaystack.Gameplay
 				physicsSettleHeap = heap;
 				physicsSettleStepVisits = (physicsSettleStepLeft = 0);
 			}
-			float deltaTime = Time.deltaTime;
+			// During the sweep leave unvisited cells queued. Catching up a whole
+            // simulation tick in a slow frame makes the next frame even slower.
+            var shot = global::RecoveryMeteorLasso.Active;
+            if (shot && shot.Sweeping(this))
+            {
+                physicsSettleAccumulator = 0f;
+                physicsSettleStepLeft = physicsSettleStepVisits = 0;
+                if (Time.deltaTime > 0f && heap.PendingSettleCells > 0)
+                    heap.Settle(Mathf.Min(1200, Mathf.Min(heap.PendingSettleCells, Mathf.CeilToInt(PhysicsSettleVisitsPerTick * Time.deltaTime / PhysicsSettleTickSeconds))));
+                return;
+            }
+            float deltaTime = Time.deltaTime;
 			physicsSettleAccumulator = Mathf.Min(physicsSettleAccumulator + deltaTime, 0.3f);
 			while (physicsSettleAccumulator >= 0.1f)
 			{
@@ -39713,7 +39860,16 @@ namespace NeedleInAHaystack.Gameplay
 			}
 			int num2 = ResidualRetireLimit(GetCellCapacity(cell));
 			pileResidualLeftovers.Clear();
-			int num3 = CountPileStrandsInSlices(cell, GetCellVerticalOccupancy(cell), pileResidualLeftovers, num2 + 1);
+			ushort occupancy = GetCellVerticalOccupancy(cell);
+            int num3 = 0;
+            for (int slice = 0; slice < 16; slice++)
+            {
+                if ((occupancy & (1 << slice)) != 0)
+                    num3 += Mathf.Max(0, CountAscensionSlice(cell, slice));
+            }
+            // Individual IDs are needed only when deciding whether a sparse cell can retire.
+            if (num3 <= num2)
+                num3 = CountPileStrandsInSlices(cell, occupancy, pileResidualLeftovers, num2 + 1);
 			num3 += ReservePresentInCell(cell);
 			int num4 = ResolveReconciledPileRemaining(num, num3);
 			int num5 = 0;
@@ -39768,60 +39924,6 @@ namespace NeedleInAHaystack.Gameplay
 			}
 		}
 
-
-		private void PrepareUnavailableBits()
-		{
-			if (promotedStrandIds.Count == 0 && hiddenStrandIds.Count == 0)
-			{
-				unavailablePrepared = 1;
-				return;
-			}
-			int count = TotalHayPieces;
-			int words = (count + 31) >> 5;
-			if (words <= 0)
-			{
-				unavailablePrepared = 1;
-				return;
-			}
-			if (unavailableBits == null || unavailableBits.Length < words)
-			{
-				unavailableBits = new uint[words];
-			}
-			Array.Clear(unavailableBits, 0, words);
-			foreach (int id in promotedStrandIds)
-			{
-				if ((uint)id < (uint)count)
-				{
-					unavailableBits[id >> 5] |= 1u << (id & 31);
-				}
-			}
-			foreach (int id in hiddenStrandIds)
-			{
-				if ((uint)id < (uint)count)
-				{
-					unavailableBits[id >> 5] |= 1u << (id & 31);
-				}
-			}
-			unavailablePrepared = 2;
-		}
-
-		private bool StrandStillInPile(int logical)
-		{
-			if (unavailablePrepared == 1)
-			{
-				return true;
-			}
-			if (unavailablePrepared == 2)
-			{
-				int word = logical >> 5;
-				if ((uint)word < (uint)unavailableBits.Length)
-				{
-					return (unavailableBits[word] & (1u << (logical & 31))) == 0;
-				}
-			}
-			return !IsLogicalStrandUnavailable(logical);
-		}
-
 		private int CountPileStrandsInSlices(int cell, ushort sliceMask, List<int> collect = null, int collectLimit = 0)
 		{
 			if (domeRenderer == null || sliceMask == 0 || cell < 0 || cell >= CellCount)
@@ -39845,7 +39947,7 @@ namespace NeedleInAHaystack.Gameplay
 				for (int j = firstOrdinal; j < endOrdinalExclusive; j++)
 				{
 					int num2 = HayDomeRenderer.ResolveLogicalStrandIndex(cell, j, totalCells, totalHayPieces);
-					if (num2 >= 0 && StrandStillInPile(num2) && HayDomeRenderer.VerticalSlice(num2, totalCells, totalHayPieces, sliceSeed, sliceExponent) == i)
+					if (num2 >= 0 && !IsLogicalStrandUnavailable(num2) && HayDomeRenderer.VerticalSlice(num2, totalCells, totalHayPieces, sliceSeed, sliceExponent) == i)
 					{
 						num++;
 						if (collect != null && collect.Count < collectLimit)
@@ -52582,11 +52684,19 @@ namespace NeedleInAHaystack.Gameplay
 			return num;
 		}
 
-		private void QueueVacuumSourceFeedbackServer(ulong clientId, Vector3 source, int collected, int requested)
+		private void ShowLocalClearOddity(ulong clientId, Vector3 contact)
+        {
+            // Trigger on removal, before feedback can be batched or delayed.
+            if (IsClient && NetworkManager.LocalClientId == clientId)
+                DigOddity.TryShow(contact, tool: GetEquippedTool(clientId));
+        }
+
+        private void QueueVacuumSourceFeedbackServer(ulong clientId, Vector3 source, int collected, int requested)
 		{
 			pendingVacuumFeedback.TryGetValue(clientId, out var value);
 			if (collected > 0)
 			{
+				ShowLocalClearOddity(clientId, source);
 				value.Source = source;
 			}
 			value.Collected += Mathf.Max(0, collected);
@@ -53759,7 +53869,7 @@ namespace NeedleInAHaystack.Gameplay
 			bool normalHand = FarmTasksActive && giftSender == null && tool == HayTool.Hands;
 			if (normalHand && !CanGrabFarmHay(actor)) return 0;
 			contact = aim.GetPoint(distance);
-			int budget = giftSender != null ? 280 : FarmHandPullBudget / 2;
+			int budget = giftSender != null ? 560 : FarmHandPullBudget / 2;
 			float radius = tool switch
 			{
 				HayTool.Pitchfork => 0.60f,
@@ -53804,7 +53914,7 @@ namespace NeedleInAHaystack.Gameplay
             RecoveryHayCountHud.RecordPlayerRemoval(this, common);
             if (giftSender == null)
             {
-                CreditPlayerClearing(common);
+                RecordSlingWork(common); CreditPlayerClearing(common);
             }
             if (normalHand && common > 0){RecordFarmHandGrab(actor);TrackDigChest(actor,contact);}
             if(!normalHand && common>0 && giftSender==null && FarmTasksActive)TrackDigChest(actor,contact);
@@ -53816,7 +53926,7 @@ namespace NeedleInAHaystack.Gameplay
 
 		internal int VacuumGiftPatch(Ray aim, PhysicsPlayerController owner, out Vector3 contact)
         {
-            const int maxPerPatch = 10200;
+            const int maxPerPatch = 40800;
             contact=default;
             if(!IsServer || !IsSpawned || IsVictory || IsPileResetting || RescueActive || restoringRun ||
                 saveRecoveryRequired || !CompetitiveCanExcavate(owner.OwnerClientId) ||
@@ -53841,16 +53951,16 @@ namespace NeedleInAHaystack.Gameplay
             CreditViewerGiftHayServer(common);
             return common;
         }
-internal int BurnHarvestPatch(Ray ray, int budget, out Vector3 contact, float radius = 2.6f, float depth = 0f)
+internal int BurnHarvestPatch(Ray ray, int budget, out Vector3 contact, float radius = 2.6f, float depth = 0f, float maxDistance = 32f)
         {
             contact = default;
             if (!IsServer || !IsSpawned || IsVictory || IsPileResetting || saveRecoveryRequired || restoringRun || budget <= 0) return 0;
             if (UsesPhysicsPile)
             {
-                if (PhysicsHay == null || !PhysicsHay.Raycast(ray, 32f, out contact)) return 0;
+                if (PhysicsHay == null || !PhysicsHay.Raycast(ray, maxDistance, out contact)) return 0;
                 return BlastPhysicsHayServer(contact, contact + ray.direction * (depth > 0f ? depth : 1.25f), radius, budget, loosen:false);
             }
-            if (!TryResolveAimedStrand(ray, 32f, out var strand, out float distance, ignoreLooseHay:true, extendedToolRange:true)) return 0;
+            if (!TryResolveAimedStrand(ray, maxDistance, out var strand, out float distance, ignoreLooseHay:true, extendedToolRange:true)) return 0;
             contact = ray.GetPoint(distance);
             streamerScratch.Clear();
             RemoveCameraForwardHayPatchServer(ray, strand, distance, depth > 0f ? depth : .65f, radius, budget, streamerScratch, maximumCollected:budget);
@@ -53861,23 +53971,30 @@ internal int BurnHarvestPatch(Ray ray, int budget, out Vector3 contact, float ra
             return count;
         }
 
-        internal int RemoveGiftAirstrikeHayServer(Vector3 impact, ulong actor)
+        internal int RemoveGiftAirstrikeHayServer(Vector3 impact, ulong actor, float radius = 5.4f)
         {
             if (!IsServer || !IsSpawned || IsVictory || IsPileResetting) return 0;
-            if (UsesPhysicsPile && PhysicsHay != null)
+
+            int removed = RemoveHaySphereServer(impact, radius, actor);
+            if (removed <= 0) return 0;
+
+            int hayRemoved = UsesPhysicsPile ? physicsBlastCommonTaken : removed;
+            if (hayRemoved > 0)
+                ShowAirstrikeHayRemovalClientRpc(hayRemoved);
+
+            if (!Application.isBatchMode && UsesPhysicsPile && PhysicsHay != null)
             {
-                // Stick to the local crater even when the large bomb touches the top of the mound.
                 impact.y = PhysicsHay.SurfaceHeight(impact);
-                const float radius = 2.2f;
-                int removed = BlastPhysicsHayServer(impact, impact - Vector3.up * .7f, radius, 10000, loosen: false);
-                if (removed > 0 && !Application.isBatchMode)
-                {
-                    impact.y = PhysicsHay.SurfaceHeight(impact);
-                    ShowAirstrikeScorch(impact, radius);
-                }
-                return removed;
+                ShowAirstrikeScorch(impact, Mathf.Min(14f, radius));
             }
-            return RemoveHaySphereServer(impact, .38f, actor);
+            return removed;
+        }
+
+        [ClientRpc]
+        private void ShowAirstrikeHayRemovalClientRpc(int removed)
+        {
+            if (!Application.isBatchMode)
+                RecoveryHayCountHud.RecordPlayerRemoval(this, removed);
         }
 
         private void ShowAirstrikeScorch(Vector3 impact, float radius)
@@ -53939,9 +54056,8 @@ internal int BurnHarvestPatch(Ray ray, int budget, out Vector3 contact, float ra
 			return RemoveHayCapsuleServer(center, center, radius, actorClientId);
 		}
 
-		internal List<(int Cell, int Slice, float Order)> PlanAscensionClear(out long target, bool capForAscension = true)
+		internal List<(int Cell, int Slice, float Order)> PlanAscensionClear(out long target, bool applyAscensionTarget = true)
 		{
-			const double fullPileFraction = .90;
 			target = 0;
 			var layers = new List<(int Cell, int Slice, float Order)>();
 			for (int cell = 0; cell < networkCellRemaining.Count; cell++)
@@ -53964,8 +54080,11 @@ internal int BurnHarvestPatch(Ray ray, int budget, out Vector3 contact, float ra
 				}
 			}
 
-			if (capForAscension)
-				target = Math.Min(target, (long)Math.Ceiling(TotalHayPieces * fullPileFraction)) / 2;
+			if (applyAscensionTarget)
+			{
+				long available = target + bulkGiftHay + FallenChunkHay;
+				target = Math.Min(available, Math.Max(20_000_000L, available / 2));
+			}
 			layers.Sort((left, right) =>
 			{
 				int order = left.Order.CompareTo(right.Order);
@@ -53973,6 +54092,39 @@ internal int BurnHarvestPatch(Ray ray, int budget, out Vector3 contact, float ra
 			});
 			return layers;
 		}
+
+#if UNITY_EDITOR || NEEDLE_GIFT_PANEL
+        internal bool CanSetTestPileHay => IsServer && IsSpawned && SupportsExtraPhysicsHay &&
+            PhysicsHay != null && runInitializationComplete && !restoringRun && !saveRecoveryRequired &&
+            !IsPileResetting && !IsVictory && !RescueActive;
+
+        internal long SetTestPileHay(int target)
+        {
+            long before = RemainingPileHay;
+            if (!CanSetTestPileHay || target <= 0 || before == target) return before;
+
+            if (before < target)
+            {
+                long previousHeapTotal = PhysicsHay.TotalPieces;
+                PhysicsHay.AddPiecesEvenly(target - before);
+                RecordBulkGiftHay(previousHeapTotal);
+                fallingHayDirty = true;
+            }
+            else
+            {
+                ClearEngravingHayServer(before - target);
+            }
+
+            long actual = RemainingPileHay;
+            if (actual != before)
+            {
+                ShiftClearContractForStreamerHayServer(actual - before);
+                MarkRunDirty();
+                StateChanged?.Invoke();
+            }
+            return actual;
+        }
+#endif
 
 		internal long ClearEngravingHayServer(long target)
 		{
@@ -53991,7 +54143,7 @@ internal int BurnHarvestPatch(Ray ray, int budget, out Vector3 contact, float ra
 			}
 			if (removed == target) return removed;
 
-			var layers = PlanAscensionClear(out _, capForAscension: false);
+			var layers = PlanAscensionClear(out _, applyAscensionTarget: false);
 			int nextLayer = 0;
 			long remaining = target - removed;
 			removed += ClearAscensionLayersWithinLimit(layers, ref nextLayer, remaining, remaining);
@@ -54023,16 +54175,65 @@ internal int BurnHarvestPatch(Ray ray, int budget, out Vector3 contact, float ra
 		internal long ClearAscensionLayersServer(List<(int Cell, int Slice, float Order)> layers, ref int nextLayer, long budget, int endLayer = int.MaxValue)
 			=> ClearAscensionLayersWithinLimit(layers, ref nextLayer, budget, long.MaxValue, endLayer);
 
+		private readonly HashSet<int> ascensionBuriedCells = new HashSet<int>();
+		private bool batchingAscensionCells;
+		private bool ascensionCellsChanged;
+
+		private int CountAscensionSlice(int cell, int slice)
+		{
+			int cells = CellCount;
+			int capacity = GetCellCapacity(cell);
+			HayDomeRenderer.ResolveLogicalOrdinalSearchRangeForDistribution(capacity, slice,
+				out int first, out int end, rendererLayout.distributionVersion);
+			end = Mathf.Min(end, GetCellSurfaceCutoff(cell));
+			end = Mathf.Min(end, HayDomeRenderer.GetCellStrandCapacity(cell, cells, TotalHayPieces));
+
+			// Each ordinal is jittered only within its own interval, so slice membership is contiguous.
+			while (first < end && domeRenderer.ResolveLogicalStrandVerticalSlice(first * cells + cell) != slice)
+				first++;
+			while (end > first && domeRenderer.ResolveLogicalStrandVerticalSlice((end - 1) * cells + cell) != slice)
+				end--;
+			int count = end - first;
+			if (hiddenStrandIds.Count == 0 && promotedStrandIds.Count == 0) return count;
+			for (int ordinal = first; ordinal < end; ordinal++)
+			{
+				int logical = ordinal * cells + cell;
+				if (hiddenStrandIds.Contains(logical) || promotedStrandIds.Contains(logical)) count--;
+			}
+			return count;
+		}
+
 		internal long ClearAscensionLayersWithinLimit(List<(int Cell, int Slice, float Order)> layers, ref int nextLayer, long budget, long remainingPrizeBudget, int endLayer = int.MaxValue)
+		{
+			bool outerBatch = batchingAscensionCells;
+			batchingAscensionCells = true;
+			try
+			{
+				return ClearAscensionBatch(layers, ref nextLayer, budget, remainingPrizeBudget, endLayer);
+			}
+			finally
+			{
+				batchingAscensionCells = outerBatch;
+				if (!outerBatch && ascensionCellsChanged)
+				{
+					ascensionCellsChanged = false;
+					StateChanged?.Invoke();
+				}
+			}
+		}
+
+		private long ClearAscensionBatch(List<(int Cell, int Slice, float Order)> layers, ref int nextLayer, long budget, long remainingPrizeBudget, int endLayer)
 		{
 			if (!IsServer || !IsSpawned || IsPileResetting || IsVictory || !domeRenderer || budget <= 0) return 0;
 			var heap = UsesPhysicsPile ? PhysicsHay : null;
 			if (UsesPhysicsPile && heap == null) return 0;
 
 			long removed = 0;
-			PrepareUnavailableBits();
-			try
-			{
+			if (heap != null) remainingPrizeBudget = heap.LimitOutdoorRemoval(remainingPrizeBudget);
+            ascensionBuriedCells.Clear();
+			foreach (var find in buriedFinds)
+				if (find != null && find.lifecycle == 0 && TryGetCargoPose(find.logicalStrandIndex, out var pose))
+					ascensionBuriedCells.Add(pose.CellIndex);
 			while (nextLayer < layers.Count && nextLayer < endLayer && removed < budget && removed < remainingPrizeBudget)
 			{
 				var (cell, slice, _) = layers[nextLayer++];
@@ -54041,7 +54242,7 @@ internal int BurnHarvestPatch(Ray ray, int budget, out Vector3 contact, float ra
 				int layerMask = 1 << slice;
 				if (remaining == 0 || (occupied & layerMask) == 0) continue;
 
-				int take = occupied == layerMask ? remaining : Mathf.Min(remaining, CountPileStrandsInSlices(cell, (ushort)layerMask));
+				int take = occupied == layerMask ? remaining : Mathf.Min(remaining, CountAscensionSlice(cell, slice));
 				if (take <= 0) continue;
 				if (take > remainingPrizeBudget - removed)
 				{
@@ -54050,16 +54251,12 @@ internal int BurnHarvestPatch(Ray ray, int budget, out Vector3 contact, float ra
 					removed += partial;
 					break;
 				}
-				RevealBuriedFindsInHandClearedSliceServer(cell, slice);
+				if (ascensionBuriedCells.Contains(cell))
+					RevealBuriedFindsInHandClearedSliceServer(cell, slice);
 				take = Mathf.Min(take, networkCellRemaining[cell]);
 				networkCellRemaining[cell] = (ushort)(networkCellRemaining[cell] - take);
 				networkCellVerticalOccupancy[cell] = (ushort)(GetCellVerticalOccupancy(cell) & ~layerMask);
 				removed += take;
-			}
-			}
-			finally
-			{
-				unavailablePrepared = 0;
 			}
 			if (removed > 0)
 			{
@@ -54145,16 +54342,33 @@ internal int BurnHarvestPatch(Ray ray, int budget, out Vector3 contact, float ra
         }
 
 		internal int RemoveHayCapsuleServer(Vector3 start, Vector3 end, float radius, ulong actorClientId = ulong.MaxValue, bool scorch = false, HashSet<int> collapseCells = null, List<Vector3> burnContacts = null, HashSet<int> scorchedColumns = null, bool halfYield = false)
+        {
+            using var cut = CutHayCapsuleServer(start, end, radius, actorClientId, scorch, collapseCells,
+                burnContacts, scorchedColumns, halfYield, spreadOverFrames: false);
+            return cut.MoveNext() ? cut.Current : 0;
+        }
+
+        internal IEnumerator<int> ExcavateMeteorCraterServer(Vector3 start, Vector3 end, float radius,
+            HashSet<int> collapseCells, HashSet<int> scorchedColumns, List<int> meteorCells)
+        {
+            return CutHayCapsuleServer(start, end, radius, ulong.MaxValue, true, collapseCells,
+                null, scorchedColumns, halfYield: false, spreadOverFrames: true, meteorCells: meteorCells);
+        }
+
+        private IEnumerator<int> CutHayCapsuleServer(Vector3 start, Vector3 end, float radius,
+            ulong actorClientId, bool scorch, HashSet<int> collapseCells, List<Vector3> burnContacts,
+            HashSet<int> scorchedColumns, bool halfYield, bool spreadOverFrames, List<int> meteorCells = null)
 		{
 			if (!CompetitiveCanExcavate(actorClientId) || !base.IsServer || domeRenderer == null || radius <= 0.05f || networkCellRemaining.Count == 0)
 			{
-				return 0;
+				yield break;
 			}
 			if (UsesPhysicsPile)
 			{
-				int taken = BlastPhysicsHayServer(start, end, Mathf.Clamp(radius, 0.1f, 14f), halfYield: halfYield);
+				int taken = BlastPhysicsHayServer(start, end, Mathf.Clamp(radius, 0.1f, 14f), halfYield: halfYield, starship: meteorCells != null);
                 if (taken > 0) burnContacts?.Add((start + end) * .5f);
-                return taken;
+                yield return taken;
+				yield break;
 			}
 			float num = Mathf.Clamp(radius, 0.1f, 14f);
 			Vector3 vector = end - start;
@@ -54163,24 +54377,50 @@ internal int BurnHarvestPatch(Ray ray, int budget, out Vector3 contact, float ra
 			int num2 = 0;
 			int halfRemainder = 0;
 			float scorchReach = scorch ? Mathf.Max(.65f,num*.33f) : 0f;
-            CollectVacuumTunnelCandidateCells(start, end, num + 0.45f + scorchReach);
-			capsuleImpactCells.Clear();
-			capsuleImpactCells.AddRange(bulkHayCells);
-			foreach (int capsuleImpactCell in capsuleImpactCells)
-			{
+            bool vertical = vector.x == 0f && vector.z == 0f;
+            float outerRadius = num + 0.45f + scorchReach;
+            CollectVacuumTunnelCandidateCells(start, end, outerRadius);
+            // A suspended cut needs its own snapshot. Reuse the gift's buffer across successive cuts.
+            var cells = spreadOverFrames ? meteorCells : capsuleImpactCells;
+            cells.Clear();
+            cells.AddRange(bulkHayCells);
+            long started = spreadOverFrames ? System.Diagnostics.Stopwatch.GetTimestamp() : 0;
+            foreach (int capsuleImpactCell in cells)
+            {
+                // The starship queues every sample, so a shorter slice cannot leave gaps on slow frames.
+                if (spreadOverFrames && System.Diagnostics.Stopwatch.GetTimestamp() - started >= System.Diagnostics.Stopwatch.Frequency / 1000)
+                {
+                    yield return num2;
+                    if (!IsServer || IsPileResetting || IsVictory) yield break;
+                    started = System.Diagnostics.Stopwatch.GetTimestamp();
+                }
 				ushort cellVerticalOccupancy = GetCellVerticalOccupancy(capsuleImpactCell);
 				int num3 = networkCellRemaining[capsuleImpactCell];
 				if (cellVerticalOccupancy == 0 || num3 <= 0)
 				{
 					continue;
 				}
-				Vector3 cellSurfaceWorld = GetCellSurfaceWorld(capsuleImpactCell, out var outwardNormal);
-				Vector3 vector2 = start + vector * ((sqrMagnitude > 1E-06f) ? Mathf.Clamp01(Vector3.Dot(cellSurfaceWorld - start, vector) / sqrMagnitude) : 0f);
-				Vector3 vector3 = domeCenterWorld + HayPhysicalColumnQuery.NearestColumnPoint(rendererLayout, capsuleImpactCell, vector2 - domeCenterWorld);
-				outwardNormal = vector3 - rendererLayout.CenterForCell(capsuleImpactCell);
+				// NearestColumnPoint uses XZ only. Every point on a vertical sweep has the same XZ.
+				Vector3 projection = start;
+				if (sqrMagnitude > 1E-06f && !vertical)
+				{
+					Vector3 surface = GetCellSurfaceWorld(capsuleImpactCell, out _);
+					projection += vector * Mathf.Clamp01(Vector3.Dot(surface - start, vector) / sqrMagnitude);
+				}
+				Vector3 vector3 = domeCenterWorld + HayPhysicalColumnQuery.NearestColumnPoint(rendererLayout, capsuleImpactCell, projection - domeCenterWorld);
+                // All 16 slices share this horizontal distance. Reject whole columns
+                // outside the widest possible contact before testing individual slices.
+                if (spreadOverFrames && vertical && vector.y != 0f)
+                {
+                    float dx = vector3.x - start.x;
+                    float dz = vector3.z - start.z;
+                    if (dx * dx + dz * dz > outerRadius * outerRadius) continue;
+                }
+				Vector3 outwardNormal = vector3 - rendererLayout.CenterForCell(capsuleImpactCell);
 				float num4 = Mathf.Clamp01(outwardNormal.magnitude / Mathf.Max(0.01f, domeRadius));
 				float num5 = Mathf.Max(0.001f, domeHeight * Mathf.Sqrt(Mathf.Max(0f, 1f - num4 * num4)));
 				float num6 = num5 / 32f;
+                float num10 = Mathf.Min(0.45f, num6 * 0.45f + 0.12f);
 				ushort num7 = 0;
                 ushort scorchMask = 0;
 				for (int i = 0; i < 16; i++)
@@ -54190,7 +54430,6 @@ internal int BurnHarvestPatch(Ray ray, int budget, out Vector3 contact, float ra
 					{
 						float num9 = ((float)i + 0.5f) / 16f;
 						Vector3 vector4 = vector3 + Vector3.up * (num5 * num9);
-						float num10 = Mathf.Min(0.45f, num6 * 0.45f + 0.12f);
 						Vector3 vector5 = start + vector * ((sqrMagnitude > 1E-06f) ? Mathf.Clamp01(Vector3.Dot(vector4 - start, vector) / sqrMagnitude) : 0f);
 						outwardNormal = vector4 - vector5;
 						float sliceDistance = outwardNormal.sqrMagnitude;
@@ -54249,7 +54488,21 @@ internal int BurnHarvestPatch(Ray ray, int budget, out Vector3 contact, float ra
 				}
 				collapseCells?.Add(capsuleImpactCell);
                 int num11 = networkCellRemaining[capsuleImpactCell];
-				int num12 = halfYield ? Mathf.Min(num11, plannedTake) : (num7 == cellVerticalOccupancy ? num11 : Mathf.Min(num11, CountPileStrandsInSlices(capsuleImpactCell, num7)));
+				int num12;
+                if (halfYield)
+                    num12 = Mathf.Min(num11, plannedTake);
+                else if (num7 == cellVerticalOccupancy)
+                    num12 = num11;
+                else if (spreadOverFrames)
+                {
+                    int take = 0;
+                    for (int slice = 0; slice < 16; slice++)
+                        if ((num7 & (1 << slice)) != 0)
+                            take += CountAscensionSlice(capsuleImpactCell, slice);
+                    num12 = Mathf.Min(num11, take);
+                }
+                else
+                    num12 = Mathf.Min(num11, CountPileStrandsInSlices(capsuleImpactCell, num7));
 				networkCellVerticalOccupancy[capsuleImpactCell] = (ushort)(cellVerticalOccupancy & ~num7);
 				networkCellRemaining[capsuleImpactCell] = (ushort)Mathf.Max(0, num11 - num12);
 				num2 += Mathf.Max(0, num3 - networkCellRemaining[capsuleImpactCell]);
@@ -54260,7 +54513,7 @@ internal int BurnHarvestPatch(Ray ray, int budget, out Vector3 contact, float ra
 				RefreshNeedleExposureAfterDepletionServer();
 				MarkRunDirty();
 			}
-			return num2;
+			yield return num2;
 		}
 
 		private float FarmRimSliceDistanceSquared(int cell, int slice, Vector3 projected, Vector3 start, Vector3 end)
@@ -54861,6 +55114,7 @@ internal int BurnHarvestPatch(Ray ray, int budget, out Vector3 contact, float ra
 
 		public override void OnNetworkSpawn()
 		{
+			if (IsClient && !Application.isBatchMode) StartCoroutine(DigOddity.WarmUp());
 			base.OnNetworkSpawn();
 			if (IsServer) Application.wantsToQuit += CheckpointBeforePlayerQuit;
             if (IsServer && !GetComponent<RecoveryHayEngraving>()) gameObject.AddComponent<RecoveryHayEngraving>().PrepareFilm();
@@ -54969,6 +55223,11 @@ internal int BurnHarvestPatch(Ray ray, int budget, out Vector3 contact, float ra
 			BindOilPatches();
 			RefreshEquippedToolPresentations();
 			runInitializationComplete = true;
+            if (IsHost && !IsCompetitive && !IsBonusSearchLevel && UsesPhysicsPile && PhysicsHay != null
+                && PileMode == SearchPileMode.NeedleInHay && !GetComponent<RecoveryBlindbox>())
+            {
+                gameObject.AddComponent<RecoveryBlindbox>().Begin(this, networkLayoutSeed.Value);
+            }
 			factoryShop = AutomationShop.Ensure(this);
 			EnsureRuntimeConveyorMarketDisplay();
 			RefreshLocalHotbarView();
@@ -55117,6 +55376,7 @@ internal int BurnHarvestPatch(Ray ray, int budget, out Vector3 contact, float ra
 			activePhysicalMagnetBodyIdsScratch.Clear();
 			stalePhysicalMagnetBodyIdsScratch.Clear();
 			magnetBodyCollidersScratch.Clear();
+			magnetHayColliderSet.Clear();
 			magnetHayCollidersScratch.Clear();
 			magnetHayColliderGatherScratch.Clear();
 			magnetTipRenderersScratch.Clear();
@@ -55771,12 +56031,13 @@ internal int BurnHarvestPatch(Ray ray, int budget, out Vector3 contact, float ra
 			if (!magnetHayCollidersPreparedThisTick)
 			{
 				magnetHayCollidersPreparedThisTick = true;
-				magnetHayCollidersScratch.Clear();
+				magnetHayColliderSet.Clear();
+			magnetHayCollidersScratch.Clear();
 				AppendMagnetHayColliders(domeCollider);
 				AppendMagnetHayColliders(excavationCollider);
 				AppendMagnetHayColliders(domeRenderer);
 				Collider collider = ((excavationCollider != null) ? excavationCollider.MonolithicSurfaceCollider : null);
-				if (collider != null && !magnetHayCollidersScratch.Contains(collider))
+				if (collider != null && magnetHayColliderSet.Add(collider))
 				{
 					magnetHayCollidersScratch.Add(collider);
 				}
@@ -55794,7 +56055,7 @@ internal int BurnHarvestPatch(Ray ray, int budget, out Vector3 contact, float ra
 			for (int i = 0; i < magnetHayColliderGatherScratch.Count; i++)
 			{
 				Collider collider = magnetHayColliderGatherScratch[i];
-				if (collider != null && !magnetHayCollidersScratch.Contains(collider))
+				if (collider != null && magnetHayColliderSet.Add(collider))
 				{
 					magnetHayCollidersScratch.Add(collider);
 				}
@@ -56651,11 +56912,11 @@ internal int BurnHarvestPatch(Ray ray, int budget, out Vector3 contact, float ra
 			{
 				return;
 			}
-			HayToolStationMarker[] array = UnityEngine.Object.FindObjectsByType<HayToolStationMarker>(FindObjectsInactive.Exclude, FindObjectsSortMode.None);
+			HayToolStationMarker[] array = UnityEngine.Object.FindObjectsByType<HayToolStationMarker>(FindObjectsInactive.Include, FindObjectsSortMode.None);
 			bool flag = false;
 			foreach (HayToolStationMarker hayToolStationMarker in array)
 			{
-				if (!(hayToolStationMarker == null) && !(hayToolStationMarker.gameObject.scene.handle != base.gameObject.scene.handle) && hayToolStationMarker.Tool == HayTool.Conveyor)
+				if (!(hayToolStationMarker == null) && !(hayToolStationMarker.gameObject.scene.handle != base.gameObject.scene.handle) && hayToolStationMarker.IsPurchaseDisplay && hayToolStationMarker.Tool == HayTool.Conveyor)
 				{
 					runtimeConveyorMarketDisplay = hayToolStationMarker.gameObject;
 					flag = true;
@@ -57663,6 +57924,14 @@ internal int BurnHarvestPatch(Ray ray, int budget, out Vector3 contact, float ra
 			return 1.1f / PillSpeed(clientId);
 		}
 
+        internal void StopHeldToolForIntro(PhysicsPlayerController player)
+        {
+            if (!player.IsOwner || !ContinuousToolInputPolicy.UsesHeldTrigger(GetEquippedTool(player.OwnerClientId)))
+                return;
+            ownerLaserTriggerHeld = false;
+            RequestSetEquippedToolHeldRpc(false);
+        }
+
 		public static bool TrySetEquippedToolUseHeldOwner(PhysicsPlayerController player, bool held)
 		{
 			HaystackDirector haystackDirector = FindActiveDirectorForOwner(player);
@@ -58419,7 +58688,7 @@ internal int BurnHarvestPatch(Ray ray, int budget, out Vector3 contact, float ra
 				return true;
 			}
 			HandheldItem handheldItem = component?.HoveredPickupItem;
-			if (handheldItem is PigNpcItem || handheldItem is BuriedFindItem || handheldItem is HayInventoryWorldItem)
+			if (handheldItem is PigNpcItem || handheldItem is BuriedFindItem || handheldItem is HayInventoryWorldItem || handheldItem is HayPiecePickup { IsThrowableHayBundle: true })
 			{
 				return component.TryHandleInteractOwner();
 			}
@@ -58664,6 +58933,7 @@ internal int BurnHarvestPatch(Ray ray, int budget, out Vector3 contact, float ra
                         foreach (int piece in sweepPieces) CreditStrand(piece);
                         if (sweepPieces.Count > 0) {
                             AddCollectedHayServer(sender,sweepPieces.Count);
+                            ShowLocalClearOddity(sender, grass.Midpoint);
                             PlayHandHayPickupFeedbackRpc(sender,grass.Midpoint,grass.Direction,.2f,.02f,pickupSequence);
                             RecordFarmHandGrab(sender);TrackDigChest(sender,grass.Midpoint);
                             MarkRunDirty();
@@ -58773,6 +59043,7 @@ internal int BurnHarvestPatch(Ray ray, int budget, out Vector3 contact, float ra
 						int num4 = ((item.Key >= 0 && item.Key < networkCellRemaining.Count) ? networkCellRemaining[item.Key] : 0);
 						networkCellRemaining[item.Key] = (ushort)Mathf.Max(0, num4 - item.Value);
 					}
+					ShowLocalClearOddity(sender, strand.Midpoint);
 					RefreshHandClearedCollisionSlicesServer(handPickupAffectedStrandsScratch);
 					if (!flag2)
 					{
@@ -58799,7 +59070,7 @@ internal int BurnHarvestPatch(Ray ray, int budget, out Vector3 contact, float ra
 		}
 
 		[Rpc(SendTo.ClientsAndHost)]
-		private void PlayHandHayPickupFeedbackRpc(ulong ownerClientId, Vector3 midpoint, Vector3 direction, float length, float width, uint pickupSequence, bool showDigImpact = true)
+		private void PlayHandHayPickupFeedbackRpc(ulong ownerClientId, Vector3 midpoint, Vector3 direction, float length, float width, uint pickupSequence)
 		{
 			NetworkManager networkManager = base.NetworkManager;
 			if ((object)networkManager == null || !networkManager.IsListening)
@@ -58818,7 +59089,6 @@ internal int BurnHarvestPatch(Ray ray, int budget, out Vector3 contact, float ra
 				bufferWriter.WriteValueSafe(in length, default(FastBufferWriter.ForPrimitives));
 				bufferWriter.WriteValueSafe(in width, default(FastBufferWriter.ForPrimitives));
 				BytePacker.WriteValueBitPacked(bufferWriter, pickupSequence);
-				bufferWriter.WriteValueSafe(in showDigImpact, default(FastBufferWriter.ForPrimitives));
 				__endSendRpc(ref bufferWriter, 2046853977u, rpcParams, attributeParams, SendTo.ClientsAndHost, RpcDelivery.Reliable);
 			}
 			if (__rpc_exec_stage != __RpcExecStage.Execute)
@@ -58826,6 +59096,7 @@ internal int BurnHarvestPatch(Ray ray, int budget, out Vector3 contact, float ra
 				return;
 			}
 			__rpc_exec_stage = __RpcExecStage.Send;
+			if (!base.IsServer && base.NetworkManager.LocalClientId == ownerClientId) DigOddity.TryShow(midpoint, tool: GetEquippedTool(ownerClientId));
 			if (base.NetworkManager != null && base.NetworkManager.LocalClientId == ownerClientId && !base.IsServer && pickupSequence != 0)
 			{
 				return;
@@ -58841,7 +59112,7 @@ internal int BurnHarvestPatch(Ray ray, int budget, out Vector3 contact, float ra
 					base.NetworkManager.LocalClient.PlayerObject.TryGetComponent<PhysicsPlayerController>(out var localPlayer))
 				{
 					HandSide workingHand = GetEquippedTool(ownerClientId) == HayTool.Hands ? ownerHayPullHand : HandSide.Right;
-					HayPullFeel.Play(localPlayer, midpoint, workingHand, showDigImpact);
+					HayPullFeel.Play(localPlayer, midpoint, workingHand);
 				}
 			}
 		}
@@ -58905,18 +59176,13 @@ internal int BurnHarvestPatch(Ray ray, int budget, out Vector3 contact, float ra
 				__rpc_exec_stage = __RpcExecStage.Send;
 				if (tool == HayTool.Shovel || tool == HayTool.Pitchfork)
 				{
+					if (!base.IsServer && base.NetworkManager.LocalClientId == ownerClientId) DigOddity.TryShow(worldPosition, tool: GetEquippedTool(ownerClientId));
 					float t = Mathf.Clamp01((float)collectedPieces / (float)Mathf.Max(1, toolCapacity));
 					float intensity = Mathf.Lerp(0.62f, 1f, t);
 					GameplayEventSfx.PlayWorld(SearchPileCollection.HandlingSound(PileMode, toolContact: true, bale: false, scoop: true), PickupSoundPoint(ownerClientId, tool, worldPosition));
 					GameplayVfxRouter.PlayHarvestBurst(tool, worldPosition, normal, intensity);
 					QueueManualHarvestTransitVisuals(ownerClientId, tool, worldPosition, normal, Mathf.Clamp(collectedPieces, 2, 4));
 					PlayLocalHeldHarvestFeel(ownerClientId, tool, unloading: false, intensity);
-					if (base.NetworkManager.LocalClientId == ownerClientId &&
-						base.NetworkManager.LocalClient?.PlayerObject is NetworkObject localObject &&
-						localObject.TryGetComponent<PhysicsPlayerController>(out var localPlayer))
-					{
-						HayPullFeel.PlayDigImpact(localPlayer);
-					}
 				}
 			}
 		}
@@ -59742,7 +60008,7 @@ internal int BurnHarvestPatch(Ray ray, int budget, out Vector3 contact, float ra
 				HaystackBalance.GetTool(hayTool);
 				int storedHay = networkPlayerTools[num].GetStoredHay(num2);
 				int num6 = ((hayTool == HayTool.Bucket) ? BucketScoopBudget(storedHay, ToolCapacity(hayTool), GloveUpgradeLevel) : ManualDigBudget(hayTool, storedHay, ToolCapacity(hayTool)));
-				if (ClearingFarm && num6 > 0) num6 = Mathf.Min(ToolCapacity(hayTool) - storedHay, num6 * (1 + clearingTier));
+				if (ClearingFarm && num6 > 0) num6 = Mathf.Min(ToolCapacity(hayTool) - storedHay, num6);
                 if (num6 <= 0)
 				{
 					SendResult(sender, accepted: false, "The bucket is full");
@@ -59762,7 +60028,6 @@ internal int BurnHarvestPatch(Ray ray, int budget, out Vector3 contact, float ra
 				} * PillReach(sender);
 				float num10 = CrewToolUpgradeBalance.Footprint(ToolUpgradeLevel(hayTool)) * PillReach(sender);
 				float radius = ((hayTool == HayTool.Bucket) ? (HayGloveUpgradeBalance.GetPatchRadius(GloveUpgradeLevel) * PillReach(sender)) : (((hayTool == HayTool.Pitchfork) ? 0.6f : 0.46f) * num10));
-				if (ClearingFarm) radius *= 1 + .35f * clearingTier;
                 if (num7)
 				{
 					bulkRemovedLogical.Clear();
@@ -59811,10 +60076,12 @@ internal int BurnHarvestPatch(Ray ray, int budget, out Vector3 contact, float ra
 				Vector3 vector3 = (flag2 ? contact.Direction : Vector3.up);
 				if (hayTool == HayTool.Bucket)
 				{
+					ShowLocalClearOddity(sender, vector2);
 					PlayHandHayPickupFeedbackRpc(sender, vector2, vector3, 0.18f, 0.02f, 0u);
 				}
 				else
 				{
+					ShowLocalClearOddity(sender, vector2);
 					PlayManualHayHarvestFeedbackRpc(sender, hayTool, vector2, vector3, num13, ToolCapacity(hayTool));
 				}
 				SendResult(sender, accepted: true, string.Empty);
@@ -59891,6 +60158,7 @@ internal int BurnHarvestPatch(Ray ray, int budget, out Vector3 contact, float ra
 			value.UseSequence++;
 			networkPlayerTools[stateIndex] = value;
 			MarkRunDirty();
+			ShowLocalClearOddity(clientId, ray.origin + vector * num2);
 			PlayManualHayHarvestFeedbackRpc(clientId, HayTool.Pitchfork, ray.origin + vector * num2, normal, list.Count, Mathf.Max(list.Count, 30000));
 			return true;
 		}
@@ -60777,6 +61045,7 @@ internal int BurnHarvestPatch(Ray ray, int budget, out Vector3 contact, float ra
 			__rpc_exec_stage = __RpcExecStage.Send;
 			if (base.IsClient && collectedUnits > 0 && (!(base.NetworkManager != null) || base.NetworkManager.LocalClientId != vacuumClientId || base.IsServer) && TryGetVacuumMouthWorld(vacuumClientId, out var mouth))
 			{
+				if (!base.IsServer && base.NetworkManager != null && base.NetworkManager.LocalClientId == vacuumClientId) DigOddity.TryShow(sourcePosition);
 				float num = HayExcavationPolishPolicy.ResolveVacuumCollectionRate01(collectedUnits, requestedUnits);
 				if (!nextVacuumReceiptSfx.TryGetValue(vacuumClientId, out var value) || Time.unscaledTime >= value)
 				{
@@ -61440,6 +61709,7 @@ internal int BurnHarvestPatch(Ray ray, int budget, out Vector3 contact, float ra
 				}
 				if (num2 > 0)
 				{
+					DigOddity.TryShow(hayStrandPose.Midpoint, tool: HayTool.Blower);
 					networkLooseHay.Value += num2;
 					AddCollectedHayServer(clientId, num2);
 					MarkRunDirty();
@@ -66443,11 +66713,12 @@ internal int BurnHarvestPatch(Ray ray, int budget, out Vector3 contact, float ra
 		{
 			vacuumTunnelCandidateCells.Clear();
 			bulkHayCells.Clear();
-			float num = Vector3.Distance(segmentStart, segmentEnd);
-			int num2 = Mathf.Max(1, Mathf.CeilToInt(num / 0.14f));
-			for (int i = 0; i <= num2; i++)
-			{
-				Vector3 vector = Vector3.Lerp(segmentStart, segmentEnd, (float)i / (float)num2);
+            // The column query uses XZ only. A vertical cut needs just one sample.
+            bool vertical = segmentStart.x == segmentEnd.x && segmentStart.z == segmentEnd.z;
+            int steps = vertical ? 0 : Mathf.Max(1, Mathf.CeilToInt(Vector3.Distance(segmentStart, segmentEnd) / 0.14f));
+            for (int i = 0; i <= steps; i++)
+            {
+                Vector3 vector = Vector3.Lerp(segmentStart, segmentEnd, vertical ? 0f : (float)i / steps);
 				HayPhysicalColumnQuery.Collect(rendererLayout, vector - DomeCenterWorld, radius, physicalHayColumns);
 				foreach (int physicalHayColumn in physicalHayColumns)
 				{
@@ -70890,10 +71161,20 @@ internal int BurnHarvestPatch(Ray ray, int budget, out Vector3 contact, float ra
 		private void RevealBuriedFindsInHandClearedSliceServer(int cell, int slice)
 		{
 			int num = 0;
+            int cells = CellCount;
+            // Ordinary logical strands map directly to a column. Reserve, competitive,
+            // and physics strands still need their existing cargo-pose lookup.
+            bool directColumns = !UsesPhysicsPile && !IsCompetitive && cells > 0 &&
+                domeRenderer != null && domeRenderer.CellGrid.x * domeRenderer.CellGrid.y == cells;
 			for (int i = 0; i < buriedFinds.Count; i++)
 			{
 				NeedleBuriedFindSaveData needleBuriedFindSaveData = buriedFinds[i];
-				if (needleBuriedFindSaveData != null && needleBuriedFindSaveData.lifecycle == 0 && TryGetCargoPose(needleBuriedFindSaveData.logicalStrandIndex, out var pose) && pose.CellIndex == cell && domeRenderer.ResolveLogicalStrandVerticalSlice(needleBuriedFindSaveData.logicalStrandIndex) == slice && TryRevealBuriedFindForLogicalServer(needleBuriedFindSaveData.logicalStrandIndex, out var _))
+                if (needleBuriedFindSaveData == null || needleBuriedFindSaveData.lifecycle != 0)
+                    continue;
+                int logical = needleBuriedFindSaveData.logicalStrandIndex;
+                if (directColumns && logical >= 0 && !IsReserveLogical(logical) && logical % cells != cell)
+                    continue;
+				if (TryGetCargoPose(logical, out var pose) && pose.CellIndex == cell && domeRenderer.ResolveLogicalStrandVerticalSlice(logical) == slice && TryRevealBuriedFindForLogicalServer(logical, out var _))
 				{
 					num++;
 				}
@@ -72395,11 +72676,14 @@ internal int BurnHarvestPatch(Ray ray, int budget, out Vector3 contact, float ra
 			return (byte)num != 0;
 		}
 
-		private void PublishReservedHiddenStrandsServer(IReadOnlyList<int> logicalStrandIndices)
+		private void PublishReservedHiddenStrandsServer(IReadOnlyList<int> logicalStrandIndices, bool starship = false)
 		{
 			if (base.IsServer && logicalStrandIndices != null && logicalStrandIndices.Count != 0)
 			{
-				networkHiddenStrands.AddRange(logicalStrandIndices);
+				if(logicalStrandIndices==physicsTakenScratch && logicalStrandIndices.Count>=32 && PhysicsHay!=null && (starship || PhysicsHay.cuttingRoof))
+                    localReservedAdds=logicalStrandIndices;
+                try { networkHiddenStrands.AddRange(logicalStrandIndices); }
+                finally { localReservedAdds=null; }
 			}
 		}
 
@@ -72796,7 +73080,8 @@ internal int BurnHarvestPatch(Ray ray, int budget, out Vector3 contact, float ra
 			{
 				ApplyNeedlePresentation();
 			}
-			StateChanged?.Invoke();
+			if (batchingAscensionCells) ascensionCellsChanged = true;
+			else StateChanged?.Invoke();
 		}
 
 		private void HandleCellSurfaceCutoffChanged(NetworkListEvent<ushort> change)
@@ -78641,9 +78926,8 @@ internal int BurnHarvestPatch(Ray ray, int budget, out Vector3 contact, float ra
 				reader.ReadValueSafe(out float value4, default(FastBufferWriter.ForPrimitives));
 				reader.ReadValueSafe(out float value5, default(FastBufferWriter.ForPrimitives));
 				ByteUnpacker.ReadValueBitPacked(reader, out uint value6);
-				reader.ReadValueSafe(out bool showDigImpact, default(FastBufferWriter.ForPrimitives));
 				((HaystackDirector)target).__rpc_exec_stage = __RpcExecStage.Execute;
-				((HaystackDirector)target).PlayHandHayPickupFeedbackRpc(value, value2, value3, value4, value5, value6, showDigImpact);
+				((HaystackDirector)target).PlayHandHayPickupFeedbackRpc(value, value2, value3, value4, value5, value6);
 				((HaystackDirector)target).__rpc_exec_stage = __RpcExecStage.Send;
 			}
 		}

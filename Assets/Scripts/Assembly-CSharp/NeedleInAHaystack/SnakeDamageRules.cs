@@ -4,7 +4,7 @@ namespace NeedleInAHaystack
 {
 	public static class SnakeDamageRules
 	{
-		public const byte MaximumHealth = 10;
+		public const byte MaximumHealth = 20;
 
 		public const byte RockDamage = 5;
 
@@ -21,7 +21,7 @@ namespace NeedleInAHaystack
 
 		public static byte Apply(byte currentHealth, ThrownDamageKind kind)
 		{
-			return (byte)Mathf.Clamp(currentHealth - ResolveDamage(kind), 0, 10);
+			return (byte)Mathf.Clamp(currentHealth - ResolveDamage(kind), 0, MaximumHealth);
 		}
 	}
 }

@@ -58,7 +58,7 @@ public sealed class RecoveryWorldHayRain : MonoBehaviour
     {
         system.Play();system.Pause();
         farSystem.Play();farSystem.Pause();
-        started = Time.unscaledTime;
+        started = Time.time;
         Refresh();
     }
     static ParticleSystem CreateParticles(GameObject owner, Mesh mesh, Material material, int capacity)
@@ -162,8 +162,8 @@ public sealed class RecoveryWorldHayRain : MonoBehaviour
     readonly HayVisualBudget.Flights visualFlights = new();
     void LateUpdate()
     {
-        if (seeded < NearCapacity + FarCapacity && Time.unscaledTime-started<RainEnd) PrepareDrops();
-        if (Time.unscaledTime >= nextRefresh) Refresh();
+        if (seeded < NearCapacity + FarCapacity && Time.time-started<RainEnd) PrepareDrops();
+        if (Time.time >= nextRefresh) Refresh();
     }
     public void Refresh()
     {
@@ -172,7 +172,7 @@ public sealed class RecoveryWorldHayRain : MonoBehaviour
         var camera = ViewAnchorOverride ? null : Camera.main;
         var view = ViewAnchorOverride ? ViewAnchorOverride : camera ? camera.transform : null;
         NearCenter=view?view.position:fallback;
-        float elapsed=Time.unscaledTime-started;
+        float elapsed=Time.time-started;
         if(elapsed>=RainEnd) nextBucket=arrivals.Length;
         int lastAvailable = arrivals.Length-1;
         int due = Mathf.Min(lastAvailable, Mathf.FloorToInt(elapsed*30f));

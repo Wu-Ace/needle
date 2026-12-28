@@ -8,7 +8,8 @@ internal static class HayVisualBudget
     internal const int MovingLimit = 2048;
     const int LocalStarts = 24;
     const int LocalMoving = 192;
-    static readonly List<ParticleSystem> emitters = new();
+    static readonly HashSet<ParticleSystem> emitters = new();
+    static readonly List<ParticleSystem> inactiveEmitters = new();
     static readonly List<Flights> streams = new();
     static int frame = -1, started, moving;
 
@@ -17,12 +18,14 @@ internal static class HayVisualBudget
         if (frame == Time.frameCount) return;
         frame = Time.frameCount;
         started = moving = 0;
-        for (int i = emitters.Count - 1; i >= 0; --i)
+        foreach (var emitter in emitters)
         {
-            var emitter = emitters[i];
-            if (!emitter) emitters.RemoveAt(i);
-            else moving += emitter.particleCount;
+            int particles = emitter ? emitter.particleCount : 0;
+            if (particles == 0) inactiveEmitters.Add(emitter);
+            moving += particles;
         }
+        foreach (var emitter in inactiveEmitters) emitters.Remove(emitter);
+        inactiveEmitters.Clear();
         for (int i = streams.Count - 1; i >= 0; --i)
         {
             if (!streams[i].owner) streams.RemoveAt(i);
@@ -30,12 +33,11 @@ internal static class HayVisualBudget
         }
     }
 
-    static int Take(int requested, bool local, int minimum = 0)
+    static int Take(int requested, bool local)
     {
         int frameRoom = StartsPerFrame - started - (local ? 0 : LocalStarts);
         int liveRoom = MovingLimit - moving - (local ? 0 : LocalMoving);
         int count = Mathf.Max(0, Mathf.Min(requested, Mathf.Min(frameRoom, liveRoom)));
-        if (count < minimum) count = Mathf.Clamp(minimum, 0, requested);
         started += count;
         moving += count;
         return count;
@@ -44,12 +46,15 @@ internal static class HayVisualBudget
     internal static int Reserve(ParticleSystem emitter, int requested, bool local = false, int minimum = 0)
     {
         BeginFrame();
-        if (!emitters.Contains(emitter))
+        if (emitters.Add(emitter))
         {
-            emitters.Add(emitter);
             moving += emitter.particleCount;
         }
-        return Take(requested, local, minimum);
+        int count = Take(requested, local);
+        int extra = Mathf.Max(0, Mathf.Min(minimum, requested) - count);
+        started += extra;
+        moving += extra;
+        return count + extra;
     }
 
     internal static void Emit(ParticleSystem emitter, ParticleSystem.EmitParams particle, int count, bool local = false)

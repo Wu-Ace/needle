@@ -17,17 +17,29 @@ namespace UnityEditor.Rendering.Universal
 
         public void OnPreprocessBuild(BuildReport report)
         {
-            m_BuildData?.Dispose();
+            if (m_BuildData != null)
+                m_BuildData.Dispose();
+            else
+                CoreBuildData.instance.Dispose();
             bool isDevelopmentBuild = (report.summary.options & BuildOptions.Development) != 0;
             m_BuildData = new URPBuildData(EditorUserBuildSettings.activeBuildTarget, isDevelopmentBuild);
 
             if (m_BuildData.buildingPlayerForUniversalRenderPipeline)
             {
-                // Now that we know that we are on URP we need to make sure everything is correct, otherwise we break the build.
                 if (!URPBuildDataValidator.IsProjectValidForBuilding(report, out var message))
                     throw new BuildFailedException(message);
 
                 EnsureVolumeProfile();
+
+                // Validation and profile setup can reimport the pipeline assets. Recollect
+                // them from the build target so both Core and URP use the live references.
+                m_BuildData.Dispose();
+                m_BuildData = new URPBuildData(EditorUserBuildSettings.activeBuildTarget, isDevelopmentBuild);
+                if (!m_BuildData.buildingPlayerForUniversalRenderPipeline ||
+                    m_BuildData.renderPipelineAssets.Exists(asset => asset == null || !EditorUtility.IsPersistent(asset)))
+                {
+                    throw new BuildFailedException("The build target has no valid saved URP asset after initialization. Check the Graphics and Quality render pipeline assignments.");
+                }
 
                 LogIncludedAssets(m_BuildData.renderPipelineAssets);
             }
@@ -77,7 +89,10 @@ namespace UnityEditor.Rendering.Universal
         public void OnPostprocessBuild(BuildReport report)
         {
             // Clean up the build data once we have finishing building
-            m_BuildData?.Dispose();
+            if (m_BuildData != null)
+                m_BuildData.Dispose();
+            else
+                CoreBuildData.instance.Dispose();
             m_BuildData = null;
         }
     }

@@ -51,7 +51,7 @@ Shader "Needle/Snow Valley Rock"
                 half snow = smoothstep(0.46, 0.76, normal.y + drift);
                 half3 surface = lerp(_RockColor.rgb, _SnowColor.rgb, snow);
                 Light sun = GetMainLight();
-                half3 light = 0.61h + sun.color * (0.39h * saturate(dot(normal, sun.direction)));
+                half3 light = 0.61h + sun.color * (0.39h * smoothstep(0.22h, 0.34h, dot(normal, sun.direction)));
                 return half4(surface * light, 1);
             }
             ENDHLSL

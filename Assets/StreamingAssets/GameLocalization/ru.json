@@ -1,4 +1,8 @@
 {
+  "Gift panel": "Панель подарков",
+  "Likes / comments progress": "Прогресс по лайкам и комментариям",
+  "Audience HUD on": "Вкл.",
+  "Audience HUD off": "Выкл.",
   "Start a new game? Your current progress will be replaced.": "Начать новую игру? Текущий прогресс будет перезаписан.",
   "Could not start a new campaign. Existing progress has been kept.": "Не удалось начать новую кампанию. Текущий прогресс сохранён.",
   "{0:0}s": "{0:0} с",

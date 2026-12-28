@@ -1,4 +1,8 @@
 {
+  "Gift panel": "Gavepanel",
+  "Likes / comments progress": "Fremdrift for likerklikk og kommentarer",
+  "Audience HUD on": "På",
+  "Audience HUD off": "Av",
   "Hay eaten: {0:N0}": "Mengde høy spist: {0:N0}",
   "Wheel cooldown {0:00}:{1:00}": "Neste premiehjulspinn i {0:00}:{1:00}",
   "Likes to unlock: {0} / {1}": "Liker nødvendig for å låse opp premiehjulet: {0} / {1}",

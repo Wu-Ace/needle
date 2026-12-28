@@ -14,7 +14,7 @@ public sealed class RecoveryStrawCore
  {
   if(!material)material=RecoveryArt.Bundle.LoadAsset<Material>("assets/built/originalstrawcore.mat");
   if(!material||!material.shader.isSupported)return;
-  if(mesh==null||dome.Layout.center!=cached.center||((revision!=dome.MeshPileStateVersion)&&Time.unscaledTime-updatedAt>.12f))Build(dome);
+  if(mesh==null||dome.Layout.center!=cached.center||((revision!=dome.MeshPileStateVersion)&&Time.time-updatedAt>.12f))Build(dome);
   if(mesh)Graphics.DrawMesh(mesh,Matrix4x4.identity,material,dome.gameObject.layer,null,0,null,ShadowCastingMode.Off,false);
  }
  void Build(HayDomeRenderer dome)
@@ -55,7 +55,7 @@ public sealed class RecoveryStrawCore
     if(ring>0&&!Filled(cell-angles,slice))Quad(d,a,aa,dd,false,center);
    }
   }
-  if(mesh)Object.Destroy(mesh);mesh=new Mesh{name="Original occupancy-based straw interior",indexFormat=IndexFormat.UInt32};mesh.SetVertices(vertices);mesh.SetNormals(normals);mesh.SetTriangles(triangles,0);mesh.RecalculateBounds();cached=layout;revision=dome.MeshPileStateVersion;updatedAt=Time.unscaledTime;
+  if(mesh)Object.Destroy(mesh);mesh=new Mesh{name="Original occupancy-based straw interior",indexFormat=IndexFormat.UInt32};mesh.SetVertices(vertices);mesh.SetNormals(normals);mesh.SetTriangles(triangles,0);mesh.RecalculateBounds();cached=layout;revision=dome.MeshPileStateVersion;updatedAt=Time.time;
  }
  public void Dispose(){if(mesh)Object.Destroy(mesh);}
 }

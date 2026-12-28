@@ -22,6 +22,7 @@ public sealed class RecoveryWinter : MonoBehaviour
 
     static void ReleaseGround(Scene scene)
     {
+        RecoveryLandscape.ReleaseScene(scene);
         if (!groundAssets.TryGetValue(scene.handle, out var assets)) return;
         foreach (var asset in assets) Destroy(asset);
         groundAssets.Remove(scene.handle);
@@ -31,7 +32,8 @@ public sealed class RecoveryWinter : MonoBehaviour
     {
         var data = terrain.terrainData;
         var layers = data.terrainLayers;
-        if (layers.Length == 0) return;
+        // The level may already have applied the winter layers to this runtime copy.
+        if (layers.Length == 0 || (layers[0] && layers[0].name == "Faceted snow")) return;
         var scene = terrain.gameObject.scene;
         if (!groundAssets.TryGetValue(scene.handle, out var assets))
         {
@@ -150,7 +152,6 @@ public sealed class RecoveryWinter : MonoBehaviour
                 sun.color = new Color(1f, 1.0918505f / 1.86f, .6144394f / 1.86f).gamma;
                 sun.transform.rotation = Quaternion.LookRotation(-new Vector3(.3688881f, .5843049f, .7228483f));
                 sun.intensity = 1.86f;
-                sun.shadowStrength = .34f;
             }
             else if (RecoveryWinterPalette.Enabled && sun.shadows != LightShadows.None)
                 sun.shadowStrength = Mathf.Max(sun.shadowStrength, .78f);

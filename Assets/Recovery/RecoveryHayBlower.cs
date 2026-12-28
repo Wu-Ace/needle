@@ -52,8 +52,7 @@ internal sealed class RecoveryHayBlower : MonoBehaviour
         var center = director.DomeCenterWorld;
         var forward = Vector3.ProjectOnPlane(player.transform.forward, Vector3.up).normalized;
         if (forward.sqrMagnitude < .01f) forward = Vector3.forward;
-        EnsureModel();
-        if (meshes == null) return false;
+        if (!EnsureModel()) return false;
         var machine = new GameObject("Hay Blower").AddComponent<RecoveryHayBlower>();
         SceneManager.MoveGameObjectToScene(machine.gameObject, director.gameObject.scene);
         machine.pile = director;
@@ -73,11 +72,13 @@ internal sealed class RecoveryHayBlower : MonoBehaviour
         return true;
     }
 
-    static void EnsureModel()
+    static bool EnsureModel()
     {
-        if (meshes != null) return;
+        if (meshes != null && meshes.Length > 0 && materials != null && materials.Length == meshes.Length &&
+            System.Array.TrueForAll(meshes, mesh => mesh != null) &&
+            System.Array.TrueForAll(materials, material => material != null)) return true;
         var path = Path.Combine(Application.streamingAssetsPath, "hay-blower.mesh");
-        if (!File.Exists(path)) return;
+        if (!File.Exists(path)) return false;
         (meshes, materials) = ReadModel(path);
         foreach (var material in materials)
         {
@@ -86,6 +87,7 @@ internal sealed class RecoveryHayBlower : MonoBehaviour
             if (material.color.r > .99f && Mathf.Abs(material.color.g - .34f) < .01f)
                 material.color = new Color(.10f,.07f,.04f);
         }
+        return true;
     }
 
     static int prewarmStep;
@@ -99,7 +101,7 @@ internal sealed class RecoveryHayBlower : MonoBehaviour
             case 1: gustFrames ??= LoadWindFrames("wind-gust", 8, 6); return false;
             case 2: ringFrames ??= LoadWindFrames("wind-blast-top-down", 6, 5); return false;
             default:
-                if (meshes != null)
+                if (EnsureModel())
                 {
                     var warm = new GameObject("Hay Blower prewarm").AddComponent<RecoveryHayBlower>();
                     warm.Build();
@@ -147,7 +149,50 @@ internal sealed class RecoveryHayBlower : MonoBehaviour
         Vector3 right=rotation*Vector3.right, forward=rotation*Vector3.forward;
         float halfX=Mathf.Abs(right.x)*hoverBounds.extents.x+Mathf.Abs(forward.x)*hoverBounds.extents.z+.12f;
         float halfZ=Mathf.Abs(right.z)*hoverBounds.extents.x+Mathf.Abs(forward.z)*hoverBounds.extents.z+.12f;
-        return HoverFloor(pile,center,halfX,halfZ)-hoverBounds.min.y;
+        float floor = HoverFloor(pile, center, halfX, halfZ);
+        if (TryBlindboxBounds(out var obstacle) &&
+            center.x + halfX >= obstacle.min.x && center.x - halfX <= obstacle.max.x &&
+            center.z + halfZ >= obstacle.min.z && center.z - halfZ <= obstacle.max.z)
+            floor = Mathf.Max(floor, obstacle.max.y + .25f);
+        return floor - hoverBounds.min.y;
+    }
+
+    bool TryBlindboxBounds(out Bounds bounds)
+    {
+        bounds = default;
+        return pile && pile.TryGetComponent<RecoveryBlindbox>(out var blindbox)
+            && blindbox.TryChestExclusion(out bounds);
+    }
+
+    static bool ClipAtBlindbox(Bounds obstacle, Vector3 origin, ref Vector3 endpoint)
+    {
+        Vector3 delta = endpoint - origin;
+        float length = delta.magnitude;
+        if (length < .01f) return false;
+        Vector3 direction = delta / length;
+        if (obstacle.Contains(origin))
+        {
+            endpoint = origin;
+            return true;
+        }
+        if (!obstacle.IntersectRay(new Ray(origin, direction), out float hit) || hit >= length)
+            return false;
+
+        endpoint = origin + direction * Mathf.Max(0f, hit - .12f);
+        return true;
+    }
+
+    static bool BlowerArcHitsBlindbox(Bounds obstacle, Vector3 origin, Vector3 velocity, float lifetime)
+    {
+        Vector3 previous = origin;
+        for (int step = 1; step <= 8; step++)
+        {
+            float time = lifetime * step / 8f;
+            Vector3 next = origin + velocity * time + Physics.gravity * (1.2f * time * time);
+            if (ClipAtBlindbox(obstacle, previous, ref next)) return true;
+            previous = next;
+        }
+        return false;
     }
 
     internal static float HoverFloor(HaystackDirector pile, Vector3 center, float halfX, float halfZ)
@@ -317,14 +362,21 @@ internal sealed class RecoveryHayBlower : MonoBehaviour
         var origin = spray.transform.position;
         var end = landing;
         end.y = ImpactHeight(end) + .25f;
+        if (TryBlindboxBounds(out var obstacle))
+        {
+            obstacle.Expand(.3f);
+            ClipAtBlindbox(obstacle, origin, ref end);
+        }
         var along = end - origin;
+        gust.enabled = along.sqrMagnitude > .01f;
+        if (!gust.enabled) return;
         var towardEye = host && host.ViewCamera ? host.ViewCamera.transform.position - origin : Vector3.up;
         var normal = Vector3.ProjectOnPlane(towardEye, along);
         if (normal.sqrMagnitude < .001f) normal = Vector3.ProjectOnPlane(Vector3.up, along);
         gust.transform.SetPositionAndRotation(origin + along * .5f + Vector3.up * .42f,
             Quaternion.LookRotation(normal, Vector3.Cross(normal, along)));
         gust.transform.localScale = new Vector3(along.magnitude, Mathf.Min(along.magnitude, 5f), 1f);
-        gust.sprite = gustFrames[(int)(age * 30f) % gustFrames.Length];
+        gust.sprite = ToolGustFrame(age);
         if (impactWave.enabled)
         {
             float cycle = Mathf.Repeat(Time.time - impactStarted, ringFrames.Length / 30f + ExpandedHold);
@@ -332,6 +384,18 @@ internal sealed class RecoveryHayBlower : MonoBehaviour
             float animationTime = cycle - Mathf.Clamp(cycle - expansion, 0f, ExpandedHold);
             impactWave.sprite = ringFrames[Mathf.Min((int)(animationTime * 30f + .001f), ringFrames.Length - 1)];
         }
+    }
+
+    internal static Sprite ToolGustFrame(float age)
+    {
+        gustFrames ??= LoadWindFrames("wind-gust", 8, 6);
+        return gustFrames[(int)(age * 30f) % gustFrames.Length];
+    }
+
+    internal static Sprite ToolImpactFrame(float age)
+    {
+        ringFrames ??= LoadWindFrames("wind-blast-top-down", 6, 5);
+        return ringFrames[(int)(age * 30f) % ringFrames.Length];
     }
 
     void Build()
@@ -511,12 +575,21 @@ internal sealed class RecoveryHayBlower : MonoBehaviour
         target.y = ImpactHeight(target);
         const float flight = 1.15f;
         var origin = spray.transform.position;
+        bool hasBlindbox = TryBlindboxBounds(out var obstacle);
+        if (hasBlindbox)
+        {
+            obstacle.Expand(.24f);
+            if (ClipAtBlindbox(obstacle, origin, ref target))
+                target.y = ImpactHeight(target);
+        }
         int bundles = HayVisualBudget.Reserve(spray, 9);
         for (int i = 0; i < bundles; i++)
         {
             var endpoint = target + Vector3.up * .18f + Random.insideUnitSphere * .70f;
             var velocity = (endpoint - origin) / flight - Physics.gravity * (1.2f * flight);
-            spray.Emit(new ParticleSystem.EmitParams { position = origin + Random.insideUnitSphere * .28f,
+            Vector3 particleOrigin = origin + Random.insideUnitSphere * .28f;
+            if (hasBlindbox && BlowerArcHitsBlindbox(obstacle, particleOrigin, velocity, flight)) continue;
+            spray.Emit(new ParticleSystem.EmitParams { position = particleOrigin,
                 velocity = velocity, startLifetime = flight }, 1);
         }
         if (Time.time < nextDeposit) return;

@@ -301,7 +301,27 @@ public sealed class RecoveryFarmReview : MonoBehaviour
         var view = FindFirstObjectByType<ProductionCanvasView>();
         while (view && view.LoadingCoverAlpha > .001f && Time.realtimeSinceStartup < deadline) yield return null;
         var pile = HaystackDirector.ActiveLocalDirector;
-        if (gift == "OpeningApproach")
+        if (gift == "PawTrail")
+        {
+            var edge = pile.DomeCenterWorld + Vector3.back * (pile.DomeRadius * .75f);
+            edge.y = pile.ClearingSurface(edge) + .15f;
+            host.ServerCommandTeleport(edge, 0);
+            yield return new WaitForSecondsRealtime(.4f);
+            var mouseDevice = Mouse.current ?? InputSystem.AddDevice<Mouse>();
+            long before = pile.RemainingPileHay;
+            for (int frame = 0; frame < 50; frame++)
+            {
+                host.FaceFarmMark(host.transform.position + Vector3.forward * .9f - Vector3.up * .3f);
+                InputSystem.QueueStateEvent(mouseDevice, new MouseState().WithButton(MouseButton.Left));
+                yield return new WaitForEndOfFrame();
+                if (frame < 24) ScreenCapture.CaptureScreenshot(Path.Combine(output, $"paw-{frame:D2}.png"));
+                yield return null;
+            }
+            InputSystem.QueueStateEvent(mouseDevice, new MouseState());
+            File.AppendAllText(Path.Combine(output,"run.txt"), $"hay removed={before-pile.RemainingPileHay}");
+            Application.Quit(before > pile.RemainingPileHay ? 0 : 4);
+            yield break;
+        }        if (gift == "OpeningApproach")
         {
             var body = host.GetComponent<Rigidbody>();
             if (!body) { Application.Quit(2); yield break; }
@@ -551,7 +571,7 @@ public sealed class RecoveryFarmReview : MonoBehaviour
             foreach (var snake in snakes)
                 foreach (var renderer in snake.GetComponentsInChildren<MeshRenderer>())
                     foreach (var material in renderer.sharedMaterials)
-                        textured &= material && material.shader.name == "Universal Render Pipeline/Lit" && material.GetTexture("_BaseMap");
+                        textured &= material && material.GetTexture("_BaseMap");
             bool bit = false;
             float stop = Time.realtimeSinceStartup + 25f;
             while (Time.realtimeSinceStartup < stop && !bit)

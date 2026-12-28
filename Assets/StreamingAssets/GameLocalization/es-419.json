@@ -1,4 +1,8 @@
 {
+  "Gift panel": "Panel de regalos",
+  "Likes / comments progress": "Progreso de Me gusta y comentarios",
+  "Audience HUD on": "Activado",
+  "Audience HUD off": "Desactivado",
   "Hay eaten: {0:N0}": "Heno comido: {0:N0}",
   "Wheel cooldown {0:00}:{1:00}": "Ruleta disponible en {0:00}:{1:00}",
   "Likes to unlock: {0} / {1}": "Me gusta para desbloquear: {0} / {1}",

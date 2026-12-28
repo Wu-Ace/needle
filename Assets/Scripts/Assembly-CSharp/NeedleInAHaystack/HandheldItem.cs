@@ -2128,6 +2128,9 @@ namespace NeedleInAHaystack
 			ApplyReplicatedState(replicatedItemState);
 		}
 
+		private bool UsesHayBundleBroadcastPose(HandheldItemController holder) =>
+			this is HayPiecePickup { IsThrowableHayBundle: true } && holder.BroadcastShowsWorldBody;
+
 		private void UpdateOwnerVisualPose()
 		{
 			if (visualRoot == null || !IsHeld || !TryResolveHolder(out var holder))
@@ -2154,7 +2157,7 @@ namespace NeedleInAHaystack
 					RestoreVisualLocalPose();
 				}
 			}
-			else if (IsFilmedObserverView() || (this is PigNpcItem { IsChestCarryPig: true } && holder.BroadcastShowsWorldBody))
+			else if (IsFilmedObserverView() || UsesHayBundleBroadcastPose(holder) || (this is PigNpcItem { IsChestCarryPig: true } && holder.BroadcastShowsWorldBody))
 			{
 				DestroyOwnerShadowProxy();
 				RestoreOwnerViewmodelLayers();
@@ -2200,7 +2203,7 @@ namespace NeedleInAHaystack
 		{
 			if (!(visualRoot == null) && resetPoseCaptured && IsHeld)
 			{
-				float num = ((TryResolveHolder(out var holder) && holder.IsOwner && !IsFilmedObserverView()) ? (ownerHeldVisualScale * ownerHeldItemOffsetScale) : (observerHeldVisualScale * observerHeldItemOffsetScale));
+				float num = ((TryResolveHolder(out var holder) && holder.IsOwner && !IsFilmedObserverView() && !UsesHayBundleBroadcastPose(holder)) ? (ownerHeldVisualScale * ownerHeldItemOffsetScale) : (observerHeldVisualScale * observerHeldItemOffsetScale));
 				Vector3 localScale = Vector3.Scale(visualLocalScale, heldVisualAspectScale) * num;
 				localScale *= GetEquipSettleScale();
 				if (heldVisualScaleIsWorldSpace && visualRoot.parent != null)
@@ -2276,7 +2279,7 @@ namespace NeedleInAHaystack
 
 		private void UpdateOwnerShadowProxy()
 		{
-			if (visualRoot == null || !IsHeld || IsFilmedObserverView() || !TryResolveHolder(out var holder) || !holder.IsOwner)
+			if (visualRoot == null || !IsHeld || IsFilmedObserverView() || !TryResolveHolder(out var holder) || !holder.IsOwner || UsesHayBundleBroadcastPose(holder))
 			{
 				DestroyOwnerShadowProxy();
 				return;
@@ -2556,6 +2559,14 @@ namespace NeedleInAHaystack
 			ownerShadowSourceTransforms = Array.Empty<Transform>();
 			ownerShadowProxyTransforms = Array.Empty<Transform>();
 			ownerShadowRendererBindings.Clear();
+		}
+
+		protected static Pose RightShoulderCarryPose(HandheldItemController holder, float liftStarted, Vector3 shoulderOffset, float yaw)
+		{
+			var root = holder.transform;
+			float lift = Mathf.SmoothStep(0f, 1f, (Time.unscaledTime - liftStarted) / .32f);
+			Vector3 shoulder = Vector3.Lerp(new Vector3(.23f, .92f, .5f), new Vector3(.37f, 1.48f, .04f) + shoulderOffset, lift);
+			return new Pose(root.TransformPoint(shoulder), root.rotation * Quaternion.Euler(0f, yaw, -8f));
 		}
 
 		protected virtual bool TryGetFilmedObserverPose(HandheldItemController holder, out Pose pose)

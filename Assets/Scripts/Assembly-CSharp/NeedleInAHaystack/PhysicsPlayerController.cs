@@ -651,7 +651,7 @@ namespace NeedleInAHaystack
 		{
 			get
 			{
-				if (AcceptGameplayInput || AcceptPhoneMenuMovement)
+				if (AcceptGameplayInput || (AcceptPhoneMenuMovement && !RecoveryMeteorLasso.BlocksInput(this)))
 				{
 					return !HaystackDirector.IsSeatedOnBench(this);
 				}
@@ -725,9 +725,9 @@ namespace NeedleInAHaystack
 
 		private bool DrivingToy => RecoveryViewerGiftActor.DrivenRover && RecoveryViewerGiftActor.DrivenRover.SeatFor(this);
         internal bool ToyBoost => DrivingToy && ownerSprint && Mathf.Abs(ownerMove.y) > .05f;
-        private float EffectiveWalkSpeed => (DrivingToy ? 2.1f : walkSpeed) * MobilitySpeedMultiplier;
+        private float EffectiveWalkSpeed => (DrivingToy ? 2.1f : walkSpeed * 2f) * MobilitySpeedMultiplier;
 
-		private float EffectiveSprintSpeed => (DrivingToy ? 12f : sprintSpeed) * MobilitySpeedMultiplier;
+		private float EffectiveSprintSpeed => (DrivingToy ? 12f : sprintSpeed * 2f) * MobilitySpeedMultiplier;
 
 		private float EffectiveJumpVelocity => jumpVelocity * PlayerMobilityUpgradeBalance.JumpVelocity(HaystackDirector.ForClient(base.OwnerClientId, base.IsServer)?.JumpUpgradeLevelFor(base.OwnerClientId) ?? 0) * (HaystackDirector.ForClient(base.OwnerClientId, base.IsServer)?.NeedlePerkJumpVelocityMultiplier ?? 1f) * (HaystackDirector.ForClient(base.OwnerClientId, base.IsServer)?.StreamerJumpMultiplier ?? 1f) * SoulOrbPolicy.Jump(HaystackDirector.ForClient(base.OwnerClientId, base.IsServer), this);
 
@@ -778,7 +778,7 @@ namespace NeedleInAHaystack
 		{
 			get
 			{
-				if (base.IsOwner && !menuInputMode && !transitionInputMode && !NeedleVictoryCinematic.BlocksGameplay)
+				if (base.IsOwner && !menuInputMode && !transitionInputMode && !NeedleVictoryCinematic.BlocksGameplay && !RecoveryMeteorLasso.BlocksInput(this))
 				{
 					HaystackDirector activeLocalDirector = HaystackDirector.ActiveLocalDirector;
 					if ((object)activeLocalDirector == null || !activeLocalDirector.IsPileResetting)
@@ -2685,7 +2685,7 @@ namespace NeedleInAHaystack
 			serverMove = Vector2.zero;
 			serverSprint = false;
 			playerSfx?.ResetFootstepCadenceServer();
-			TornadoAgent.ActiveServerTornado?.ProtectRespawnedCrewServer(this);
+			TornadoAgent.ActiveServerTornado?.ProtectRespawnedCrewServer(this, returningToSpawn: true);
 			return true;
 		}
 
@@ -3201,9 +3201,18 @@ namespace NeedleInAHaystack
             TryGetComponent<RecoveryRapidSweep>(out var sweep) && sweep.Playing ||
             TryGetComponent<RecoveryRapidSweepGorilla>(out var gorilla) && gorilla.Playing;
 
+        internal void FaceAscensionPortrait(Vector3 direction)
+        {
+            if (direction.sqrMagnitude < .0001f) return;
+            OwnerYaw = ownerTargetYaw = Mathf.Atan2(direction.x, direction.z) * Mathf.Rad2Deg;
+            OwnerPitch = ownerTargetPitch = -Mathf.Atan2(direction.y, new Vector2(direction.x, direction.z).magnitude) * Mathf.Rad2Deg;
+            yawSmoothVelocity = pitchSmoothVelocity = 0f;
+        }
+
         public Vector2 ReadOwnerRagdollLookDeltaDegrees() => ReadOrbitDelta(false);
         internal Vector2 ReadOrbitDelta(bool allowTransition)
 		{
+            if (RecoveryStrawAscension.CameraActive || RecoveryMeteorLasso.BlocksInput(this)) return Vector2.zero;
 			if (!base.IsOwner || menuInputMode || (transitionInputMode && !allowTransition) || RiftMouth.LocksCameraLook || Cursor.lockState != CursorLockMode.Locked)
 			{
 				return Vector2.zero;
@@ -4046,6 +4055,7 @@ namespace NeedleInAHaystack
 
 		private void Update()
 		{
+            if (RecoverySling.TickOwner(this)) return;
 			if (!base.IsSpawned || !base.IsOwner)
 			{
 				return;
@@ -4099,7 +4109,7 @@ namespace NeedleInAHaystack
 			bool flag4 = grabController != null && grabController.IsRotationModifierHeld;
 			Vector2 input;
 			int num6;
-			if (AcceptMachineInput && !flag4 && !IsOnRescueRope && !RiftMouth.LocksCameraLook)
+			if (AcceptMachineInput && !flag4 && !IsOnRescueRope && !RiftMouth.LocksCameraLook && !RecoveryEngravingMark.CameraBusy)
 			{
 				Vector2 vector2 = RapidSweepLocksMouseLook ? Vector2.zero : (current2?.delta.ReadValue() ?? Vector2.zero);
 				Vector2 vector3 = ((subscribedSettingsService != null) ? subscribedSettingsService.ReadGamepadLook() : ((Gamepad.current != null) ? Gamepad.current.rightStick.ReadValue() : Vector2.zero));
@@ -4109,6 +4119,10 @@ namespace NeedleInAHaystack
 				float num3 = (runtimeInvertLookY ? 1f : (-1f));
 				float num4 = (runtimeInvertGamepadLookY ? 1f : (-1f));
 				input = new Vector2(vector2.x * runtimeMouseSensitivity + vector4.x * num2 + vector3.x * num, vector2.y * runtimeMouseSensitivity * num3 + vector4.y * num2 * num4 + vector3.y * num * num4);
+#if UNITY_EDITOR
+                if(EquipmentFieldTrial.Armed(this))input*=Mathf.Lerp(1f,.70f,EquipmentFieldTrial.AimBlend);
+#endif
+                if (RecoveryStrawAscension.CameraActive) input = Vector2.zero;
 				bool num5;
 				if (!(subscribedSettingsService != null))
 				{
@@ -4186,6 +4200,7 @@ namespace NeedleInAHaystack
 
 		private void FixedUpdate()
 		{
+            if (RecoverySling.Controls(this)) return;
 			if (!base.IsSpawned || body == null)
 			{
 				return;
@@ -4316,7 +4331,7 @@ namespace NeedleInAHaystack
 						lastJumpAt = Time.time;
 						grabController?.ReleaseWheelbarrowForJumpOwner();
 						Vector3 linearVelocity = body.linearVelocity;
-						linearVelocity.y = EffectiveJumpVelocity;
+						linearVelocity.y = EffectiveJumpVelocity * Mathf.Sqrt(2f); // Double jump height at unchanged gravity.
 						body.linearVelocity = linearVelocity;
 						grounded = false;
 						lastGroundedAt = float.NegativeInfinity;
@@ -4537,6 +4552,7 @@ namespace NeedleInAHaystack
 
 		private void LateUpdate()
 		{
+            if (RecoverySling.Controls(this)) return;
             if (!broadcastViewInstalled && IsSpawned && IsOwner)
             {
                 broadcastViewInstalled = true;
@@ -4834,7 +4850,7 @@ namespace NeedleInAHaystack
 			Vector3 vector5 = Vector3.ProjectOnPlane(body.linearVelocity, Vector3.up);
 			Vector3 vector6 = vector2 - vector5;
 			bool flag3 = vector2.sqrMagnitude < 0.01f || Vector3.Dot(vector2, vector5) <= 0f;
-			float num2 = ((!grounded) ? ((flag3 ? (groundDeceleration * 0.6f) : airAcceleration) * airControl) : (flag3 ? groundDeceleration : groundAcceleration));
+			float num2 = ((!grounded && !DrivingToy) ? ((flag3 ? (groundDeceleration * 0.6f) : airAcceleration) * airControl) : (flag3 ? groundDeceleration : groundAcceleration));
 			if (grounded && SlipperySurfaceModifier.TryGetPlayerBrakingMultiplier(groundedOn, out var multiplier))
 			{
 				num2 *= SlipperySurfaceModifier.ResolveAccelerationMultiplier(multiplier, vector2, vector5);
@@ -4992,7 +5008,7 @@ namespace NeedleInAHaystack
 			Bounds bounds = capsule.bounds;
 			var heap = HaystackDirector.ActiveLocalDirector?.PhysicsHay;
             Vector3 foot = new Vector3(bounds.center.x, bounds.min.y, bounds.center.z);
-            if (heap != null && heap.TryCellAt(foot, out _, out _) && heap.HayDepth(foot) > HayHeightfield.RayHayDepth &&
+            if (!DrivingToy && heap != null && heap.TryCellAt(foot, out _, out _) && heap.HayDepth(foot) > HayHeightfield.RayHayDepth &&
                 Mathf.Abs(heap.SurfaceHeight(foot) - foot.y) < .65f)
             {
                 const float sample = .3f;

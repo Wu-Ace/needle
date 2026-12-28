@@ -48,7 +48,7 @@ public sealed class RecoveryHayEngraving : MonoBehaviour
     void FailMovie(UnityEngine.Video.VideoPlayer source,string error) { Debug.LogWarning(error); ended = true; }
     void CloseMovie() {
         if (introOwner == this) introOwner = null;
-        if (movie) movie.Stop();
+        if (movie) GameplayBackgroundMusic.StopVideo(movie);
     }
     internal void PrepareFilm() {
         if (movie) {
@@ -77,7 +77,7 @@ public sealed class RecoveryHayEngraving : MonoBehaviour
         showing = this;
         introOwner = this;
         ended = false;
-        movie.Play();
+        GameplayBackgroundMusic.PlayVideo(movie);
         long frame = -1;
         float deadline = Time.realtimeSinceStartup + 8f;
         while (!ended && Time.realtimeSinceStartup < deadline) {
@@ -85,7 +85,7 @@ public sealed class RecoveryHayEngraving : MonoBehaviour
             yield return null;
         }
         Debug.Log("[HayEngraving] intro last frame=" + frame);
-        if (frame >= 0 && curtain) opening = Time.unscaledTime;
+        if (frame >= 0 && curtain) opening = Time.time;
         else ClearScreen();
         CloseMovie();
     }
@@ -95,7 +95,7 @@ public sealed class RecoveryHayEngraving : MonoBehaviour
         float w = Mathf.Min(1,ratio), h = Mathf.Min(1,1/ratio);
         var uv = new Rect((1-w)*.5f,(1-h)*.5f,w,h);
         if (opening >= 0) {
-            float t = (Time.unscaledTime-opening)/1.05f;
+            float t = (Time.time-opening)/1.05f;
             if (t >= 1) { ClearScreen(); PrepareFilm(); return; }
             int cell = Mathf.Clamp((int)(t*36),0,35);
             screen.texture = curtain;
@@ -275,15 +275,40 @@ public sealed class RecoveryHayEngraving : MonoBehaviour
         mask.wrapMode = TextureWrapMode.Clamp;
         mask.filterMode = FilterMode.Bilinear;
 
+        bool useGround = director.RemainingPileHay < 100 ||
+            (heap != null && summit - heap.GroundHeight(center) < .5f);
+        if (useGround)
+        {
+            center = director.DomeCenterWorld;
+            if (TerrainSandService.TryGetTerrainHeight(center, out float groundY)) center.y = groundY;
+        }
+
+        if (!useGround && heap != null && director.TryGetComponent<RecoveryBlindbox>(out var blindbox)
+            && blindbox.TryBounds(out var modelBounds))
+        {
+            // Leave the full model width plus a margin clear from the current viewing direction.
+            float modelHalfWidth = Vector3.Dot(modelBounds.extents,
+                new Vector3(Mathf.Abs(right.x), 0f, Mathf.Abs(right.z)));
+            float modelOffset = Vector3.Dot(modelBounds.center - center, right);
+            float room = director.DomeRadius * .83f - modelHalfWidth - Mathf.Abs(modelOffset);
+            width = Mathf.Min(width, Mathf.Max(.5f, room - .45f));
+            float separation = modelHalfWidth + width * .5f + .45f;
+            Vector3 first = center + right * (modelOffset + separation);
+            Vector3 second = center + right * (modelOffset - separation);
+            center = heap.SurfaceHeight(first) >= heap.SurfaceHeight(second) ? first : second;
+            center.y = Mathf.Min(center.y, heap.SurfaceHeight(center) - width * .125f);
+        }
+
         var markObject = new GameObject("Grass nickname colour · " + nickname);
         markObject.transform.SetParent(transform, false);
         var mark = markObject.AddComponent<RecoveryEngravingMark>();
+        mark.OnGround = useGround;
         mark.Mask = mask;
         mark.Right = right;
         mark.Front = front;
-        mark.ExpiresAt = Time.unscaledTime + 10f;
+        mark.ExpiresAt = Time.time + 10f;
         var names = RecoveryEngravingMark.Active.FindAll(entry =>
-            entry && entry.Mask && !entry.Scorched && entry.transform.parent == transform);
+            entry && entry.Mask && !entry.Scorched && entry.OnGround == useGround && entry.transform.parent == transform);
         float band = width * .32f * names.Count;
         float spacing = band / names.Count;
         for (int i = 0; i < names.Count; i++)
@@ -297,23 +322,28 @@ public sealed class RecoveryHayEngraving : MonoBehaviour
         {
             var pin = new GameObject("Engraving label").transform;
             pin.SetParent(markObject.transform,false);
-            pin.position = mark.Center + front * director.DomeRadius * .8f;
+            pin.position = useGround ? center : mark.Center + front * director.DomeRadius * .8f;
             viewers.Present("HayEngraving",sender,10f,pin);
         }
         mark.Radius = director.DomeRadius * 1.5f;
         Vector3 outside = mark.Center + front * (mark.Radius + 3f);
-        mark.ViewCenter = heap != null && heap.Raycast(new Ray(outside,-front),mark.Radius+3f,out Vector3 face)
+        mark.ViewCenter = useGround ? center : heap != null && heap.Raycast(new Ray(outside,-front),mark.Radius+3f,out Vector3 face)
             ? face : mark.Center + front * director.DomeRadius * .8f;
         foreach (var row in names) { row.BindProjection(); row.BindInk(heap); }
         pendingStarts.Remove(interrupted);
         mark.Progress = 1;
         mark.FlamePoint = mark.ViewCenter;
-        mark.RevealUntil = Time.unscaledTime + 5.1f;
+        mark.RevealUntil = useGround ? mark.ExpiresAt : Time.time + 5.1f;
+        if (useGround)
+        {
+            RecoveryGiftSound.Play("engrave-end", center, volume: .65f);
+            yield break;
+        }
         var flames = markObject.AddComponent<RecoveryEngravingFlames>();
         flames.Initialize();
         flames.LightStrokes(mark,heap);
         RecoveryGiftSound.Play("engrave-end", mark.Center, volume: .65f);
-        while (mark && Time.unscaledTime < mark.RevealUntil) {
+        while (mark && Time.time < mark.RevealUntil) {
             for (int i = 0; i < 4; i++)
                 flames.EmitAt(mark, heap, Random.Range(0,mask.width),0,mask.width);
             yield return new WaitForSecondsRealtime(.09f);
@@ -328,6 +358,7 @@ public sealed class RecoveryEngravingMark : MonoBehaviour
     public static readonly List<RecoveryEngravingMark> Active = new List<RecoveryEngravingMark>();
     public static int Revision { get; private set; }
     public bool Scorched;
+    internal bool OnGround;
     public float ExpiresAt;
     public Texture2D Mask;
     public Vector3 Center, Right, Front;
@@ -341,7 +372,7 @@ public sealed class RecoveryEngravingMark : MonoBehaviour
         {
             if (RecoveryHayEngraving.IntroBusy) return true;
             foreach (var mark in Active)
-                if (mark && !mark.Scorched && mark.Mask && (mark.Progress < 1f || Time.unscaledTime < mark.RevealUntil)) return true;
+                if (mark && !mark.Scorched && mark.Mask && (mark.Progress < 1f || Time.time < mark.RevealUntil)) return true;
             return false;
         }
     }
@@ -362,7 +393,7 @@ public sealed class RecoveryEngravingMark : MonoBehaviour
     }
     void LateUpdate()
     {
-        if (ExpiresAt > 0 && Time.unscaledTime >= ExpiresAt)
+        if (ExpiresAt > 0 && Time.time >= ExpiresAt)
         {
             gameObject.SetActive(false);
             Destroy(gameObject);
@@ -375,16 +406,43 @@ public sealed class RecoveryEngravingMark : MonoBehaviour
     }
     void OnDisable() { Active.Remove(this); Revision++; if (Scorched) PublishScars(); }
     void OnDestroy() { if (Mask) Destroy(Mask); if (inkMesh) Destroy(inkMesh); if (inkMaterial) Destroy(inkMaterial); }
+    UnityEngine.UI.RawImage groundInk;
+
+    internal void FrameGroundInk(Camera camera)
+    {
+        if (!groundInk)
+        {
+            var layer = new GameObject("Ground engraving", typeof(RectTransform), typeof(Canvas));
+            layer.transform.SetParent(transform, false);
+            var canvas = layer.GetComponent<Canvas>();
+            canvas.renderMode = RenderMode.ScreenSpaceOverlay;
+            var graphic = new GameObject("Nickname", typeof(RectTransform), typeof(UnityEngine.UI.RawImage));
+            graphic.transform.SetParent(layer.transform, false);
+            groundInk = graphic.GetComponent<UnityEngine.UI.RawImage>();
+            groundInk.texture = Mask;
+            groundInk.color = new Color(1f, .66f, .18f);
+            groundInk.raycastTarget = false;
+        }
+
+        // Project the ground rectangle into the overhead shot. The canvas keeps stray hay
+        // from obscuring the lettering without removing any additional hay from gameplay.
+        Vector2 corner = camera.WorldToScreenPoint(ViewCenter - Right * (Width * .5f) + Front * (Height * .5f));
+        Vector2 opposite = camera.WorldToScreenPoint(ViewCenter + Right * (Width * .5f) - Front * (Height * .5f));
+        var rect = groundInk.rectTransform;
+        rect.anchorMin = rect.anchorMax = rect.pivot = Vector2.zero;
+        rect.anchoredPosition = corner;
+        rect.sizeDelta = opposite - corner;
+    }
     const int InkColumns = 24, InkRows = 8;
     Mesh inkMesh;
     Material inkMaterial;
     HayHeightfield inkHeap;
     Vector2[] inkUV;
     Vector3[] inkVertices;
-    internal bool HasSurfaceInk => inkMesh;
+    internal bool HasSurfaceInk => OnGround || inkMesh;
     internal void BindInk(HayHeightfield heap)
     {
-        if (heap == null || inkMesh) return;
+        if (OnGround || heap == null || inkMesh) return;
         inkHeap = heap;
         inkMesh = new Mesh { name = "Surface lettering" };
         inkMesh.MarkDynamic();
@@ -479,42 +537,65 @@ public sealed class RecoveryEngravingMark : MonoBehaviour
         projectionDistance = Vector3.Distance(projectionCenter, projectionEye);
         projectionUp = Vector3.Cross(projectionForward, Right).normalized;
     }
+    internal Vector3 FitSurfaceShot(Camera camera, out Vector3 focus)
+    {
+        focus = projectionCenter;
+        float distance = projectionDistance;
+        float vertical = Mathf.Tan(camera.fieldOfView * Mathf.Deg2Rad * .5f) * .82f;
+        float horizontal = vertical * camera.aspect;
+        var bounds = inkMesh ? inkMesh.bounds : new Bounds();
+        int pointCount = inkMesh ? 8 : 4;
+        for (int i = 0; i < pointCount; i++)
+        {
+            float x = (i & 1) == 0 ? -1f : 1f;
+            float y = (i & 2) == 0 ? -1f : 1f;
+            float z = (i & 4) == 0 ? -1f : 1f;
+            Vector3 point = inkMesh
+                ? transform.TransformPoint(bounds.center + Vector3.Scale(bounds.extents, new Vector3(x, y, z)))
+                : projectionCenter + Right * (x * Width * .5f) + projectionUp * (y * Height * .5f);
+            Vector3 offset = point - projectionCenter;
+            float depth = Vector3.Dot(offset, projectionForward);
+            float fit = Mathf.Max(Mathf.Abs(Vector3.Dot(offset, Right)) / horizontal,
+                Mathf.Abs(Vector3.Dot(offset, projectionUp)) / vertical);
+            distance = Mathf.Max(distance, Mathf.Max(fit, camera.nearClipPlane + .1f) - depth);
+        }
+        return projectionCenter - projectionForward * distance;
+    }
     internal bool SurfacePoint(HayHeightfield heap, float u, float v, out Vector3 hit)
     {
         Vector3 plane = projectionCenter + Right * ((u - .5f) * Width) + projectionUp * ((v - .5f) * Height);
         return heap.Raycast(new Ray(projectionEye, (plane - projectionEye).normalized), projectionDistance + Radius, out hit);
     }
-    Color32[] cpuMask;
-    int cpuMaskWidth, cpuMaskHeight;
+    // Each engraving owns an immutable, repeating RGBA32 mask. A new name
+    // can have the same dimensions, so key the snapshot by texture identity.
+    Texture2D sampledMask;
+    Color32[] maskPixels;
+    int maskWidth, maskHeight;
+
     bool MaskLit(float x, float y)
     {
-        var texture = Mask;
-        if (!texture) return false;
-        if (cpuMask == null || cpuMaskWidth != texture.width || cpuMaskHeight != texture.height)
+        if (!ReferenceEquals(sampledMask, Mask))
         {
-            cpuMask = texture.GetPixels32();
-            cpuMaskWidth = texture.width;
-            cpuMaskHeight = texture.height;
+            maskPixels = Mask.GetPixels32();
+            maskWidth = Mask.width;
+            maskHeight = Mask.height;
+            sampledMask = Mask;
         }
-        if (cpuMask == null || cpuMaskWidth <= 1 || cpuMaskHeight <= 1) return false;
-        // Same corner convention as Texture2D.GetPixelBilinear, without a native lookup per blade.
-        float u = Mathf.Clamp01(x) * cpuMaskWidth - 0.5f;
-        float v = Mathf.Clamp01(y) * cpuMaskHeight - 0.5f;
-        if (u < 0f) u = 0f;
-        if (v < 0f) v = 0f;
-        int x0 = (int)u;
-        int y0 = (int)v;
-        if (x0 >= cpuMaskWidth) x0 = cpuMaskWidth - 1;
-        if (y0 >= cpuMaskHeight) y0 = cpuMaskHeight - 1;
-        int x1 = x0 + 1 < cpuMaskWidth ? x0 + 1 : x0;
-        int y1 = y0 + 1 < cpuMaskHeight ? y0 + 1 : y0;
-        float tx = u - x0;
-        float ty = v - y0;
-        float r = cpuMask[y0 * cpuMaskWidth + x0].r * (1f - tx) * (1f - ty)
-            + cpuMask[y0 * cpuMaskWidth + x1].r * tx * (1f - ty)
-            + cpuMask[y1 * cpuMaskWidth + x0].r * (1f - tx) * ty
-            + cpuMask[y1 * cpuMaskWidth + x1].r * tx * ty;
-        return r > 102f;
+
+        // Unity CPU sampling places texel zero at UV zero.
+        float u = x * maskWidth;
+        float v = y * maskHeight;
+        int left = Mathf.FloorToInt(u), bottom = Mathf.FloorToInt(v);
+        float tx = u - left, ty = v - bottom;
+        if (left == maskWidth) left = 0;
+        if (bottom == maskHeight) bottom = 0;
+        int right = left + 1 == maskWidth ? 0 : left + 1;
+        int top = bottom + 1 == maskHeight ? 0 : bottom + 1;
+        bottom *= maskWidth;
+        top *= maskWidth;
+        float a = Mathf.LerpUnclamped(maskPixels[bottom + left].r, maskPixels[bottom + right].r, tx);
+        float b = Mathf.LerpUnclamped(maskPixels[top + left].r, maskPixels[top + right].r, tx);
+        return Mathf.LerpUnclamped(a, b, ty) > 102f; // 0.4 * 255
     }
 
     public bool Contains(Vector3 point)

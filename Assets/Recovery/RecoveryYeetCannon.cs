@@ -274,7 +274,7 @@ public sealed class RecoveryYeetCannon : MonoBehaviour
         descending = false;
         if (flightMole) flightMole.BindYeetLimbs();
         if(ribbon) Destroy(ribbon.gameObject);
-        ribbon = GiftCastArt.Rainbow(ragdoll && ragdoll.HipsBody ? ragdoll.HipsBody.transform : player.transform);
+        ribbon = GiftCastArt.Rainbow(ragdoll && ragdoll.HipsBody ? ragdoll.HipsBody.transform : player.transform, outgoing);
         ribbon.BeginStreaks(player);
         orbitYaw = orbitPitch = 0f;
         shotUntil=Time.time+3.75f;
@@ -448,9 +448,9 @@ public sealed class RecoveryYeetCannon : MonoBehaviour
         var follow = player ? player.ViewCamera : null;
         UpdateCharacterFill(follow);
         if (!loading && !flying && shotCamera && follow && player.IsOwner && !vitals.IsDowned &&
-            Time.unscaledTime < landingBlendUntil)
+            Time.time < landingBlendUntil)
         {
-            float t = Mathf.SmoothStep(0f, 1f, 1f - (landingBlendUntil - Time.unscaledTime) / LandingBlendSeconds);
+            float t = Mathf.SmoothStep(0f, 1f, 1f - (landingBlendUntil - Time.time) / LandingBlendSeconds);
             shotCamera.transform.SetPositionAndRotation(
                 Vector3.Lerp(landingCameraPosition, follow.transform.position, t),
                 Quaternion.Slerp(landingCameraRotation, follow.transform.rotation, t));
@@ -467,6 +467,11 @@ public sealed class RecoveryYeetCannon : MonoBehaviour
         {
             shotCamera = new GameObject("YEET launch camera").AddComponent<Camera>();
             shotCamera.CopyFrom(follow);
+            var followSkybox = follow.GetComponent<Skybox>();
+            if (followSkybox && followSkybox.enabled && followSkybox.material)
+            {
+                shotCamera.gameObject.AddComponent<Skybox>().material = followSkybox.material;
+            }
             NatureVisibilityCamera = shotCamera;
             shotCamera.depth = follow.depth + 10f;
             shotCamera.cullingMask &= ~LayerMask.GetMask("OwnerViewmodel");
@@ -635,7 +640,7 @@ public sealed class RecoveryYeetCannon : MonoBehaviour
         {
             landingCameraPosition = shotCamera.transform.position;
             landingCameraRotation = shotCamera.transform.rotation;
-            landingBlendUntil = Time.unscaledTime + LandingBlendSeconds;
+            landingBlendUntil = Time.time + LandingBlendSeconds;
         }
         ClearRibbon();
         ClearFlightSender();

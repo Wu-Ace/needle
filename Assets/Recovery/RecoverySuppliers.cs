@@ -40,7 +40,8 @@ public static class RecoverySuppliers
     var root = renderer.GetComponentInParent<LODGroup>();
     var position = root ? root.transform.position : renderer.transform.position;
     var treeMaterials = renderer.sharedMaterials;
-    if (RecoveryWinterTrees.TryCover(filter.sharedMesh, RecoveryWinterTrees.VariantAt(position), ref treeMaterials, out var covered))
+    if (RecoveryWinterNature.TryReplace(filter.sharedMesh, out var covered, ref treeMaterials) ||
+        RecoveryWinterTrees.TryCover(filter.sharedMesh, RecoveryWinterTrees.VariantAt(position), ref treeMaterials, out covered))
     {
      filter.sharedMesh = covered;
      renderer.sharedMaterials = treeMaterials;
@@ -50,6 +51,16 @@ public static class RecoverySuppliers
   }
   var match=Regex.Match(name,@"^(Stone|Bush)(\d+)_LOD\d+$");if(!match.Success)return;
   string category=match.Groups[1].Value;
+  if (category == "Stone" && RecoveryWinter.Applies(renderer.gameObject.scene))
+  {
+   var winterMaterials = renderer.sharedMaterials;
+   if (RecoveryWinterNature.TryReplace(filter.sharedMesh, out var winterRock, ref winterMaterials))
+   {
+    filter.sharedMesh = winterRock;
+    renderer.sharedMaterials = winterMaterials;
+    return;
+   }
+  }
   if(!Ready)return;
   int variant=int.Parse(match.Groups[2].Value);string source=category=="Stone"?"Rock_"+((variant-1)%5+1).ToString("00"):"Bush_"+((variant-1)%3+1).ToString("00");
   var prefab=Bundle.LoadAsset<GameObject>("assets/supplierbuilt/nature_"+source.ToLowerInvariant()+".prefab");if(!prefab)return;

@@ -1259,9 +1259,12 @@ namespace NeedleInAHaystack
         }
 
         bool chestPigSlip;
+        float nextChestPigHit;
         internal bool TryChestPigStrikeServer(Vector3 heading)
         {
             if (!IsServer || !player || player.IsCollapsed) return false;
+            if(Time.time < nextChestPigHit) return false;
+            nextChestPigHit = Time.time + .22f;
             player.ServerCommandImpulse(heading * 3f + Vector3.up * 12f);
             player.GetComponentInChildren<NativeMolePlayer>(true)?.BeginBlowerRoll(heading);
             return true;

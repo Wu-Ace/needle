@@ -104,7 +104,7 @@ internal sealed class HayCourierTruckModel
         if (reader.ReadUInt32() != 0x31544348) throw new InvalidDataException("Invalid truck model header");
         int count = ReadBounded(reader, 1, 100);
         if (reader.ReadInt32() != FrameCount) throw new InvalidDataException("Invalid truck animation length");
-        var shader = Shader.Find("Universal Render Pipeline/Lit");
+        var shader = RecoveryArt.ToonSurfaceShader;
         if (!shader) throw new InvalidDataException("Truck surface shader unavailable");
         var model = new Node[count];
         for (int i = 0; i < count; i++)

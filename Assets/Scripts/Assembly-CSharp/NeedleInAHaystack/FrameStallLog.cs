@@ -37,6 +37,8 @@ namespace NeedleInAHaystack
 
 		private int quietStalls;
 
+		private bool capturedFarm;
+
 		[RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
 		private static void ResetStatics()
 		{
@@ -110,6 +112,16 @@ namespace NeedleInAHaystack
 			if (!(windowSeconds < 10f))
 			{
 				float num = (float)windowFrames / windowSeconds;
+				if (LiveStartupPolicy.SmokeTest)
+				{
+					Debug.Log(System.FormattableString.Invariant($"[Live QA] seconds={windowSeconds:F3} frames={windowFrames} worstMs={windowWorst * 1000f:F2} cap={Application.targetFrameRate} vSync={QualitySettings.vSyncCount} mip={QualitySettings.globalTextureMipmapLimit} shadows={QualitySettings.shadows}"));
+					if (!capturedFarm && RecoveryLandscape.PreparedFarm &&
+						System.Array.IndexOf(System.Environment.GetCommandLineArgs(), "-needle-terrain-check") >= 0)
+					{
+						capturedFarm = true;
+						ScreenCapture.CaptureScreenshot("farm-terrain.png");
+					}
+				}
 				if (num < 15f && realtimeSinceStartup >= nextLowFpsLog)
 				{
 					nextLowFpsLog = realtimeSinceStartup + 60f;

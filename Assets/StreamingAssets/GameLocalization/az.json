@@ -1,4 +1,8 @@
 {
+  "Gift panel": "Hədiyyə paneli",
+  "Likes / comments progress": "Bəyənmə və şərh irəliləyişi",
+  "Audience HUD on": "Açıq",
+  "Audience HUD off": "Bağlı",
   "{0:0}s": "{0:0} san",
   "{0:0}m {1:00}s": "{0:0} dəq {1:00} san",
   "{0:0}h {1:0}m {2:00}s": "{0:0} saat {1:0} dəq {2:00} san",

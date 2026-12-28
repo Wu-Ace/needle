@@ -35,56 +35,93 @@ internal static class RecoveryGiftLeaderboard
     {
         private sealed class Viewer
         {
-            internal RecoveryViewerGifts.Sender Identity;
+            internal string Id, Name, Avatar;
             internal long Added;
             internal long Removed;
         }
 
-        private readonly Dictionary<string, Viewer> viewers = new Dictionary<string, Viewer>(StringComparer.Ordinal);
-        private readonly List<Func<bool>> pendingMeasurements = new List<Func<bool>>();
+        private Dictionary<string, Viewer> viewers = new Dictionary<string, Viewer>(StringComparer.Ordinal);
+        private RecoveryViewerGifts portraits;
+        private float nextSample;
+        private readonly List<Func<bool, bool>> pendingMeasurements = new List<Func<bool, bool>>();
+        private readonly Viewer[] addedLeaders = new Viewer[3], removedLeaders = new Viewer[3];
         private Result frozen;
 
-        internal void Record(RecoveryViewerGifts.Sender sender, bool addition, long change)
+        internal void Record(RecoveryViewerGifts.Sender sender, RecoveryViewerGifts source, bool addition, long change)
         {
             if (frozen != null || change <= 0 || string.IsNullOrEmpty(sender.Id)) return;
             if (!viewers.TryGetValue(sender.Id, out var viewer))
             {
-                viewer = new Viewer();
+                viewer = new Viewer { Id = sender.Id };
                 viewers.Add(sender.Id, viewer);
             }
-            viewer.Identity = sender;
+            // Never retain a sender's native job, models or effect callbacks in the standings.
+            viewer.Name = sender.Name;
+            viewer.Avatar = sender.Avatar;
+            if (source) portraits = source;
             if (addition) viewer.Added += change;
             else viewer.Removed += change;
+            Promote(addition ? addedLeaders : removedLeaders, viewer, addition);
         }
 
-        internal void TrackMeasurement(Func<bool> sample)
+        internal bool TrackMeasurement(Func<bool, bool> sample)
         {
-            if (frozen == null) pendingMeasurements.Add(sample);
+            if (frozen != null) return false;
+            pendingMeasurements.Add(sample);
+            return true;
         }
 
         internal void Sample()
         {
-            if (frozen != null) return;
-            pendingMeasurements.RemoveAll(sample => sample());
+            if (frozen != null || pendingMeasurements.Count == 0 || Time.time < nextSample) return;
+            nextSample = Time.time + .2f;
+            pendingMeasurements.RemoveAll(sample => sample(false));
         }
 
         internal Result Freeze()
         {
             if (frozen != null) return frozen;
-            Sample();
+            // Always read final progress, even when victory falls between samples.
+            foreach (var sample in pendingMeasurements) sample(true);
             pendingMeasurements.Clear();
-            frozen = new Result { Added = Top(viewer => viewer.Added), Removed = Top(viewer => viewer.Removed) };
+            frozen = new Result { Added = Top(addedLeaders, true), Removed = Top(removedLeaders, false) };
+            Array.Clear(addedLeaders, 0, addedLeaders.Length);
+            Array.Clear(removedLeaders, 0, removedLeaders.Length);
+            viewers = null;
+            portraits = null;
             return frozen;
         }
 
-        private Entry[] Top(Func<Viewer, long> score)
+        // Scores only increase, so only the credited viewer can move up.
+        private static void Promote(Viewer[] best, Viewer viewer, bool addition)
         {
-            return viewers.Values.Where(viewer => score(viewer) > 0)
-                .OrderByDescending(score)
-                .ThenBy(viewer => viewer.Identity.Id, StringComparer.Ordinal)
-                .Take(3)
-                .Select(viewer => new Entry(viewer.Identity.Name, score(viewer), viewer.Identity.LeaderboardAvatar))
-                .ToArray();
+            long value = addition ? viewer.Added : viewer.Removed;
+            int i = 0;
+            while (i < best.Length && best[i] != null)
+            {
+                if (best[i] == viewer) return;
+                long other = addition ? best[i].Added : best[i].Removed;
+                if (value > other || (value == other && string.CompareOrdinal(viewer.Id, best[i].Id) < 0)) break;
+                i++;
+            }
+            if (i == best.Length) return;
+            int end = i;
+            while (end < best.Length - 1 && best[end] != null && best[end] != viewer) end++;
+            for (int j = end; j > i; j--) best[j] = best[j - 1];
+            best[i] = viewer;
+        }
+
+        private Entry[] Top(Viewer[] best, bool addition)
+        {
+            int count = 0;
+            while (count < best.Length && best[count] != null) count++;
+            var entries = new Entry[count];
+            for (int i = 0; i < count; i++)
+            {
+                var v = best[i];
+                entries[i] = new Entry(v.Name, addition ? v.Added : v.Removed, portraits ? portraits.PortraitForUrl(v.Avatar) : null);
+            }
+            return entries;
         }
     }
 

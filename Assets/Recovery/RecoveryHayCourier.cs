@@ -102,7 +102,7 @@ internal sealed partial class RecoveryHayCourier : MonoBehaviour
 	internal int ModelIndex { get; private set; }
 
 	internal bool IsDelivering => !down && !delivered;
-	internal bool CanBeStruck => copies < 50 && !down && !canopy && Time.unscaledTime >= arrivesAt;
+	internal bool CanBeStruck => copies < 50 && !down && !canopy && Time.time >= arrivesAt;
 
 	internal float RunSwing => Quaternion.Angle(limbs[1].localRotation, Quaternion.identity);
 
@@ -112,7 +112,7 @@ internal sealed partial class RecoveryHayCourier : MonoBehaviour
 		{
 			return 0f;
 		}
-		float num = Time.unscaledTime - strikeStart;
+		float num = Time.time - strikeStart;
 		if (num < 0.055f)
 		{
 			return Mathf.Lerp(0.35f, 1f, num / 0.055f);
@@ -157,10 +157,14 @@ internal sealed partial class RecoveryHayCourier : MonoBehaviour
 		nextModel = (nextModel + 1) % models.Length;
 		if (parachute) recoveryHayCourier.BeginDescent();
         else RecoveryGiftSpawnSmoke.Play(recoveryHayCourier.transform, 1f);
-		recoveryHayCourier.arrivesAt = Time.unscaledTime + 0.16f;
+		recoveryHayCourier.arrivesAt = Time.time + 0.16f;
 		recoveryHayCourier.PlayWhistle();
 		if (player.IsOwner)
-			player.GetComponent<FarmBroadcastView>()?.FrameCourierArrival(recoveryHayCourier.transform);
+			{
+            var view = player.GetComponent<FarmBroadcastView>();
+            if (recoveryHayCourier.Truck) recoveryHayCourier.unloadView = view;
+            else if (view) view.FrameCourierArrival(recoveryHayCourier.transform);
+        }
 		Debug.Log($"[HayCourier] Spawned model {recoveryHayCourier.ModelIndex + 1} copies={copies} parachute={parachute} at {vector}; pile approach {vector2}; player {player.transform.position}");
 		return recoveryHayCourier;
 	}
@@ -446,7 +450,7 @@ internal sealed partial class RecoveryHayCourier : MonoBehaviour
 		}
 		strikingPlayer = player;
 		strikingHand = hand;
-		strikeStart = Time.unscaledTime;
+		strikeStart = Time.time;
 		recoveryHayCourier.KnockDown(transform.forward, vector);
 		Debug.Log("[HayCourier] Intercepted with " + hand);
 		return true;
@@ -596,8 +600,8 @@ internal sealed partial class RecoveryHayCourier : MonoBehaviour
 
     private void UpdatePoseLod()
     {
-        if (Time.unscaledTime < nextPoseDistanceCheck) return;
-        nextPoseDistanceCheck = Time.unscaledTime + .25f;
+        if (Time.time < nextPoseDistanceCheck) return;
+        nextPoseDistanceCheck = Time.time + .25f;
         if (poseOffset < 0) poseOffset = GetInstanceID();
         var cam = Camera.main;
         float distance = cam ? Vector3.Distance(cam.transform.position, transform.position) : 0f;
@@ -618,13 +622,13 @@ internal sealed partial class RecoveryHayCourier : MonoBehaviour
 		}
 		else
 		{
-			if (Time.unscaledTime < arrivesAt)
+			if (Time.time < arrivesAt)
 			{
 				return;
 			}
 			if(canopy)
             {
-                float fraction = Mathf.Clamp01((Time.unscaledTime-arrivesAt)/1.8f);
+                float fraction = Mathf.Clamp01((Time.time-arrivesAt)/1.8f);
                 transform.position = start + Vector3.up * (dropHeight * (1f-fraction));
                 if(fraction < 1f) return;
                 Destroy(canopy.gameObject);

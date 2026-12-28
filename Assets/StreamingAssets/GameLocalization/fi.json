@@ -1,4 +1,8 @@
 {
+  "Gift panel": "Lahjapaneeli",
+  "Likes / comments progress": "Tykkäysten ja kommenttien edistyminen",
+  "Audience HUD on": "Päällä",
+  "Audience HUD off": "Pois",
   "Hay eaten: {0:N0}": "Syödyn heinän määrä: {0:N0}",
   "Wheel cooldown {0:00}:{1:00}": "Seuraavan palkinnon pyörä pyörii pelissä {0:00}:{1:00}",
   "Likes to unlock: {0} / {1}": "Palkintopyörän lukituksen avaamiseen tarvittavat tykkäykset: {0} / {1}",

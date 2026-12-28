@@ -19,7 +19,7 @@ public static class RecoveryWinterTrees
         bool trunk = shaderName == "BK/VegetationTrunk";
         if (!leaves && !trunk && shaderName != "Workspace/Supplier Nature Surface") return source;
         if (natureMaterials.TryGetValue(source, out var cached) && cached) return cached;
-        var shader = leaves || trunk ? RecoveryChristmas.OrnamentMaterials[0].shader : RecoveryShaderMigration.SurfaceShader;
+        var shader = RecoveryArt.ToonSurfaceShader;
         if (!shader || !shader.isSupported) shader = RecoveryShaderMigration.SurfaceShader;
         if (!shader) return source;
 
@@ -36,7 +36,7 @@ public static class RecoveryWinterTrees
         if (leaves)
         {
             var normal = source.GetTexture("_Normal");
-            if (normal)
+            if (normal && material.HasProperty("_BumpMap") && material.HasProperty("_BumpScale"))
             {
                 material.SetTexture("_BumpMap", normal);
                 material.SetFloat("_BumpScale", source.GetFloat("_NormalPower"));
@@ -98,7 +98,9 @@ public static class RecoveryWinterTrees
         string map = source.HasProperty("_Diffuse") ? "_Diffuse" :
             source.HasProperty("_BaseMap") ? "_BaseMap" : "_MainTex";
         var sourceAtlas = source.HasProperty(map) ? source.GetTexture(map) : source.mainTexture;
-        if (sourceAtlas)
+        // On integrated graphics use the source cutout and tint. Avoid a render target,
+        // synchronous GPU readback and another RGBA texture for every canopy mip.
+        if (sourceAtlas && !NeedleInAHaystack.LiveStartupPolicy.LowMemory)
         {
             if (!atlases.TryGetValue(sourceAtlas, out var snowAtlas) || !snowAtlas)
             {

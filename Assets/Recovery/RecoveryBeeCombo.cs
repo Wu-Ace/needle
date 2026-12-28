@@ -185,18 +185,27 @@ internal sealed class RecoveryBeeCombo : MonoBehaviour
             MakeBee(escort, .52f).localPosition = new Vector3(Mathf.Cos(angle) * 5.7f, 4f + i % 5 * .46f, Mathf.Sin(angle) * 5.7f);
         }
         Vector3 ground = PotatoWarning.Ground(origin);
+        Vector3 center = pile.DomeCenterWorld;
+        Vector3 fromCenter = Vector3.ProjectOnPlane(ground - center, Vector3.up);
+        Vector3 radial = fromCenter.sqrMagnitude > .01f ? fromCenter.normalized : forward;
+        // Allow for the physical pile footprint and the full orbit of the escort bees.
+        float safeRadius = pile.DomeRadius * 1.06f + 1f + 8f;
+        Vector3 landing = PotatoWarning.Ground(center + radial * Mathf.Max(safeRadius, fromCenter.magnitude), terrain);
+        Vector3 landingGround = landing;
         float began = Time.time;
         while (Valid && Time.time < began + 2.3f)
         {
             float t = (Time.time - began) / 2.3f;
-            hive.position = ground + Vector3.up * (1f + 18f * (1f - Mathf.Pow(Mathf.Clamp01((t - .33f) / .67f), 3f)));
+            landing.y = HiveSurface(landingGround).y;
+            hive.position = landing + Vector3.up * (1f + 18f * (1f - Mathf.Pow(Mathf.Clamp01((t - .33f) / .67f), 3f)));
             escort.position = hive.position;
             OrbitBees(escort, 6.3f, 3.9f);
-            Frame(Vector3.Lerp(ground, hive.position, .48f) + Vector3.up * 1.5f, 17f);
+            Frame(Vector3.Lerp(landing, hive.position, .48f) + Vector3.up * 1.5f, 17f);
             yield return null;
         }
         if (!Valid) yield break;
-        hive.position = ground + Vector3.up;
+        landing.y = HiveSurface(landingGround).y;
+        hive.position = landing + Vector3.up;
         Clear(ground, 8f);
         RecoveryGiftSound.Play("bomb-impact", ground, null, 1f);
         yield return new WaitForSeconds(.48f);
@@ -213,10 +222,7 @@ internal sealed class RecoveryBeeCombo : MonoBehaviour
             Shape(legs[i], PrimitiveType.Sphere, new Vector3(0,-1.28f,.22f),
                 new Vector3(.6f,.38f,.86f), new Color(.81f,.55f,.36f));
         }
-        Vector3 center = pile.DomeCenterWorld;
-        Vector3 fromCenter = Vector3.ProjectOnPlane(ground - center, Vector3.up);
-        float radius = Mathf.Max(8f, pile.DomeRadius + 1.5f);
-        Vector3 radial = fromCenter.sqrMagnitude > .01f ? fromCenter.normalized : forward;
+        float effectRadius = Mathf.Max(8f, pile.DomeRadius + 1.5f);
         const float runDuration = 6f;
         float run = Time.time;
         int clearedPasses = 0;
@@ -231,10 +237,12 @@ internal sealed class RecoveryBeeCombo : MonoBehaviour
             float lateral = Mathf.Sin(t * weaveFrequency) * weaveWidth;
             float lateralSpeed = Mathf.Cos(t * weaveFrequency) * weaveWidth * weaveFrequency;
             float progress = Mathf.Clamp01(t / runDuration);
-            float forwardSpeed = radius * (2f * Mathf.PI / runDuration) * 6f * progress * (1f - progress);
-            Vector3 lap = center + outward * (radius + lateral);
+            float forwardSpeed = (safeRadius + weaveWidth) * (2f * Mathf.PI / runDuration) * 6f * progress * (1f - progress);
+            Vector3 lap = center + outward * (effectRadius + lateral);
             Vector3 runningDirection = tangent * Mathf.Max(4f, forwardSpeed) + outward * lateralSpeed;
-            Vector3 next = PotatoWarning.Ground(Vector3.Lerp(ground, lap, Mathf.SmoothStep(0, 1, t / .65f)), terrain);
+            float entry = Mathf.SmoothStep(0, 1, t / .65f);
+            float pathRadius = Mathf.Lerp(Mathf.Max(safeRadius, fromCenter.magnitude), safeRadius + weaveWidth + lateral, entry);
+            Vector3 next = HiveSurface(PotatoWarning.Ground(center + outward * pathRadius, terrain));
             hive.position = next + Vector3.up * (1.54f + Mathf.Abs(Mathf.Sin(t * 15f)) * .24f);
             hive.rotation = Quaternion.LookRotation(runningDirection) *
                 Quaternion.Euler(Mathf.Sin(t * 12f) * 9f, Mathf.Sin(t * 11f) * 11f, -Mathf.Cos(t * weaveFrequency) * 22f);
@@ -245,7 +253,7 @@ internal sealed class RecoveryBeeCombo : MonoBehaviour
             Move(next + Vector3.up * Mathf.Max(.4f, origin.y - ground.y));
             if (!trackClearPending && t >= .4f + clearedPasses * .66f)
             {
-                StartCoroutine(ClearHiveTrack(next, 3.5f));
+                StartCoroutine(ClearHiveTrack(PotatoWarning.Ground(Vector3.Lerp(ground, lap, entry), terrain), 3.5f));
                 clearedPasses++;
             }
             Vector3 focus = next + Vector3.up * 2.6f;
@@ -426,6 +434,22 @@ internal sealed class RecoveryBeeCombo : MonoBehaviour
         Vector3 size = mesh.bounds.size;
         bee.localScale = Vector3.one * (scale / Mathf.Max(.001f, size.x, size.y, size.z));
         return bee;
+    }
+
+    Vector3 HiveSurface(Vector3 ground)
+    {
+        var heap = pile.PhysicsHay;
+        if (heap == null) return ground;
+        Vector3 center = ground;
+        ground.y = Mathf.Max(ground.y, heap.SurfaceHeight(center));
+        for (int ring = 1; ring <= 2; ring++)
+            for (int i = 0; i < 16; i++)
+            {
+                float angle = i * Mathf.PI / 8f;
+                Vector3 offset = new Vector3(Mathf.Cos(angle), 0, Mathf.Sin(angle)) * (4f * ring);
+                ground.y = Mathf.Max(ground.y, heap.SurfaceHeight(center + offset));
+            }
+        return ground;
     }
 
     static void OrbitBees(Transform hive, float radius, float height)

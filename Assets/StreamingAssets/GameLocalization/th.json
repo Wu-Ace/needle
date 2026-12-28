@@ -1,4 +1,8 @@
 {
+  "Gift panel": "แผงของขวัญ",
+  "Likes / comments progress": "ความคืบหน้าของยอดไลก์และความคิดเห็น",
+  "Audience HUD on": "เปิด",
+  "Audience HUD off": "ปิด",
   "Start a new game? Your current progress will be replaced.": "เริ่มเกมใหม่หรือไม่? ความคืบหน้าปัจจุบันของคุณจะถูกแทนที่",
   "Could not start a new campaign. Existing progress has been kept.": "ไม่สามารถเริ่มแคมเปญใหม่ได้ ระบบยังเก็บความคืบหน้าเดิมไว้",
   "Hay eaten: {0:N0}": "ปริมาณหญ้าแห้งที่กินได้: {0:N0}",

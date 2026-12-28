@@ -227,7 +227,7 @@ public sealed class RecoveryHoleSphere : MonoBehaviour
     }
     void LateUpdate()
     {
-        float dt=Mathf.Min(Time.unscaledDeltaTime,.08f);clock+=dt;float now=clock;
+        float dt=Mathf.Min(Time.deltaTime,.08f);clock+=dt;float now=clock;
         if(original)transform.position=original.position;
         if(!original||!original.gameObject.activeInHierarchy)jobEnding=true;
         // A slow gameplay frame may complete a gift immediately. Preserve a readable

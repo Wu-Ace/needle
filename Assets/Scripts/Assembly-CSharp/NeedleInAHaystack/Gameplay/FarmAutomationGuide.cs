@@ -18,7 +18,7 @@ namespace NeedleInAHaystack.Gameplay
         private bool fixedFarmPreviewExpansionUnlocked;
         private bool fixedFarmUnlockNotice;
         private bool fixedFarmNoticeExpansion;
-        private static readonly int[] FixedFarmExpansionNeedles = { 3, 5, 8, 11 };
+        private static readonly int[] FixedFarmExpansionNeedles = { 3, 5, 8, 9 };
         private int expansionCount;
         private bool FullyExpanded => expansionCount >= FixedFarmExpansionNeedles.Length;
         private bool ExpansionAvailable => !FullyExpanded &&

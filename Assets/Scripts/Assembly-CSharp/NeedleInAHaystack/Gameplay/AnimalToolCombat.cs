@@ -66,7 +66,9 @@ namespace NeedleInAHaystack.Gameplay
 		{
 			return tool switch
 			{
-				HayTool.Shovel => 4, 
+				HayTool.Hands => 2,
+                HayTool.Katana => 5,
+                HayTool.Shovel => 4, 
 				HayTool.Pitchfork => 7, 
 				HayTool.Laser => 20, 
 				_ => 0, 
@@ -82,11 +84,11 @@ namespace NeedleInAHaystack.Gameplay
 			return Vector3.ProjectOnPlane(direction, Vector3.up).normalized * ((tool == HayTool.Pitchfork) ? 4f : 3.2f) + Vector3.up * 1.4f;
 		}
 
-		internal static bool FindTarget(PhysicsPlayerController player, HayTool tool, Ray aim, out IAnimalToolTarget receiver, out Vector3 point)
+		internal static bool FindTarget(PhysicsPlayerController player, HayTool tool, Ray aim, out IAnimalToolTarget receiver, out Vector3 point, bool snakeMelee = false)
 		{
 			receiver = null;
 			point = default;
-			if (player == null || !IsWeapon(tool))
+			if (player == null || !(IsWeapon(tool) || (snakeMelee && (tool == HayTool.Hands || tool == HayTool.Katana))))
 			{
 				return false;
 			}
@@ -99,7 +101,7 @@ namespace NeedleInAHaystack.Gameplay
 			float num2 = num + 0.35f;
 			foreach (Target value in Targets.Values)
 			{
-				if (value.Actor == null || !value.Actor.IsSpawned || !value.Actor.gameObject.activeInHierarchy || value.Actor.gameObject.scene != player.gameObject.scene || !value.Receiver.CanReceiveToolStrike || (value.Actor is HorseNpcItem horseNpcItem && horseNpcItem.RiderClientId == player.OwnerClientId))
+				if ((snakeMelee && !(value.Actor is SnakeAgent)) || value.Actor == null || !value.Actor.IsSpawned || !value.Actor.gameObject.activeInHierarchy || value.Actor.gameObject.scene != player.gameObject.scene || !value.Receiver.CanReceiveToolStrike || (value.Actor is HorseNpcItem horseNpcItem && horseNpcItem.RiderClientId == player.OwnerClientId))
 				{
 					continue;
 				}

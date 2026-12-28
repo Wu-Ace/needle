@@ -91,6 +91,7 @@ namespace NeedleInAHaystack.Gameplay
 		SoulOrb = 86,
 		BaleLauncher = 87,
         GravityHarvester = 88,
+        Katana = 89,
         None = byte.MaxValue
 	}
 }

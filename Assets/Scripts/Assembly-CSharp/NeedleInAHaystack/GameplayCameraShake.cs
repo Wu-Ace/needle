@@ -21,6 +21,7 @@ namespace NeedleInAHaystack
 			public float Expires;
 
 			public bool Continuous;
+			public bool Gunshot;
 		}
 
 		private static readonly Source[] sources = new Source[32];
@@ -68,7 +69,12 @@ namespace NeedleInAHaystack
 			SetSource(sourceId, position, radius, strength, 0.18f, continuous: true);
 		}
 
-		private static void SetSource(int key, Vector3 position, float radius, float strength, float seconds, bool continuous)
+		public static void Gunshot(Vector3 position,float radius,float strength,float seconds)
+		{
+			SetSource(0,position,radius,strength,seconds,false,true);
+		}
+
+		private static void SetSource(int key, Vector3 position, float radius, float strength, float seconds, bool continuous,bool gunshot=false)
 		{
 			if (radius <= 0f || strength <= 0f || seconds <= 0f)
 			{
@@ -112,7 +118,7 @@ namespace NeedleInAHaystack
 				Strength = Mathf.Clamp01(strength),
 				Started = (flag ? sources[num].Started : unscaledTime),
 				Expires = unscaledTime + seconds,
-				Continuous = continuous
+				Continuous = continuous, Gunshot = gunshot
 			};
 		}
 
@@ -125,8 +131,9 @@ namespace NeedleInAHaystack
 			return Mathf.Pow(Mathf.Clamp01(1f - distance / radius), 2f);
 		}
 
-		private float Sample(Vector3 position)
+		private float Sample(Vector3 position,out float shots)
 		{
+			shots=0f;
 			float num = 0f;
 			float unscaledTime = Time.unscaledTime;
 			Source[] array = sources;
@@ -136,9 +143,11 @@ namespace NeedleInAHaystack
 				if (!(source.Expires <= unscaledTime))
 				{
 					float num2 = (source.Continuous ? (Mathf.Clamp01((unscaledTime - source.Started) / 0.2f) * Mathf.Clamp01((source.Expires - unscaledTime) / 0.12f)) : Mathf.Clamp01((source.Expires - unscaledTime) / Mathf.Max(0.01f, source.Expires - source.Started)));
-					num += source.Strength * num2 * Attenuation(Vector3.Distance(position, source.Position), source.Radius);
+					float weight=source.Strength * num2 * Attenuation(Vector3.Distance(position, source.Position), source.Radius);
+					if(source.Gunshot) shots+=weight; else num+=weight;
 				}
 			}
+			shots=Mathf.Clamp01(shots);
 			return Mathf.Clamp01(num);
 		}
 
@@ -198,15 +207,20 @@ namespace NeedleInAHaystack
 			LocalGameSettings localGameSettings = LocalPauseSettingsService.Instance?.EffectiveSettings;
 			if (!(player == null) && player.IsSpawned && player.IsOwner && player.AcceptMachineInput && !player.IsExternallyDriven && (localGameSettings == null || localGameSettings.screenShake) && (localGameSettings == null || !localGameSettings.reducedMotion))
 			{
-				float num = Sample(base.transform.position);
-				if (!(num <= 0f))
+				float num = Sample(base.transform.position,out float shots);
+				if (num>0f || shots>0f)
 				{
 					originalPosition = base.transform.localPosition;
 					originalRotation = base.transform.localRotation;
 					float unscaledTime = Time.unscaledTime;
 					Vector3 vector = new Vector3(Mathf.Sin(unscaledTime * 71f), Mathf.Sin(unscaledTime * 83f + 1.7f), Mathf.Sin(unscaledTime * 59f + 0.4f));
-					base.transform.localPosition = originalPosition + vector * (0.025f * num);
-					base.transform.localRotation = originalRotation * Quaternion.Euler(Vector3.Scale(vector, new Vector3(0.7f, 0.45f, 0.8f)) * num);
+					vector*=num;
+					if(shots>0f){
+						float t=unscaledTime*24f;
+						vector+=shots*new Vector3(Mathf.PerlinNoise(t,1.37f)-.5f,Mathf.PerlinNoise(t,9.61f)-.5f,Mathf.PerlinNoise(t,22.73f)-.5f)*6f;
+					}
+					base.transform.localPosition = originalPosition + vector * .025f;
+					base.transform.localRotation = originalRotation * Quaternion.Euler(Vector3.Scale(vector, new Vector3(0.7f, 0.45f, 0.8f)));
 					applied = true;
 				}
 			}

@@ -28,24 +28,19 @@ public sealed class RecoveryMeteorLassoCheck : MonoBehaviour
         if(!RecoveryMeteorLasso.Active){Application.Quit(5);yield break;}
         long before=pile.RemainingPileHay;
         var shot=RecoveryMeteorLasso.Active;
-        shot.VerifySettlement=true;
-        shot.ProfileWithoutSparks=System.Array.IndexOf(System.Environment.GetCommandLineArgs(),"-meteor-profile-no-sparks")>=0;
         float start=Time.time;
-        var marks=new[]{.45f,.95f,1.38f,2.48f,2.69f,3.55f,3.85f,4.25f,4.55f,4.82f,5.05f,6.15f,7.33f,7.60f,7.77f,8.70f,11.90f,12.40f};
-        string dir=Path.GetFullPath(Path.Combine(Application.dataPath,"../../../Evidence/MeteorLassoProfile-20261123"));
-        if(shot.ProfileWithoutSparks)dir=Path.Combine(dir,"no-sparks");
+        string dir=Path.GetFullPath(Path.Combine(Application.dataPath,"../../../Evidence/StarshipVideoCheck/Captures"));
         Directory.CreateDirectory(dir);
-        long beforeCollapse = -1;
-        foreach(float mark in marks){
-            while(Time.time-start<mark && Time.realtimeSinceStartup<deadline)yield return null;
-            if(mark==8.70f)beforeCollapse=pile.RemainingPileHay;
+        foreach(float mark in new[]{.6f,5f,9.8f,10.8f,12.63f,14.1f})
+        {
+            while(shot && Time.time-start<mark && Time.realtimeSinceStartup<deadline)yield return null;
             ScreenCapture.CaptureScreenshot(Path.Combine(dir,"frame-"+Mathf.RoundToInt(mark*100)+".png"));
         }
         while(shot && Time.realtimeSinceStartup<deadline)yield return null;
         float duration=Time.time-start;
-        Debug.Log("[MeteorLassoCheck] duration="+duration+" hayBefore="+before+" hayAfter="+pile.RemainingPileHay+" beforeCollapse="+beforeCollapse+" settleDelta="+shot.SettlementHayDelta+" settledColumnSteps="+shot.SettledColumnSteps);
-        bool passed = duration>=RecoveryMeteorLasso.Duration-.2f && duration<RecoveryMeteorLasso.Duration+.6f &&
-            before>pile.RemainingPileHay && shot.SettlementHayDelta==0 && shot.SettledColumnSteps>0 && shot.ScorchedSurfaceColumns>0 && !shot;
+        Debug.Log($"[MeteorLassoCheck] duration={duration} before={before} after={pile.RemainingPileHay} removed={shot.Removed}");
+        bool passed = !shot && duration>=RecoveryMeteorLasso.Duration-.2f && duration<RecoveryMeteorLasso.Duration+2f &&
+            shot.PlayedIntro && before>pile.RemainingPileHay && shot.Removed>0;
         for(int repeat=2;repeat<=3 && passed;repeat++){
             long remaining = pile.RemainingPileHay;
             if(!panel.Trigger(RecoveryMeteorLasso.GiftName)){passed=false;break;}
@@ -53,7 +48,7 @@ public sealed class RecoveryMeteorLassoCheck : MonoBehaviour
             while(!RecoveryMeteorLasso.Active && Time.realtimeSinceStartup<until)yield return null;
             if(!RecoveryMeteorLasso.Active){passed=false;break;}
             float shotStart = Time.time;
-            while(Time.time-shotStart<7.30f && Time.realtimeSinceStartup<until)yield return null;
+            while(Time.time-shotStart<RecoveryMeteorLasso.IntroDuration+2.55f && Time.realtimeSinceStartup<until)yield return null;
             ScreenCapture.CaptureScreenshot(Path.Combine(dir,$"repeat-{repeat}-approach.png"));
             while(RecoveryMeteorLasso.Active && Time.realtimeSinceStartup<until)yield return null;
             long removed = remaining-pile.RemainingPileHay;

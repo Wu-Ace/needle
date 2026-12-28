@@ -366,6 +366,15 @@ namespace NeedleInAHaystack
 			return true;
 		}
 
+		public void PreviewAudioSettings(LocalGameSettings draft)
+		{
+			previewSettings ??= Settings.Clone();
+			previewSettings.masterVolume = Mathf.Clamp01(draft.masterVolume);
+			previewSettings.musicVolume = Mathf.Clamp01(draft.musicVolume);
+			previewSettings.sfxVolume = Mathf.Clamp01(draft.sfxVolume);
+			AudioListener.volume = previewSettings.masterVolume;
+		}
+
 		public void RevertSettingsPreview()
 		{
 			previewSettings = null;
@@ -528,7 +537,13 @@ namespace NeedleInAHaystack
 		{
 			if (!(camera == null) && EffectiveSettings != null)
 			{
-				ApplyCameraSettings(camera, EffectiveSettings);
+				var settings = EffectiveSettings;
+				if (LiveStartupPolicy.LowMemory)
+				{
+					settings = settings.Clone();
+					GraphicsQualityPresets.Apply(settings, 0);
+				}
+				ApplyCameraSettings(camera, settings);
 			}
 		}
 
@@ -600,6 +615,9 @@ namespace NeedleInAHaystack
 			if (settings != null)
 			{
 				settings = PauseSettingsModel.Normalize(settings.Clone());
+				// Only override the runtime copy. Keep the user's desktop preferences intact.
+				if (LiveStartupPolicy.LowMemory)
+					GraphicsQualityPresets.Apply(settings, 0);
 				GameLocalization.SetLanguage(settings.languageCode);
 				ApplyQualitySettings(settings);
 				ApplyVideoSettings(settings);
@@ -637,7 +655,8 @@ namespace NeedleInAHaystack
 			QualitySettings.lodBias = authoredLodBias * GraphicsQualityPresets.LodBiasScale(settings.qualityPreset);
 			QualitySettings.shadows = (settings.shadowsEnabled ? UnityEngine.ShadowQuality.All : UnityEngine.ShadowQuality.Disable);
 			QualitySettings.shadowResolution = (UnityEngine.ShadowResolution)Mathf.Clamp(settings.shadowResolution, 0, 3);
-			QualitySettings.globalTextureMipmapLimit = settings.textureQuality;
+			if (QualitySettings.globalTextureMipmapLimit != settings.textureQuality)
+				QualitySettings.globalTextureMipmapLimit = settings.textureQuality;
 			int b = (QualitySettings.antiAliasing = ((!settings.postProcessing && settings.antiAliasing != 0) ? settings.antiAliasing : 0));
 			QualitySettings.anisotropicFiltering = AnisotropicFiltering.Enable;
 			UniversalRenderPipelineAsset universalRenderPipelineAsset = EnsureRuntimePipeline();

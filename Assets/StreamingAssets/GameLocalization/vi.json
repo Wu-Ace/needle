@@ -1,4 +1,8 @@
 {
+  "Gift panel": "Bảng quà tặng",
+  "Likes / comments progress": "Tiến độ lượt thích và bình luận",
+  "Audience HUD on": "Bật",
+  "Audience HUD off": "Tắt",
   "Start a new game? Your current progress will be replaced.": "Bạn muốn bắt đầu trò chơi mới? Tiến trình hiện tại của bạn sẽ bị thay thế.",
   "Could not start a new campaign. Existing progress has been kept.": "Không thể bắt đầu chiến dịch mới. Tiến trình hiện có vẫn được giữ lại.",
   "Hay eaten: {0:N0}": "Lượng cỏ khô đã ăn: {0:N0}",

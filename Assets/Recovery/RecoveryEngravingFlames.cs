@@ -8,12 +8,20 @@ internal sealed class RecoveryEngravingFlames : MonoBehaviour
     ParticleSystem smoke;
     Mesh flameMesh;
 
-    public void Initialize()
+    public void Initialize(bool roundedFireballs = false)
     {
         var shader = Shader.Find("Sprites/Default");
         flameMaterial = new Material(shader) { color = Color.white };
         flameMesh = BuildFlameMesh();
-        particles = CreateParticles("Faceted flames", flameMesh, flameMaterial);
+        particles = CreateParticles("Faceted flames", roundedFireballs ? RecoveryGiftSpawnSmoke.GetPuffMesh() : flameMesh, flameMaterial);
+        if (roundedFireballs)
+        {
+            var renderer = particles.GetComponent<ParticleSystemRenderer>();
+            renderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            renderer.receiveShadows = false;
+            var main = particles.main;
+            main.maxParticles = 16;
+        }
         var heat = new Gradient();
         heat.SetKeys(new[] {
             new GradientColorKey(new Color(1f, .91f, .045f), 0f),
@@ -180,7 +188,7 @@ internal sealed class RecoveryEngravingFlames : MonoBehaviour
     }
     void LateUpdate() {
         if(roots==null)return;
-        float t=Time.unscaledTime;
+        float t=Time.time;
         float fade=Mathf.Clamp01((burnUntil-t)/.35f);
         for(int i=0;i<roots.Length;i++) if(roots[i]) {
             bool onHay=strokeMark.SurfacePoint(strokeHeap,strokeUV[i].x,strokeUV[i].y,out var hit);

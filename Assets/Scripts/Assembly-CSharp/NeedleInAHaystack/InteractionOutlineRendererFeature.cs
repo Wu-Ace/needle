@@ -225,6 +225,12 @@ namespace NeedleInAHaystack
 
 		public override void AddRenderPasses(ScriptableRenderer renderer, ref RenderingData renderingData)
 		{
+			// OutlinePass implements RecordRenderGraph only. The compatibility renderer
+			// would invoke the empty Execute fallback and log a stack trace every frame.
+			if (GraphicsSettings.TryGetRenderPipelineSettings<RenderGraphSettings>(out var settings) && settings.enableRenderCompatibilityMode)
+			{
+				return;
+			}
 			Camera camera = renderingData.cameraData.camera;
 			if (!(outlineMaterial == null) && !FilmCameraController.IsActive)
 			{

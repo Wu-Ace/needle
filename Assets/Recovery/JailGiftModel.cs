@@ -15,15 +15,21 @@ internal sealed class JailGiftModel : MonoBehaviour
     Quaternion closed;
     Light beacon;
     readonly List<Renderer> lenses=new();
-    readonly MaterialPropertyBlock glow=new();
+    MaterialPropertyBlock glow;
     bool released;
+
+    void Awake()
+    {
+        glow = new MaterialPropertyBlock();
+    }
+
     static void Load(string path){
         using var r=new BinaryReader(File.OpenRead(path));
         var loaded=new Section[r.ReadInt32()];
         for(int s=0;s<loaded.Length;s++){
             int group=r.ReadInt32();bool emissive=r.ReadInt32()!=0;
             var color=new Color(r.ReadSingle(),r.ReadSingle(),r.ReadSingle()).gamma;
-            var mat=new Material(Shader.Find("Universal Render Pipeline/Lit"));
+            var mat=new Material(RecoveryArt.ToonSurfaceShader);
             mat.color=color;mat.SetFloat("_Smoothness",.53f);
             if(emissive){mat.EnableKeyword("_EMISSION");mat.SetColor("_EmissionColor",color);}
             int count=r.ReadInt32();var vertices=new Vector3[count];var normals=new Vector3[count];var indices=new int[count];

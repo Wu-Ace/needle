@@ -11,7 +11,7 @@ public sealed class RecoveryHarvestGift : MonoBehaviour
     internal RecoveryViewerGifts.Sender GiftSender;
     public const string GiftName = "HarvestFlamethrower";
     private const float FlameVisualScale = 3f;
-    private const int BurnCapacity = 960000;
+    private const int BurnCapacity = 1920000;
     private const float BurnRadius = 3.4f;
     private const float BurnDepth = 9f;
     public const float Duration = 10f;
@@ -20,6 +20,20 @@ public sealed class RecoveryHarvestGift : MonoBehaviour
     HaystackDirector director;
     float emissionCredit;
     PhysicsPlayerController host;
+    NativeMolePlayer avatar;
+    bool ownsBody;
+    readonly List<Renderer> suit = new List<Renderer>();
+
+    void SyncCostume()
+    {
+        if (!avatar) return;
+        bool needsSuit = !avatar.CycloneStage;
+        if (needsSuit == ownsBody) return;
+        ownsBody = needsSuit;
+        if (ownsBody) avatar.BeginGiftBody();
+        else avatar.EndGiftBody();
+        foreach (var part in suit) if (part) part.enabled = ownsBody;
+    }
     readonly List<SkinnedMeshRenderer> hiddenBodies = new List<SkinnedMeshRenderer>();
     LineRenderer jet;
     readonly List<Light> lights = new List<Light>();
@@ -31,6 +45,90 @@ public sealed class RecoveryHarvestGift : MonoBehaviour
     float nextBurn = .35f;
     int removed;
     float started;
+
+    private sealed class ModelPart
+    {
+        internal byte PartType;
+        internal Color Color;
+        internal Vector3[] Vertices;
+        internal Mesh Mesh;
+        internal Material Material;
+    }
+
+    private static ModelPart[] modelParts;
+
+    private static ModelPart[] ReadModel(string path)
+    {
+        if (modelParts != null) return modelParts;
+        var groups = new Dictionary<(byte partType, Color color), List<Vector3>>();
+        using (var input = new BinaryReader(File.OpenRead(path)))
+        {
+            int partCount = input.ReadInt32();
+            for (int part = 0; part < partCount; part++)
+            {
+                int count = input.ReadInt32();
+                var color = new Color(input.ReadSingle(), input.ReadSingle(), input.ReadSingle(), input.ReadSingle());
+                byte partType = input.ReadByte();
+                var key = (partType, color);
+                if (!groups.TryGetValue(key, out var vertices))
+                    groups.Add(key, vertices = new List<Vector3>());
+                for (int i = 0; i < count; i++)
+                    vertices.Add(new Vector3(input.ReadSingle(), input.ReadSingle(), input.ReadSingle()));
+            }
+        }
+        modelParts = groups.Select(group => new ModelPart
+        {
+            PartType = group.Key.partType,
+            Color = group.Key.color,
+            Vertices = group.Value.ToArray()
+        }).ToArray();
+        return modelParts;
+    }
+
+    private static void PrepareModelPart(ModelPart part)
+    {
+        if (part.PartType == 1 || (part.Mesh && part.Material)) return;
+
+        if (!part.Mesh)
+        {
+            part.Mesh = new Mesh
+            {
+                name = "Harvest model mesh",
+                vertices = part.Vertices,
+                triangles = Enumerable.Range(0, part.Vertices.Length).ToArray()
+            };
+            part.Mesh.RecalculateNormals();
+        }
+
+        var shader = Shader.Find("Universal Render Pipeline/Lit") ?? Shader.Find("Standard");
+        var color = part.Color;
+        part.Material = new Material(shader)
+        {
+            name = "Harvest model material",
+            color = RecoveryWinterPalette.Saturate(new Color(color.r * .80f, color.g * .80f, color.b * .80f, color.a), 1.35f)
+        };
+        if (part.Material.HasProperty("_Smoothness")) part.Material.SetFloat("_Smoothness", .08f);
+    }
+
+    internal static bool PrewarmStep()
+    {
+        if (modelParts == null)
+        {
+            string path = Path.Combine(Application.streamingAssetsPath, "harvest-preview.mesh");
+            if (!File.Exists(path)) return true;
+            ReadModel(path);
+            return false;
+        }
+
+        foreach (var part in modelParts)
+        {
+            if (part.PartType == 1 || (part.Mesh && part.Material)) continue;
+            PrepareModelPart(part);
+            return false;
+        }
+
+        return true;
+    }
 
     public static GameObject Play(PhysicsPlayerController player, HaystackDirector pile)
     {
@@ -66,57 +164,34 @@ public sealed class RecoveryHarvestGift : MonoBehaviour
         actor.transform.SetParent(player.transform, false);
         actor.transform.localPosition = Vector3.zero;
         actor.transform.localRotation = Quaternion.Euler(0,90f,0);
+        effect.avatar = player.GetComponentInChildren<NativeMolePlayer>(true);
+        effect.SyncCostume();
         foreach (var skin in player.GetComponentsInChildren<SkinnedMeshRenderer>(true))
-            if (skin.sharedMesh && skin.sharedMesh.name.StartsWith("Original replacement streamer") && !skin.forceRenderingOff)
+            if (!skin.GetComponent<NativeMolePlayer>() && skin.sharedMesh && skin.sharedMesh.name.StartsWith("Original replacement streamer") && !skin.forceRenderingOff)
             {
                 skin.forceRenderingOff = true;
                 effect.hiddenBodies.Add(skin);
             }
-        var lit = Shader.Find("Universal Render Pipeline/Lit") ?? Shader.Find("Standard");
-        var unlit = Shader.Find("Universal Render Pipeline/Unlit") ?? lit;
-        
         effect.grip = new GameObject("Shoulder recoil").transform;
         effect.grip.SetParent(actor.transform, false);
-        var groups = new Dictionary<(byte partType, Color color), List<Vector3>>();
-        using (var input = new BinaryReader(File.OpenRead(path)))
-        {
-            int partCount = input.ReadInt32();
-            for (int part = 0; part < partCount; part++)
-            {
-                int count = input.ReadInt32();
-                var color = new Color(input.ReadSingle(), input.ReadSingle(), input.ReadSingle(), input.ReadSingle());
-                byte partType = input.ReadByte();
-                var key = (partType, color);
-                if (!groups.TryGetValue(key, out var vertices))
-                    groups.Add(key, vertices = new List<Vector3>());
-                for (int i = 0; i < count; i++)
-                    vertices.Add(new Vector3(input.ReadSingle(), input.ReadSingle(), input.ReadSingle()));
-            }
-        }
+        var groups = ReadModel(path);
 
         foreach (var group in groups)
         {
-            var (partType, color) = group.Key;
-            bool fire = partType == 1;
-            if (fire) continue;
-            var mesh = new Mesh
-            {
-                vertices = group.Value.ToArray(),
-                triangles = Enumerable.Range(0, group.Value.Count).ToArray()
-            };
-            mesh.RecalculateNormals();
-            effect.assets.Add(mesh);
-            var obj = new GameObject(fire ? "Flame preview" : "Harvest model part");
+            byte partType = group.PartType;
+            if (partType == 1) continue;
+            PrepareModelPart(group);
+
+            var obj = new GameObject("Harvest model part");
             obj.transform.SetParent(partType == 2 ? effect.grip : actor.transform, false);
-            obj.AddComponent<MeshFilter>().sharedMesh = mesh;
-            var material = new Material(fire ? unlit : lit);
-            effect.assets.Add(material);
-            material.color = fire
-                ? new Color(1f, color.g > .4f ? .49f : .13f, .025f)
-                : RecoveryWinterPalette.Saturate(new Color(color.r * .80f, color.g * .80f, color.b * .80f, color.a),1.35f);
-            if (material.HasProperty("_Smoothness")) material.SetFloat("_Smoothness", .08f);
+            obj.AddComponent<MeshFilter>().sharedMesh = group.Mesh;
             var renderer = obj.AddComponent<MeshRenderer>();
-            renderer.sharedMaterial = material;
+            if (partType != 2)
+            {
+                effect.suit.Add(renderer);
+                renderer.enabled = !effect.avatar || effect.ownsBody;
+            }
+            renderer.sharedMaterial = group.Material;
         }
         effect.director = pile;
         effect.fireStream = actor.AddComponent<RecoveryEngravingFlames>();
@@ -159,8 +234,8 @@ public sealed class RecoveryHarvestGift : MonoBehaviour
         if (pile.IsServer && surface > player.transform.position.y - .5f)
             player.ServerCommandImpulse(Vector3.up * Mathf.Clamp(Mathf.Sqrt(2f * 9.81f * (surface - player.transform.position.y + 3f)), 7f, 17f));
         if(player.IsOwner) effect.DimDaylight();
-        effect.started = Time.unscaledTime;
-        Debug.Log($"[HarvestGift] Started with {groups.Count} renderers");
+        effect.started = Time.time;
+        Debug.Log($"[HarvestGift] Started with {groups.Length} renderers");
         return actor;
     }
 
@@ -177,7 +252,8 @@ public sealed class RecoveryHarvestGift : MonoBehaviour
     float nextLift;
     void Update()
     {
-        float age = Time.unscaledTime - started;
+        SyncCostume();
+        float age = Time.time - started;
         if (age >= Duration)
         {
             Debug.Log($"[HarvestGift] Finished removed={removed}, scorchRadius={(scorch ? scorch.Radius : 0)}");
@@ -204,7 +280,7 @@ public sealed class RecoveryHarvestGift : MonoBehaviour
         grip.localPosition = Shoulder - rotation * Shoulder + Vector3.right * ((.09f * kick + .045f * Mathf.Sin(age*46f)) * strength);
         visorBounce.intensity = (9f + 16f * pulse) * lightStrength;
         jet.widthMultiplier = strength * FlameVisualScale;
-        const float reach=13f;
+        const float reach=26f;
         Vector3 muzzle=grip.TransformPoint(new Vector3(-1.52f,1.34f,-.30f));
         Vector3 direction=-grip.right;
         var heap=director.PhysicsHay;
@@ -237,8 +313,9 @@ public sealed class RecoveryHarvestGift : MonoBehaviour
                 nextBurn=age+.28f;
                 int allowance=Mathf.CeilToInt(BurnCapacity*Mathf.Clamp01(age/8f))-removed;
                 if(allowance>0){
-                    int taken=director.BurnHarvestPatch(ray,allowance,out _,BurnRadius,BurnDepth);
+                    int taken=director.BurnHarvestPatch(ray,allowance,out var clearedAt,BurnRadius,BurnDepth,reach+back);
                     removed+=taken;if(GiftSender!=null)GiftSender.Removed+=taken;
+                    if(taken>0) DigOddity.OnFlameClear(clearedAt,host.ViewCamera);
                 }
             }
             if(age>=nextStamp){
@@ -257,7 +334,7 @@ public sealed class RecoveryHarvestGift : MonoBehaviour
                 }
             }
         }
-        emissionCredit+=Mathf.Min(Time.unscaledDeltaTime,.08f)*145f*strength;
+        emissionCredit+=Mathf.Min(Time.deltaTime,.08f)*145f*strength;
         while(emissionCredit>=1){
             emissionCredit--;
             float speed=Random.Range(12f,18f);
@@ -281,7 +358,7 @@ public sealed class RecoveryHarvestGift : MonoBehaviour
             }
         }
         // The flame can whip each frame. Its reflected light follows a broader, slower footprint.
-        float follow = 1f - Mathf.Exp(-Time.unscaledDeltaTime / .24f);
+        float follow = 1f - Mathf.Exp(-Time.deltaTime / .24f);
         if (!lightPlaced) { LightStart = muzzle; LightEnd = tip; lightNormal = normal; lightPlaced = true; }
         LightStart = Vector3.Lerp(LightStart, muzzle, follow);
         LightEnd = Vector3.Lerp(LightEnd, tip, follow);
@@ -291,7 +368,7 @@ public sealed class RecoveryHarvestGift : MonoBehaviour
 
         Firelight = lightStrength * pulse;
         if (!Burning.Contains(this)) Burning.Add(this);
-        contactBlend = Mathf.MoveTowards(contactBlend, contact ? 1f : 0f, Time.unscaledDeltaTime * 4f);
+        contactBlend = Mathf.MoveTowards(contactBlend, contact ? 1f : 0f, Time.deltaTime * 4f);
         RimLight = contactBlend * lightStrength * (.2f + .8f*pulse);
         if (contact) {
             if (!hasEntrance) { Entrance = hit; hasEntrance = true; }
@@ -352,7 +429,7 @@ public sealed class RecoveryHarvestGift : MonoBehaviour
     {
         float blend = 0f;
         foreach (var burn in localBurns)
-            blend = Mathf.Max(blend, LightEnvelope(Time.unscaledTime - burn.started));
+            blend = Mathf.Max(blend, LightEnvelope(Time.time - burn.started));
         foreach (var entry in daylight)
             if (entry.Key) entry.Key.intensity = entry.Value * Mathf.Lerp(1f, .32f, blend);
     }
@@ -381,7 +458,7 @@ public sealed class RecoveryHarvestGift : MonoBehaviour
             vignette.SetPixels32(pixels);vignette.wrapMode=TextureWrapMode.Clamp;vignette.Apply();
         }
         var previousColor=GUI.color;
-        float elapsed=Time.unscaledTime-started;
+        float elapsed=Time.time-started;
         GUI.color=new Color(1,1,1,LightEnvelope(elapsed));
         GUI.DrawTexture(new Rect(0,0,Screen.width,Screen.height),vignette);
         GUI.color=previousColor;
@@ -394,6 +471,7 @@ public sealed class RecoveryHarvestGift : MonoBehaviour
         }
         Burning.Remove(this);
         if(vignette) Destroy(vignette);
+        if (ownsBody && avatar) avatar.EndGiftBody();
         foreach (var skin in hiddenBodies) if (skin) skin.forceRenderingOff = false;
         foreach (var asset in assets) Destroy(asset);
     }
